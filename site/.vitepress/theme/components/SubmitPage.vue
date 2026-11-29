@@ -21,11 +21,12 @@ provide(submitCopyKey, useSubmitCopy())
 const palette = computed(() => preview.value ? botPalette(preview.value.summary.avatar ? '#8a8a93' : avatarColor(preview.value.summary.slug)) : undefined)
 </script>
 <template>
-  <main class="shelf-page submit-page" data-testid="submit-page">
+  <main class="shelf-page submit-page" :class="{ 'submit-page-guide': s.phase === 'guide' }" data-testid="submit-page">
     <LiveAnnouncer />
     <div v-if="s.inapp" data-testid="inapp-warning" class="submit-notice submit-inapp"><p>你现在是在 {{ s.inapp }} 里打开的。GitHub 登录在这里可能不顺，建议点右上角「…」，选「在浏览器打开」。</p><div class="submit-button-row"><SubmitCopyButton id="inapp-copy-link" :text="pageLink" label="复制本页链接" /><button type="button" class="bz-btn" data-testid="inapp-dismiss" @click="dismissInapp"><SubmitIcon name="arrow-right" />仍然在这里继续</button></div></div>
-    <header class="submit-intro"><h1 id="submit-title" class="bz-h1" tabindex="-1">把你的 Bot 挂上货架</h1><p>不用会 git。让你的 AI 把东西都准备好，你只要看一眼预览、登录、点提交。</p></header>
-    <SubmitGuide v-if="s.phase === 'guide'" :open="s.pasteOpen" @read="read" />
+    <!-- 首屏不写说明，副标题只在后面几屏出现 -->
+    <header class="submit-intro"><h1 id="submit-title" class="bz-h1" tabindex="-1">把你的 Bot 挂上货架</h1><p v-if="s.phase !== 'guide'">不用会 git。让你的 AI 把东西都准备好，你只要看一眼预览、登录、点提交。</p></header>
+    <SubmitGuide v-if="s.phase === 'guide'" @read="read" />
     <div v-else class="submit-grid" :style="palette">
       <SubmitBundle v-if="!s.result" :s="s" :name="preview?.summary.name || s.slug" :taken="taken" :update="update" :existing="!!s.context?.index.some(bot => bot.slug === s.slug)" :slug-copy="slugCopy" @reset="reset" />
       <SubmitResult v-else :s="s" @another="reset(false)" />
