@@ -12,7 +12,10 @@ import { bundleErrorCopy, explainError, countdownText, type Diagnostic } from '.
 import { track } from '../track'
 import { announce } from '../announce'
 
-export function useSubmit() {
+export type ReadVia = 'paste' | 'link' | 'resume'
+// hooks.onRead：每次 read() 一开始同步告诉页面「这次从哪来」（和埋点的 via 同一套取值），页面据此决定要不要放落位动画。
+// 只是通知，不改 read() 的参数、解码、校验、清 hash 和草稿。
+export function useSubmit(hooks: { onRead?: (via: ReadVia) => void } = {}) {
   const terminal = new Set<string>()
   const store = createStore()
   const s = reactive({
@@ -65,6 +68,7 @@ export function useSubmit() {
   }
   async function read(input?: string, fromLocation = false, restore = false) {
     const run = ++version
+    hooks.onRead?.(restore ? 'resume' : fromLocation ? 'link' : 'paste')
     const previous = store.loadDraft()
     clearTimeout(pollTimer); clearTimeout(longTimer)
     s.phase = 'decoding'; s.loadingVisible = false; s.bundleError = { reason: '', aiText: '' }

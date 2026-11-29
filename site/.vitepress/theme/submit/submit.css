@@ -139,6 +139,31 @@
 .submit-shelf-slot-art [data-part="eye"] { fill: var(--sg-dash); }
 @keyframes submit-slot-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025, .975); } }
 
+/* 读到的包通过了检查（data-state="landed"，约 1.5 秒后交给原来的检查与预览）：
+   链接框变橙色实线、右边出勾；橙线一段段灌到空位；空位换成这只 Bot，跳一下落定，挨着的两只让一让。
+   直达链接进来的（.fast）整段压到 0.4 秒内；减少动效时页面全局关掉动画，直接落定。 */
+.submit-guide { --sg-step: var(--bz-dur-slow); --sg-wait: 600ms; --sg-hop: 900ms; }
+.submit-guide.fast { --sg-step: 120ms; --sg-wait: 80ms; --sg-hop: 300ms; }
+.submit-guide[data-state="landed"] .w1::after { transform: scaleY(1); }
+.submit-guide[data-state="landed"] .w2::after { transform: scaleY(1); transition-duration: var(--sg-step); transition-delay: calc(var(--sg-step) * .3); }
+.submit-guide[data-state="landed"] .w3::after { transform: scaleY(1); transition-duration: var(--sg-step); transition-delay: calc(var(--sg-step) * 1.1); }
+.submit-guide[data-state="landed"] .w3::before { border-color: var(--bz-flame); transition: border-color var(--sg-step) var(--bz-ease) calc(var(--sg-step) * 1.9); }
+.submit-guide[data-state="landed"] .submit-guide-ai { border-color: var(--bz-flame); color: var(--bz-flame); transition-delay: 0s; }
+.submit-guide[data-state="landed"] .submit-guide-in { border-style: solid; border-color: var(--bz-flame); color: var(--bz-flame); box-shadow: none; }
+.submit-guide[data-state="landed"] .submit-guide-in input { color: var(--bz-ink); }
+.submit-guide-ok { flex: none; margin-right: 9px; color: var(--bz-flame); }
+/* 虚线空位一直留到 Bot 落下来那一刻才淡出，落下来的 Bot 叠在同一个位置上 */
+.submit-shelf-slot { position: relative; }
+.submit-guide[data-state="landed"] .submit-shelf-slot-art { opacity: 0; animation: none; transition: opacity 120ms linear var(--sg-wait); }
+.submit-shelf-landed { position: absolute; left: 0; bottom: 0; display: block; width: 124px; height: 124px; animation: submit-slot-hop var(--sg-hop) var(--bz-ease) var(--sg-wait) 1 both; transform-origin: 50% 100%; }
+.submit-shelf-landed :is(img, svg) { display: block; width: 100%; height: 100%; }
+.submit-shelf-landed img { border-radius: var(--bz-r-tile); object-fit: cover; }
+.submit-guide[data-state="landed"] .submit-shelf-bot.near { animation: submit-shelf-nudge calc(var(--sg-hop) * .78) var(--bz-ease) calc(var(--sg-wait) * 1.27) 1; }
+.submit-guide[data-state="landed"] .submit-shelf-side.left .near { --tilt: -3deg; }
+.submit-guide[data-state="landed"] .submit-shelf-side.right .near { --tilt: 3deg; }
+@keyframes submit-slot-hop { 0% { opacity: 0; transform: translateY(-14px) scale(.9); } 12% { opacity: 1; } 30% { transform: translateY(-30px) scale(.96, 1.05); } 55% { transform: translateY(0) scale(1.07, .93); } 75% { transform: translateY(-9px); } 100% { opacity: 1; transform: none; } }
+@keyframes submit-shelf-nudge { 0%, 100% { transform: none; } 45% { transform: translateY(-7px) rotate(var(--tilt, 3deg)); } }
+
 .submit-guide-foot { display: flex; justify-content: center; padding-top: var(--bz-sp-6); }
 .submit-guide-foot a { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; color: var(--bz-text-3); font: var(--bz-fs-sm) / 1 var(--sb-mono); text-decoration: none; transition: color var(--bz-dur) var(--bz-ease); }
 .submit-guide-foot a:hover { color: var(--bz-ink); }
@@ -343,7 +368,7 @@
   .submit-shelf { width: calc(100% + 2 * var(--bz-gutter)); margin-inline: calc(-1 * var(--bz-gutter)); }
   .submit-shelf-bot.far { display: none; }
   .submit-shelf-bot svg { width: calc(var(--s) * .8); height: calc(var(--s) * .8); }
-  .submit-shelf-slot-art { width: 100px; height: 100px; }
+  .submit-shelf-slot-art, .submit-shelf-landed { width: 100px; height: 100px; }
   /* 预览面板在手机上只留 16 的边：里面那张卡尽量接近它在货架上的真实宽度，按钮才会像真的那样并排 */
   .submit-preview-scroll { padding: var(--bz-sp-4); }
   .submit-prompt { line-height: var(--bz-lh-body); }
