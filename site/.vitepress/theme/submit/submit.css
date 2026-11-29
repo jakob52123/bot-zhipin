@@ -141,9 +141,9 @@
 
 /* 读到的包通过了检查（data-state="landed"，约 1.5 秒后交给原来的检查与预览）：
    链接框变橙色实线、右边出勾；橙线一段段灌到空位；空位换成这只 Bot，跳一下落定，挨着的两只让一让。
-   直达链接进来的（.fast）整段压到 0.4 秒内；减少动效时页面全局关掉动画，直接落定。 */
+   直达链接进来的（.fast）整段压到 0.12 秒；减少动效时页面全局关掉动画，直接落定。 */
 .submit-guide { --sg-step: var(--bz-dur-slow); --sg-wait: 600ms; --sg-hop: 900ms; }
-.submit-guide.fast { --sg-step: 120ms; --sg-wait: 80ms; --sg-hop: 300ms; }
+.submit-guide.fast { --sg-step: 40ms; --sg-wait: 0ms; --sg-hop: 120ms; }
 .submit-guide[data-state="landed"] .w1::after { transform: scaleY(1); }
 .submit-guide[data-state="landed"] .w2::after { transform: scaleY(1); transition-duration: var(--sg-step); transition-delay: calc(var(--sg-step) * .3); }
 .submit-guide[data-state="landed"] .w3::after { transform: scaleY(1); transition-duration: var(--sg-step); transition-delay: calc(var(--sg-step) * 1.1); }
