@@ -19,7 +19,8 @@ import SubmitIcon from './SubmitIcon.vue'
 // 业务照常走 read()（解码、校验、清 hash、存草稿都不变）；这里只决定「这一刻显示哪一屏」。
 // pending：本页刚开始读，引导先别卸载；landed：真的通过了检查，正在放落位；空：照原样显示。
 // 只有新读取（页面粘贴 / 直达链接）才落位；恢复草稿、登录回跳、已有结果都直接进原流程。
-const LANDING_MS: Record<'paste' | 'link', number> = { paste: 1500, link: 380 }
+// 直达链接：页面本身挂载就要约 0.5 秒，原有约定是 1 秒内看到「检查通过」，落位只给 0.12 秒（实测 0.38 秒在负载下会超时）
+const LANDING_MS: Record<'paste' | 'link', number> = { paste: 1500, link: 120 }
 const landing = reactive({ stage: '' as '' | 'pending' | 'landed', via: 'paste' as 'paste' | 'link' })
 let landingTimer: ReturnType<typeof setTimeout> | undefined
 function stopLanding() { clearTimeout(landingTimer); landing.stage = '' }
