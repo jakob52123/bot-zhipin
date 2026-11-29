@@ -22,7 +22,9 @@ const props = withDefaults(defineProps<{
   rest?: StateId
   /** 没有鼠标可跟时看向哪里（度）。不传就是正脸；传了也照常眨眼、漂移，鼠标一动仍然先跟鼠标。小队合影里用它让队员看向队长。 */
   look?: { yaw: number; pitch: number } | null
-}>(), { size: 96, rest: 'idle', look: null })
+  /** 眼睛跟不跟鼠标。默认跟；投稿页货架上的 Bot 要一直看着中间的空位，关掉。 */
+  follow?: boolean
+}>(), { size: 96, rest: 'idle', look: null, follow: true })
 
 const svg = ref<SVGSVGElement>()
 const uid = `bz-${useId()}`
@@ -109,7 +111,7 @@ watch(() => props.radii, (radii) => {
 onMounted(() => {
   if (!svg.value) return
   // 鼠标不再可跟时（gaze 传 null）回到常驻视线，而不是一律回正脸。
-  gaze = createGaze(svg.value, (look, t, morph) => engine.setLook(look ?? homeLook(), t, morph))
+  if (props.follow) gaze = createGaze(svg.value, (look, t, morph) => engine.setLook(look ?? homeLook(), t, morph))
   unregister = register({
     el: svg.value,
     tick,

@@ -75,32 +75,78 @@
 .submit-resume { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--bz-sp-3); margin-bottom: var(--bz-sp-4); padding-block: var(--bz-sp-1); padding-right: var(--bz-sp-2); }
 .submit-page .submit-resume > * + *, .submit-page .submit-resume > .bz-btn { margin-top: 0; }
 
-/* ---------- 4. 指南（还没有投稿包） ---------- */
-/* 三步小卡：和首页主推卡一样的格子（三列、间距 16、细边加内高光），图标放在一块小玻璃砖里 */
-.submit-guide-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--bz-sp-4); }
-.submit-guide-steps article { min-width: 0; padding: var(--bz-sp-5); border: 1px solid var(--bz-hairline); border-radius: var(--bz-r-card); background: var(--bz-surface-1); box-shadow: var(--bz-highlight); }
-.submit-guide-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--bz-hairline); border-radius: var(--bz-r-tile); background: var(--bz-surface-2); box-shadow: var(--bz-highlight); color: var(--bz-ink); }
-.submit-guide-steps h2 { margin-top: var(--bz-sp-4); }
-.submit-guide-steps p { margin-top: var(--bz-sp-1); font-size: var(--bz-fs-body); line-height: var(--bz-lh-body); color: var(--bz-text-2); text-wrap: pretty; }
-/* 提示词卡：玻璃底，上面是全文，下面是这一屏唯一的实心按钮 */
-.submit-prompt-card { margin-top: var(--bz-sp-4); padding: var(--bz-sp-5); border: 1px solid var(--bz-hairline); border-radius: var(--bz-r-card); background: var(--bz-surface-2); box-shadow: var(--bz-highlight); }
-.submit-prompt { margin-bottom: var(--bz-sp-5); white-space: pre-wrap; font-size: var(--bz-fs-body); line-height: 1.8; color: var(--bz-ink); }
-/* 「已经有投稿包了？」：收起时是一行，箭头展开时转 90° */
-.submit-paste { margin-top: var(--bz-sp-4); padding: 0 var(--bz-sp-5); border: 1px solid var(--bz-hairline); border-radius: var(--bz-r-card); background: var(--bz-surface-1); box-shadow: var(--bz-highlight); }
-.submit-page .submit-paste summary { display: flex; align-items: center; gap: var(--bz-sp-2); min-height: 56px; margin-inline: calc(-1 * var(--bz-sp-5)); padding-inline: var(--bz-sp-5); border-radius: calc(var(--bz-r-card) - 1px); list-style: none; cursor: pointer; font-size: var(--bz-fs-body); line-height: 1.5; font-weight: 600; color: var(--bz-ink); }
-.submit-paste summary::-webkit-details-marker { display: none; }
-.submit-paste summary > svg { color: var(--bz-text-3); transition: transform var(--bz-dur) var(--bz-ease), color var(--bz-dur) var(--bz-ease); }
-.submit-paste summary:hover > svg { color: var(--bz-ink); }
-.submit-paste[open] summary > svg { transform: rotate(90deg); }
-.submit-paste > p { font-size: var(--bz-fs-sm); line-height: var(--bz-lh-sm); color: var(--bz-text-2); }
-.submit-paste > .bz-btn { margin-bottom: var(--bz-sp-5); }
-.submit-guide-notes { margin-top: var(--bz-sp-5); font-size: var(--bz-fs-sm); line-height: var(--bz-lh-sm); color: var(--bz-text-3); }
-.submit-guide-notes p + p { margin-top: var(--bz-sp-2); }
-.submit-page .submit-guide-notes .submit-link { color: var(--bz-text-2); }
-.submit-page .submit-guide-notes .submit-link:hover { color: var(--bz-ink); }
-/* 输入框：玻璃底、控件圆角、等宽字；聚焦用全站那一种外框 */
-.submit-page :is(.submit-paste, .submit-fallback) textarea { display: block; width: 100%; min-width: 0; margin-block: var(--bz-sp-4); padding: var(--bz-sp-3); resize: vertical; border: 1px solid var(--bz-border-strong); border-radius: var(--bz-r-control); background: var(--bz-surface-2); color: var(--bz-ink); font: var(--bz-fs-sm) / var(--bz-lh-body) var(--sb-mono); transition: border-color var(--bz-dur) var(--bz-ease); }
-.submit-page :is(.submit-paste, .submit-fallback) textarea:hover { border-color: var(--bz-border-hover); }
+/* ---------- 4. 指南（还没有投稿包）：一条竖线串起提示词 → 你的 AI → 链接框 → 货架上的空位 ---------- */
+/* 画法只有三条：虚线 = 空着、等你来填；橙色（--bz-flame）= 已经走到这儿；一屏只有一个实心按钮。
+   状态挂在 .submit-guide 的 data-state 上：idle 刚进来、copied 复制成功过。颜色、字号、圆角只用 tokens.css 里的。 */
+.submit-page-guide .submit-intro { margin: var(--bz-sp-5) 0 var(--bz-sp-6); text-align: center; }
+.submit-page-guide .submit-intro h1 { font-size: var(--bz-fs-display); line-height: var(--bz-lh-display); text-wrap: balance; }
+.submit-guide {
+  --sg-dash: var(--bz-border-hover);
+  --sg-glow: color-mix(in srgb, var(--bz-flame) 45%, transparent);
+  display: flex; flex-direction: column; align-items: center;
+}
+/* 出去的：提示词。按钮骑在卡片下沿正中，线从它脚下出发 */
+.submit-guide-card { position: relative; width: min(720px, 100%); padding: var(--bz-sp-5) var(--bz-sp-5) var(--bz-sp-7); border: 1px solid var(--bz-border-strong); border-radius: var(--bz-r-panel); background: var(--bz-card); box-shadow: var(--bz-highlight); }
+.submit-prompt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--bz-fs-body); line-height: 1.75; color: var(--bz-ink); }
+.submit-prompt-back { text-decoration: underline dashed var(--sg-dash); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.submit-page .submit-guide-copy { position: absolute; left: 50%; bottom: 0; translate: -50% 50%; min-width: 124px; min-height: 44px; padding-inline: var(--bz-sp-5); white-space: nowrap; }
+/* 复制成功那 1.8 秒：描边、成功色、对勾；之后回到描边的「复制」，不再是实心——实心让给下一步 */
+.submit-page .submit-guide-copy:not(.primary) { background: var(--bz-card); }
+.submit-page .submit-guide-copy.copied, .submit-page .submit-guide-copy.copied:hover { border-color: var(--bz-success); color: var(--bz-success-text); }
+
+/* 线：没走到是虚线，走到了被橙色从上往下灌满 */
+.submit-wire { position: relative; flex: none; width: 2px; height: 26px; margin: 6px 0; background: repeating-linear-gradient(to bottom, var(--sg-dash) 0 4px, transparent 4px 9px); }
+.submit-wire::after { content: ''; position: absolute; inset: 0; border-radius: 2px; background: var(--bz-flame); transform: scaleY(0); transform-origin: top; transition: transform var(--bz-dur-slow) var(--bz-ease); }
+.submit-wire.w1 { margin-top: 28px; }
+.submit-wire.w3 { height: 44px; margin-bottom: var(--bz-sp-2); }
+/* 最后一段带个向下的箭头，指着空位 */
+.submit-wire.w3::before { content: ''; position: absolute; left: 50%; bottom: -1px; width: 9px; height: 9px; translate: -50% 0; rotate: 45deg; border: solid var(--sg-dash); border-width: 0 2px 2px 0; }
+.submit-guide[data-state="copied"] .w1::after { transform: scaleY(1); }
+.submit-guide[data-state="copied"] .w2 { animation: submit-wire-march 700ms linear infinite; }
+@keyframes submit-wire-march { to { background-position-y: 9px; } }
+
+/* 中途：你的 AI。复制之后它亮起来，旁边浮出能用的几家 */
+.submit-page .submit-guide-ai { position: relative; display: grid; place-items: center; width: 40px; height: 40px; min-height: 40px; padding: 0; border: 1px solid var(--bz-border-strong); border-radius: 50%; background: var(--bz-page); color: var(--bz-text-3); cursor: pointer; transition: border-color var(--bz-dur-slow) var(--bz-ease) 200ms, color var(--bz-dur-slow) var(--bz-ease) 200ms; }
+.submit-guide-tags { position: absolute; left: calc(100% + 14px); top: 50%; translate: -6px -50%; display: flex; gap: 6px; opacity: 0; pointer-events: none; transition: opacity var(--bz-dur-slow) var(--bz-ease), translate var(--bz-dur-slow) var(--bz-ease); }
+.submit-guide-tags span { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: var(--bz-r-control); background: var(--bz-surface-3); color: var(--bz-text-2); font-size: var(--bz-fs-xs); font-weight: 600; white-space: nowrap; }
+.submit-guide-ai:hover .submit-guide-tags, .submit-guide-ai:focus-visible .submit-guide-tags, .submit-guide-ai[aria-expanded="true"] .submit-guide-tags, .submit-guide[data-state="copied"] .submit-guide-tags { opacity: 1; translate: 0 -50%; }
+.submit-guide[data-state="copied"] .submit-guide-tags { transition-delay: 320ms; }
+.submit-guide[data-state="copied"] .submit-guide-ai { border-color: var(--bz-flame); color: var(--bz-flame); animation: submit-ai-pulse 1.9s var(--bz-ease) 500ms infinite; }
+@keyframes submit-ai-pulse { 0% { box-shadow: 0 0 0 0 var(--sg-glow); } 70%, 100% { box-shadow: 0 0 0 12px transparent; } }
+
+/* 回来的：链接框。一直在，虚线 = 空着等你填，和货架上的空位同一种画法 */
+.submit-guide-in { display: flex; align-items: center; gap: 10px; width: min(520px, 100%); height: 54px; padding: 0 7px 0 var(--bz-sp-4); border: 1.5px dashed var(--sg-dash); border-radius: var(--bz-r-card); color: var(--bz-text-3); transition: border-color var(--bz-dur) var(--bz-ease), box-shadow var(--bz-dur) var(--bz-ease), color var(--bz-dur) var(--bz-ease); }
+.submit-guide-in > svg { flex: none; }
+.submit-guide-in input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--bz-ink); font: var(--bz-fs-btn) / 1 var(--sb-mono); text-overflow: ellipsis; }
+.submit-guide-in input::placeholder { color: var(--bz-text-3); opacity: .75; }
+.submit-guide-in:focus-within { border-color: var(--bz-ink); color: var(--bz-ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--bz-flame) 18%, transparent); }
+.submit-page .submit-guide-paste { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 40px; min-height: 40px; padding: 0 var(--bz-sp-3); border: 0; border-radius: var(--bz-r-control); background: var(--bz-surface-3); color: var(--bz-text-2); font-size: var(--bz-fs-btn); font-weight: 600; cursor: pointer; }
+.submit-page .submit-guide-paste:hover { color: var(--bz-ink); background: color-mix(in srgb, var(--bz-ink) 12%, transparent); }
+
+/* 终点：货架。空位正对着那条线，两边的真 Bot 都看着它；外侧在货架里面裁掉，不撑出横向滚动 */
+.submit-shelf { position: relative; width: 100%; overflow-x: clip; }
+.submit-shelf-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; }
+.submit-shelf-row::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--bz-border-strong) 18%, var(--bz-border-strong) 82%, transparent); }
+.submit-shelf-side { display: flex; align-items: flex-end; gap: 0; min-width: 0; }
+.submit-shelf-side.left { justify-content: flex-end; }
+.submit-shelf-side.right { justify-content: flex-start; }
+.submit-shelf-bot { flex: none; display: block; margin: 0 -6px -6px; line-height: 0; }
+/* 尺寸写在 --s 上，窄屏整体缩到八成；SVG 自带的 width/height 属性被这里盖掉 */
+.submit-shelf-bot svg { display: block; width: var(--s); height: var(--s); }
+.submit-shelf-slot { flex: none; display: block; margin: 0 var(--bz-sp-3) -7px; line-height: 0; }
+.submit-shelf-slot-art { display: block; width: 124px; height: 124px; overflow: visible; animation: submit-slot-breathe 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
+.submit-shelf-slot-art [data-part="body"] { fill: none; stroke: var(--sg-dash); stroke-width: 2.5; stroke-dasharray: 7 7; vector-effect: non-scaling-stroke; }
+.submit-shelf-slot-art [data-part="eye"] { fill: var(--sg-dash); }
+@keyframes submit-slot-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025, .975); } }
+
+.submit-guide-foot { display: flex; justify-content: center; padding-top: var(--bz-sp-6); }
+.submit-guide-foot a { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; color: var(--bz-text-3); font: var(--bz-fs-sm) / 1 var(--sb-mono); text-decoration: none; transition: color var(--bz-dur) var(--bz-ease); }
+.submit-guide-foot a:hover { color: var(--bz-ink); }
+.submit-guide-foot .external-icon { margin-left: 2px; }
+
+/* 失败后手动粘贴退路（submit-fallback）的多行框 */
+.submit-page .submit-fallback textarea { display: block; width: 100%; min-width: 0; margin-block: var(--bz-sp-4); padding: var(--bz-sp-3); resize: vertical; border: 1px solid var(--bz-border-strong); border-radius: var(--bz-r-control); background: var(--bz-surface-2); color: var(--bz-ink); font: var(--bz-fs-sm) / var(--bz-lh-body) var(--sb-mono); transition: border-color var(--bz-dur) var(--bz-ease); }
+.submit-page .submit-fallback textarea:hover { border-color: var(--bz-border-hover); }
 
 /* ---------- 5. 步骤卡和整体网格 ---------- */
 /* 这只 Bot 的颜色由 SubmitPage 用内联样式给到网格上（--bz-bot-light / --bz-bot-dark），只给预览面板和结果面板的柔光用 */
@@ -285,24 +331,23 @@
   .submit-preview-scroll-hint { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: var(--bz-sp-3) 0; background: var(--sb-panel); color: var(--bz-text-3); font-size: var(--bz-fs-xs); line-height: var(--bz-lh-xs); font-weight: 600; text-align: center; pointer-events: none; }
   .submit-preview-scroll-hint::before { content: ''; position: absolute; bottom: 100%; left: 0; right: 0; height: var(--bz-sp-7); background: linear-gradient(to bottom, color-mix(in srgb, var(--sb-panel) 0%, transparent), var(--sb-panel)); pointer-events: none; }
 }
-@media (max-width: 899px) {
-  /* 指南三步改成竖排，每一步是「砖在左、字在右」的一行 */
-  .submit-guide-steps { grid-template-columns: minmax(0, 1fr); }
-  .submit-guide-steps article { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: var(--bz-sp-4); padding: 20px; }
-  .submit-guide-icon { grid-row: span 2; }
-  .submit-guide-steps h2 { margin-top: 0; }
-}
 @media (max-width: 767px) {
   .submit-intro { margin-top: var(--bz-sp-4); }
   .submit-intro > p { font-size: var(--bz-fs-body); line-height: var(--bz-lh-body); }
-  .submit-step, .submit-prompt-card { padding: 20px; }
+  .submit-step { padding: 20px; }
+  /* 首屏在手机上：标题回到页面标题那一档，卡片留 16 的边，标签改竖排，货架贴着屏幕两边、外侧那几只藏起来 */
+  .submit-page-guide .submit-intro { margin: var(--bz-sp-4) 0 var(--bz-sp-5); }
+  .submit-page-guide .submit-intro h1 { font-size: var(--bz-fs-h1); line-height: var(--bz-lh-h1); }
+  .submit-guide-card { padding: var(--bz-sp-4) var(--bz-sp-4) 42px; }
+  .submit-guide-tags { flex-direction: column; align-items: flex-start; gap: var(--bz-sp-1); }
+  .submit-shelf { width: calc(100% + 2 * var(--bz-gutter)); margin-inline: calc(-1 * var(--bz-gutter)); }
+  .submit-shelf-bot.far { display: none; }
+  .submit-shelf-bot svg { width: calc(var(--s) * .8); height: calc(var(--s) * .8); }
+  .submit-shelf-slot-art { width: 100px; height: 100px; }
   /* 预览面板在手机上只留 16 的边：里面那张卡尽量接近它在货架上的真实宽度，按钮才会像真的那样并排 */
   .submit-preview-scroll { padding: var(--bz-sp-4); }
-  .submit-paste { padding-inline: 20px; }
-  .submit-page .submit-paste summary { margin-inline: -20px; padding-inline: 20px; }
-  .submit-paste > .bz-btn { margin-bottom: 20px; }
   .submit-prompt { line-height: var(--bz-lh-body); }
-  .submit-send, .submit-prompt-card > .bz-btn, .submit-paste > .bz-btn, .submit-errors > .bz-btn.primary { width: 100%; }
+  .submit-send, .submit-errors > .bz-btn.primary { width: 100%; }
   /* 窄屏上结果面板不缩进：对勾在标题上面，进度点还在左边那一列 */
   .submit-result-head { flex-direction: column; gap: var(--bz-sp-3); }
   .submit-result-head h2 { padding-top: 0; }
@@ -320,6 +365,9 @@
   .submit-page .submit-text-button::before { inset-block: 6px; }
   .submit-page .submit-link::after { inset-block: -12px; }
   .submit-page .submit-pulls .submit-link { min-height: 44px; }
+  /* AI 圆点在触屏上整体放到 44，保持正圆 */
+  .submit-page .submit-guide-ai { width: 44px; height: 44px; }
+  .submit-guide-foot a { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .submit-page *, .submit-page *::before, .submit-page *::after { animation: none !important; transition: opacity 120ms ease !important; }
