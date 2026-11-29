@@ -16,9 +16,13 @@ import { computed } from 'vue'
 import { data as bots } from '../../data/bots.data.mjs'
 import { botFace } from '../face'
 import DefaultAvatar from './DefaultAvatar.vue'
+import BotPortrait from './BotPortrait.vue'
+
+// 读到的包通过了检查：空位换成这只 Bot（有自定义头像用头像，没有就按 slug 生成），跳一下落定，挨着的两只让一让。
+defineProps<{ landed?: { slug: string; name: string; nameZh?: string | null; avatar: string | null } | null }>()
 
 interface ShelfBot { slug: string; avatar: string | null }
-// 左右各几只、多大：照定稿的错落排。near 是挨着空位的两只，手机上只留它们和次近的；far 的在窄屏上藏掉。
+// 左右各几只、多大：照定稿的错落排。挨着空位的两只落位时让一让；far 的在窄屏上藏掉。
 const LEFT = [{ size: 74, far: true }, { size: 104, far: true }, { size: 94, far: false }, { size: 112, far: false }]
 const RIGHT = [{ size: 108, far: false }, { size: 70, far: false }, { size: 120, far: true }, { size: 66, far: true }, { size: 110, far: true }]
 const VB = 112
@@ -48,7 +52,8 @@ const row = computed(() => {
   const taken = { left: new Map<number, string>(), right: new Map<number, string>() }
   order.forEach(([side, at], i) => { if (slugs[i]) taken[side].set(at!, slugs[i]) })
   const place = (side: typeof LEFT, map: Map<number, string>) => side.flatMap((spot, at) => map.has(at) ? [{ ...spot, slug: map.get(at)! }] : [])
-  return { left: place(LEFT, taken.left), right: place(RIGHT, taken.right) }
+  const left = place(LEFT, taken.left), right = place(RIGHT, taken.right)
+  return { left: left.map((spot, i) => ({ ...spot, near: i === left.length - 1 })), right: right.map((spot, i) => ({ ...spot, near: i === 0 })) }
 })
 // 左边的往右看、右边的往左看，视线略微朝下落在空位上。
 const LOOK_RIGHT = { yaw: 13, pitch: 10 }, LOOK_LEFT = { yaw: -13, pitch: 10 }
@@ -58,18 +63,19 @@ const LOOK_RIGHT = { yaw: 13, pitch: 10 }, LOOK_LEFT = { yaw: -13, pitch: 10 }
   <div class="submit-shelf" aria-hidden="true">
     <div class="submit-shelf-row">
       <div class="submit-shelf-side left">
-        <span v-for="spot in row.left" :key="spot.slug" class="submit-shelf-bot" :class="{ far: spot.far }" :style="{ '--s': `${spot.size}px` }" :data-slug="spot.slug" data-testid="guide-shelf-bot">
+        <span v-for="spot in row.left" :key="spot.slug" class="submit-shelf-bot" :class="{ far: spot.far, near: spot.near }" :style="{ '--s': `${spot.size}px` }" :data-slug="spot.slug" data-testid="guide-shelf-bot">
           <DefaultAvatar :slug="spot.slug" :size="spot.size" :look="LOOK_RIGHT" :follow="false" />
         </span>
       </div>
-      <span class="submit-shelf-slot" data-testid="guide-slot">
+      <span class="submit-shelf-slot" data-testid="guide-slot" :data-slug="landed?.slug">
+        <span v-if="landed" class="submit-shelf-landed"><BotPortrait :bot="landed" /></span>
         <svg class="submit-shelf-slot-art" :viewBox="`${-VB} ${-VB} ${VB * 2} ${VB * 2}`" width="124" height="124">
           <path data-part="body" :d="SLOT.bodyPath" />
           <path v-for="(eye, i) in SLOT.eyes" :key="i" data-part="eye" :d="eye.d" :transform="eye.matrix" />
         </svg>
       </span>
       <div class="submit-shelf-side right">
-        <span v-for="spot in row.right" :key="spot.slug" class="submit-shelf-bot" :class="{ far: spot.far }" :style="{ '--s': `${spot.size}px` }" :data-slug="spot.slug" data-testid="guide-shelf-bot">
+        <span v-for="spot in row.right" :key="spot.slug" class="submit-shelf-bot" :class="{ far: spot.far, near: spot.near }" :style="{ '--s': `${spot.size}px` }" :data-slug="spot.slug" data-testid="guide-shelf-bot">
           <DefaultAvatar :slug="spot.slug" :size="spot.size" :look="LOOK_LEFT" :follow="false" />
         </span>
       </div>

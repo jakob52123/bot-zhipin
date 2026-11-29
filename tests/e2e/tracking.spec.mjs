@@ -168,6 +168,16 @@ test('投稿登录返回、点击登录', async ({ page }) => { await submission
 test('未授权、授权提交与终态', async ({ page }) => { await submission(page); await page.getByTestId('submit-button').dispatchEvent('click'); await step(page, 'submit_click', { ok: false, code: 'license_required' }); await page.clock.install(); await page.getByTestId('license-checkbox').check(); await page.getByTestId('submit-button').click(); await step(page, 'submitted', { mode: 'new', pr: 7 }); await expect(page.getByTestId('submit-result')).toBeVisible(); await page.clock.fastForward(11000); await step(page, 'progress', { code: 'live', pr: 7 }) })
 test('失败与备用 Issue', async ({ page }) => { await submission(page, { fail: true }); await page.getByTestId('license-checkbox').check(); await page.getByTestId('submit-button').click(); await step(page, 'submit_fail', { code: 'submit_disabled' }); await link(page.getByTestId('issue-fallback')); await step(page, 'issue_fallback') })
 test('内置浏览器、复制投稿提示词与坏包', async ({ page }) => { await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { value: 'MicroMessenger' })); await submission(page, { linkBundle: false }); await step(page, 'inapp', { code: '微信' }); await page.getByTestId('copy-submit-prompt').click(); await step(page, 'copy_prompt', { ok: true }); await page.getByTestId('paste-input').fill('BZB1:broken'); await page.getByTestId('paste-input').press('Enter'); await step(page, 'bundle_error', { code: 'invalid_bundle' }) })
+test('@guide-flow 页面粘贴一次只记一条 read（via=paste），落位后照常记 checked', async ({ page }) => {
+  await submission(page, { linkBundle: false })
+  await page.evaluate((text) => { const data = new DataTransfer(); data.setData('text/plain', text); document.querySelector('main').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })) }, bundle.url)
+  await expect(page.getByTestId('validation-ok')).toBeVisible({ timeout: 3000 }); await step(page, 'checked', { ok: true, n: 0 })
+  const reads = await history(page, 'submit_step').then(list => list.filter(e => e.props.step === 'read').map(e => e.props.via))
+  expect(reads).toEqual(['paste'])
+})
+test('@guide-flow 直达链接仍记 via=link，刷新恢复记 via=resume', async ({ page }) => {
+  await submission(page); await step(page, 'read', { via: 'link' }); await page.reload(); await step(page, 'read', { via: 'resume' })
+})
 test('@guide-layout 复制提示词：每点一次恰好一条 copy_prompt，成功失败都记', async ({ page }) => {
   await submission(page, { linkBundle: false })
   const copies = () => history(page, 'submit_step').then(list => list.filter(e => e.props.step === 'copy_prompt').map(e => e.props.ok))
