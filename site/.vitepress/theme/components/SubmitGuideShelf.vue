@@ -19,9 +19,10 @@ import DefaultAvatar from './DefaultAvatar.vue'
 import BotPortrait from './BotPortrait.vue'
 
 // 读到的包通过了检查：空位换成这只 Bot（有自定义头像用头像，没有就按 slug 生成），跳一下落定，挨着的两只让一让。
-defineProps<{ landed?: { slug: string; name: string; nameZh?: string | null; avatar: string | null } | null }>()
+defineProps<{ landed?: { slug: string; name: string; nameZh?: string | null; avatar: string | null; wear?: string | null } | null }>()
 
-interface ShelfBot { slug: string; avatar: string | null }
+interface ShelfBot { slug: string; avatar: string | null; wear?: string | null }
+const wears = new Map((bots as ShelfBot[]).map((bot) => [bot.slug, bot.wear]))
 // 左右各几只、多大：照定稿的错落排。挨着空位的两只落位时让一让；far 的在窄屏上藏掉。
 const LEFT = [{ size: 74, far: true }, { size: 104, far: true }, { size: 94, far: false }, { size: 112, far: false }]
 const RIGHT = [{ size: 108, far: false }, { size: 70, far: false }, { size: 120, far: true }, { size: 66, far: true }, { size: 110, far: true }]
@@ -64,7 +65,7 @@ const LOOK_RIGHT = { yaw: 13, pitch: 10 }, LOOK_LEFT = { yaw: -13, pitch: 10 }
     <div class="submit-shelf-row">
       <div class="submit-shelf-side left">
         <span v-for="spot in row.left" :key="spot.slug" class="submit-shelf-bot" :class="{ far: spot.far, near: spot.near }" :style="{ '--s': `${spot.size}px` }" :data-slug="spot.slug" data-testid="guide-shelf-bot">
-          <DefaultAvatar :slug="spot.slug" :size="spot.size" :look="LOOK_RIGHT" :follow="false" />
+          <DefaultAvatar :slug="spot.slug" :size="spot.size" :look="LOOK_RIGHT" :follow="false" :wear="wears.get(spot.slug)" />
         </span>
       </div>
       <span class="submit-shelf-slot" data-testid="guide-slot" :data-slug="landed?.slug">
@@ -76,7 +77,7 @@ const LOOK_RIGHT = { yaw: 13, pitch: 10 }, LOOK_LEFT = { yaw: -13, pitch: 10 }
       </span>
       <div class="submit-shelf-side right">
         <span v-for="spot in row.right" :key="spot.slug" class="submit-shelf-bot" :class="{ far: spot.far, near: spot.near }" :style="{ '--s': `${spot.size}px` }" :data-slug="spot.slug" data-testid="guide-shelf-bot">
-          <DefaultAvatar :slug="spot.slug" :size="spot.size" :look="LOOK_LEFT" :follow="false" />
+          <DefaultAvatar :slug="spot.slug" :size="spot.size" :look="LOOK_LEFT" :follow="false" :wear="wears.get(spot.slug)" />
         </span>
       </div>
     </div>

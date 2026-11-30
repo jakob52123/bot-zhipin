@@ -16,7 +16,7 @@ import ExternalHint from './ExternalHint.vue'
 import AuthorAvatar from './AuthorAvatar.vue'
 import LiveAnnouncer from './LiveAnnouncer.vue'
 import { SQUAD_COPY } from '../../meta.mjs'
-import { avatarColor } from '../avatar'
+import { memberPortrait, portraitColor, type PortraitMember } from '../avatar'
 import { botPalette } from '../color'
 import { track } from '../track'
 import { reportClick } from '../heat'
@@ -28,8 +28,7 @@ import { parseImported, squadStorageKey } from '../squad'
 import { displayName } from '../../../../scripts/lib/bot-name.mjs'
 import { OPENBOT } from '../../../../scripts/lib/platform.mjs'
 
-interface Member {
-  bot: string; name: string; nameZh?: string | null; avatar: string | null
+interface Member extends PortraitMember {
   title: string | null; does: string | null; lead: boolean; optional: boolean
   /** OpenBot 的岗位不在货架上，这两个是 null；engine 是它用的模型 */
   detailUrl: string | null; templateUrl: string | null; engine?: string | null; quotaCost: string
@@ -54,8 +53,8 @@ const bySlug = computed(() => new Map(props.squad.members.map((member) => [membe
 const member = (slug: string) => bySlug.value.get(slug)!
 const leader = computed(() => props.squad.leader ? bySlug.value.get(props.squad.leader) ?? null : null)
 const openbot = computed(() => props.squad.platform === OPENBOT)
-const palette = (item: Member) => botPalette(item.avatar ? '#8a8a93' : avatarColor(item.bot))
-const portrait = (item: Member) => ({ slug: item.bot, name: item.name, nameZh: item.nameZh, avatar: item.avatar })
+const portrait = (item: Member) => memberPortrait(item, props.squad.slug)
+const palette = (item: Member) => botPalette(portraitColor(portrait(item)))
 // 名字和岗位一样的只写一遍。
 const title = (item: Member) => openbot.value && item.title === item.name ? null : item.title
 const hasFlow = computed(() => props.squad.flow.some((step) => step.what))
@@ -87,7 +86,7 @@ const keep = (slug: string) => (el: unknown) => { if (el) rowPortraits.set(slug,
 const hoveredRow = ref<string | null>(null)
 function enterRow(event: PointerEvent, slug: string) { if (event.pointerType === 'mouse') hoveredRow.value = slug }
 function leaveRow(event: PointerEvent) { if (event.pointerType === 'mouse') hoveredRow.value = null }
-function poke(slug: string) { rowPortraits.get(slug)?.play({ state: nextPoke(slug).state }) }
+function poke(slug: string) { rowPortraits.get(slug)?.play({ state: nextPoke(portrait(member(slug)).slug).state }) }
 function importMember(slug: string, from: 'squad_lineup' | 'squad_setup', event: MouseEvent) {
   // 和货架上的「导入」一样：只在 click 时上报热度，新标签页由链接自己打开。
   if (event.type !== 'auxclick') reportClick(slug, 'import')
@@ -172,7 +171,7 @@ onBeforeUnmount(() => {
     <a class="bz-btn ghost sm back-link" href="/"><BzIcon name="arrow-left" />返回货架</a>
 
     <header class="squad-header" data-testid="squad-header">
-      <SquadLineup ref="photo" class="squad-stage" data-testid="squad-stage" variant="stage" :members="squad.members" :formation="squad.formation" />
+      <SquadLineup ref="photo" class="squad-stage" data-testid="squad-stage" variant="stage" :squad="squad.slug" :members="squad.members" :formation="squad.formation" />
       <div class="squad-intro">
         <div class="squad-intro-text">
           <p class="squad-tags" data-testid="squad-meta">

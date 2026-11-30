@@ -14,7 +14,7 @@ import { track } from '../track'
 import { previewMode } from '../submit/preview-mode'
 import { EVENTS } from '../../../../functions/_lib/events'
 import { displayName } from '../../../../scripts/lib/bot-name.mjs'
-import { avatarColor } from '../avatar'
+import { memberPortrait, portraitColor, usesImage, type PortraitMember } from '../avatar'
 import { faceColors } from '../face'
 import { markFor, type Kind } from '../library-marks'
 import BotName from './BotName.vue'
@@ -30,6 +30,7 @@ interface PaletteBot {
   category: string
   addedAt: string
   avatar: string | null
+  wear?: string | null
   detailUrl: string
 }
 
@@ -40,7 +41,8 @@ interface PaletteSquad {
   formation: string
   detailUrl: string
   author: { name: string }
-  members: { bot: string; name: string; nameZh?: string | null; title: string | null; avatar: string | null; lead: boolean }[]
+  platform?: string
+  members: (PortraitMember & { title: string | null; lead: boolean })[]
 }
 
 /** 收录条目（Prompt、Skill）里面板要用的字段，见 data/library-search.data.mjs。 */
@@ -75,7 +77,7 @@ const squads = squadData as PaletteSquad[]
 function faces(squad: PaletteSquad) {
   const lead = squad.members.find((member) => member.lead)
   const rest = squad.members.filter((member) => member !== lead)
-  return [...(lead ? [lead] : []), ...rest].slice(0, 3).map((member) => ({ slug: member.bot, name: member.name, nameZh: member.nameZh, avatar: member.avatar }))
+  return [...(lead ? [lead] : []), ...rest].slice(0, 3).map((member) => memberPortrait(member, squad.slug))
 }
 // 空状态里睡着的那只：固定 slug，种子配色算出来是蓝色（货架空状态的 empty-shelf 是红色，放在这里像报错）。
 const SLEEPER = { slug: 'search-empty', name: '', avatar: null }
@@ -211,8 +213,8 @@ const status = computed(() => {
 
 /** 分类标签染上 Bot 自己的颜色；自定义头像没有 Bot 色，用中性灰（CSS 里的回退值）。 */
 function tint(bot: PaletteBot) {
-  if (bot.avatar) return undefined
-  const { light, dark } = faceColors(avatarColor(bot.slug))
+  if (usesImage(bot)) return undefined
+  const { light, dark } = faceColors(portraitColor(bot))
   return { '--sp-tint-light': light, '--sp-tint-dark': dark }
 }
 /** 收录条目的分类标签和砖底柔光用分类色，和收录库页面同一套（library-marks.ts）。 */

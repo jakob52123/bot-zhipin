@@ -21,6 +21,8 @@ function firstFrame(radii: number[] | null): BotFrame {
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import BotShades from './BotShades.vue'
+import { shadePose, wearsShades } from '../wear'
 
 const props = withDefaults(defineProps<{
   radii: number[] | null
@@ -31,11 +33,14 @@ const props = withDefaults(defineProps<{
   size?: number
   /** 身体外面垫一圈底色，叠在一起时互相分得开；颜色读 --bz-still-ring。 */
   ring?: boolean
+  /** 戴着什么：和活体首帧同一个几何，画好就是戴稳的。 */
+  wear?: string | null
 }>(), { size: 28, outline: null, ring: false })
 
 // 和 LiveBot 同一个镜头，两种头像放在一起大小一致。
 const VB = 112
 const frame = computed(() => firstFrame(props.radii))
+const pose = computed(() => wearsShades(props) ? shadePose(frame.value.eyes) : null)
 </script>
 
 <template>
@@ -44,5 +49,6 @@ const frame = computed(() => firstFrame(props.radii))
     <path data-part="body" :d="frame.bodyPath" :style="{ fill: color }" />
     <path v-if="outline" data-part="outline" :d="frame.bodyPath" fill="none" :style="{ stroke: outline }" stroke-width="1.5" vector-effect="non-scaling-stroke" />
     <path v-for="(eye, i) in frame.eyes" :key="i" data-part="eye" :d="eye.d" :transform="eye.matrix" :opacity="eye.alpha" />
+    <BotShades v-if="pose" :pose="pose" />
   </svg>
 </template>

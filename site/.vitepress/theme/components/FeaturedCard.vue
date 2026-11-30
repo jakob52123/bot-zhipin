@@ -6,7 +6,7 @@ import BzIcon from './BzIcon.vue'
 import ExternalHint from './ExternalHint.vue'
 import AuthorAvatar from './AuthorAvatar.vue'
 import RoleMascot from './RoleMascot.vue'
-import { avatarColor } from '../avatar'
+import { portraitColor } from '../avatar'
 import { botPalette, categoryStyle } from '../color'
 import { track } from '../track'
 import { reportClick } from '../heat'
@@ -22,12 +22,12 @@ const props = defineProps<{
   bot: {
     slug: string; name: string; nameZh?: string | null; tagline: string; avatar: string | null; category: string; quotaCost: string; permissions: string[]
     templateUrl: string | null; detailUrl: string; author: { name: string; github?: string | null; link: string | null; page: string | null }; external?: boolean; official?: boolean
-    platform?: string; repoFiles?: boolean
+    platform?: string; repoFiles?: boolean; wear?: string | null
   }
 }>()
 const portrait = ref<InstanceType<typeof BotPortrait>>()
 const hovered = ref(false)
-const palette = computed(() => botPalette(props.bot.avatar ? '#8a8a93' : avatarColor(props.bot.slug)))
+const palette = computed(() => botPalette(portraitColor(props.bot)))
 function enter(event: PointerEvent) {
   if (event.pointerType !== 'mouse') return
   hovered.value = true

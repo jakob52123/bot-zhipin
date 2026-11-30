@@ -9,14 +9,14 @@ import BotName from './BotName.vue'
 import BotPortrait from './BotPortrait.vue'
 import SquadStill from './SquadStill.vue'
 import BzIcon from './BzIcon.vue'
-import { avatarColor } from '../avatar'
+import { memberPortrait, portraitColor, type PortraitMember } from '../avatar'
 import { botPalette } from '../color'
 import { nextPoke } from '../pitch'
 import { SQUAD_COPY } from '../../meta.mjs'
 import { FLOW_MIN_WIDTH, YOU, flowLayout, type FlowEdge } from '../squad'
 
-interface Member { bot: string; name: string; nameZh?: string | null; title: string | null; avatar: string | null; lead: boolean }
-const props = defineProps<{ squad: { formation: string; members: Member[]; flow: { from: string; to: string; what: string | null }[] } }>()
+interface Member extends PortraitMember { title: string | null; lead: boolean }
+const props = defineProps<{ squad: { slug: string; formation: string; members: Member[]; flow: { from: string; to: string; what: string | null }[] } }>()
 
 const root = ref<HTMLElement>()
 // 服务端按内容区的满宽 1140 排；挂载后按容器的实际宽度重排。
@@ -24,10 +24,10 @@ const width = ref(1140)
 const ready = ref(false)
 const layout = computed(() => flowLayout(props.squad, width.value))
 const bySlug = computed(() => new Map(props.squad.members.map((member) => [member.bot, member])))
-const portrait = (member: Member) => ({ slug: member.bot, name: member.name, nameZh: member.nameZh, avatar: member.avatar })
+const portrait = (member: Member) => memberPortrait(member, props.squad.slug)
 const palette = (slug: string) => {
   const member = bySlug.value.get(slug)
-  return member ? botPalette(member.avatar ? '#8a8a93' : avatarColor(slug)) : undefined
+  return member ? botPalette(portraitColor(portrait(member))) : undefined
 }
 // 名字和岗位一样（OpenBot 的岗位多半这样）只写一遍。
 const title = (member: Member) => member.title === member.name ? null : member.title
@@ -43,7 +43,7 @@ const portraits = new Map<string, InstanceType<typeof BotPortrait>>()
 const keep = (slug: string) => (el: unknown) => { if (el) portraits.set(slug, el as InstanceType<typeof BotPortrait>); else portraits.delete(slug) }
 function enter(event: PointerEvent, id: string) { if (event.pointerType === 'mouse') hot.value = id }
 function leave(event: PointerEvent, id: string) { if (event.pointerType === 'mouse' && hot.value === id) hot.value = null }
-function poke(id: string) { portraits.get(id)?.play({ state: nextPoke(id).state }) }
+function poke(id: string) { portraits.get(id)?.play({ state: nextPoke(portrait(bySlug.value.get(id)!).slug).state }) }
 
 // 文字版：一条一行，和数据顺序一致。
 const who = (id: string) => id === YOU ? null : bySlug.value.get(id) ?? null

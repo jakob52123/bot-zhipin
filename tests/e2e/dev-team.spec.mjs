@@ -1,4 +1,4 @@
-// OpenBot 小队。
+// OpenBot 小队、墨镜。
 // 示例数据复制到临时目录再加料，单独构建一份网站：别的用例数到的队数、Bot 数、谁戴没戴都不变。
 import { test as base, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
@@ -232,4 +232,120 @@ test.describe('T04 小队页、复制和入口', () => {
       expect(contrast).toBeGreaterThanOrEqual(4.5)
     })
   }
+})
+
+/** 每个头像 SVG：戴没戴、镜片是不是真的落在脸上（在自己的画框里，正中落在身体里）。 */
+const faces = (root) => root.evaluateAll((svgs) => svgs.filter((svg) => svg.getBoundingClientRect().width > 0).map((svg) => {
+  const frame = svg.getBoundingClientRect(), body = svg.querySelector('[data-part="body"], .still-body').getBoundingClientRect()
+  const lenses = [...svg.querySelectorAll('[data-part="lens"]')].map((lens) => lens.getBoundingClientRect())
+  const shades = svg.querySelector('[data-part="shades"]')
+  let opacity = 1
+  for (let el = svg.querySelector('[data-part="lens"]'); el && el !== svg; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity)
+  return {
+    lenses: lenses.length,
+    inFrame: lenses.every((r) => r.width > 0 && r.height > 0 && r.left >= frame.left && r.right <= frame.right && r.top >= frame.top && r.bottom <= frame.bottom),
+    onFace: lenses.length === 2 && [(lenses[0].left + lenses[1].right) / 2, (lenses[0].top + lenses[0].bottom) / 2].every((v, i) => i ? v > body.top && v < body.bottom : v > body.left && v < body.right),
+    opacity: shades ? opacity : 0,
+    pointer: shades ? getComputedStyle(shades).pointerEvents : 'none',
+  }
+}))
+const worn = { lenses: 2, inFrame: true, onFace: true, opacity: 1, pointer: 'none' }
+async function expectWorn(root, label) {
+  const found = await faces(root.locator('svg.bz-live'))
+  expect(found.length, `${label} 有脸`).toBeGreaterThan(0)
+  for (const item of found) expect(item, label).toEqual(worn)
+}
+async function expectBare(root, label) {
+  const found = await faces(root.locator('svg.bz-live'))
+  expect(found.length, `${label} 有脸`).toBeGreaterThan(0)
+  for (const item of found) expect(item.lenses, label).toBe(0)
+}
+async function checkSquadPage(page) {
+  for (const role of roles) {
+    const check = role === bare ? expectBare : expectWorn
+    await check(actor(page.getByTestId('squad-stage'), role), `合影 ${role}`)
+    await check(member(page, role), `阵容 ${role}`)
+    await check(page.getByTestId('squad-quota').locator('.cost-row').nth(roles.indexOf(role)), `额度 ${role}`)
+    if (await page.getByTestId('squad-flow-chart').isVisible()) await check(page.locator(`.flow-node[data-node="${role}"]`), `流程 ${role}`)
+  }
+  await expectWorn(page.getByTestId('squad-tryout').locator('.message-to'), '收件人')
+}
+async function checkHome(page) {
+  for (const testid of ['featured-card', 'bot-card']) {
+    const bot = (slug) => page.locator(`[data-testid="${testid}"][data-slug="${slug}"] .bz-tile`).first()
+    await expectWorn(bot(geometric), `${testid} 画脸的`)
+    await expectWorn(bot(raster), `${testid} 位图换成脸`)
+    await expect(bot(raster).locator('img')).toHaveCount(0)
+    await expectBare(bot(plain), `${testid} 不戴的`)
+  }
+  for (const role of roles) await (role === bare ? expectBare : expectWorn)(actor(card(page), role), `小队卡 ${role}`)
+  for (const slug of [geometric, raster]) await expectWorn(actor(card(page, old), slug), `Grok 小队卡 ${slug}`)
+  await expectBare(actor(card(page, old), plain), 'Grok 小队卡里不戴的')
+  expect(await page.locator('[data-slug="demo-all"] .collection-faces svg').evaluateAll((svgs) => svgs.map((svg) => svg.querySelectorAll('[data-part="lens"]').length))).toEqual([2, 0, 2])
+}
+
+test.describe('T05 谁戴、戴在哪', () => {
+  for (const js of [false, true]) test(`${js ? '减少动效' : '没有脚本'}：戴的都戴稳在脸上，没写的都不戴`, async ({ browser, site }) => {
+    const context = await browser.newContext({ baseURL: site, javaScriptEnabled: js, reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } })
+    try {
+      const page = await context.newPage()
+      await page.route('**/api/**', (route) => route.fulfill({ status: 204 }))
+      await page.goto('/')
+      if (js) await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__)
+      await checkHome(page)
+      for (const slug of [geometric, raster]) {
+        await page.goto(`/bots/${slug}`)
+        await expectWorn(page.locator('.detail-header'), `详情 ${slug}`)
+        await expect(page.locator('.detail-header img[alt$="头像"]')).toHaveCount(0)
+      }
+      await page.goto(`/bots/${plain}`)
+      await expectBare(page.locator('.detail-header'), '详情里不戴的')
+      const lineup = page.locator('.bot-mini.bare')
+      expect(await lineup.evaluateAll((nodes) => nodes.map((node) => node.querySelectorAll('[data-part="lens"]').length))).toContain(2)
+      await page.goto('/authors/example-team')
+      for (const role of roles) await (role === bare ? expectBare : expectWorn)(actor(card(page), role), `作者页 ${role}`)
+      await page.goto(`/squads/${squad}`)
+      await checkSquadPage(page)
+      expect(await page.locator('[data-part="shades"]').evaluateAll((nodes) => nodes.filter((node) => node.dataset.phase !== 'worn').length)).toBe(0)
+    } finally { await context.close() }
+  })
+
+  test('搜索面板：戴墨镜的 Bot 和小队里的成员都戴着，各画各的颜色', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    await page.getByTestId('search-trigger').click()
+    const item = (slug) => page.locator(`[data-testid="search-item"][data-slug="${slug}"]`)
+    await expectWorn(item(geometric), geometric)
+    await expectWorn(item(raster), raster)
+    await expectBare(item(plain), plain)
+    const team = page.locator(`[data-testid="search-squad"][data-slug="${squad}"]`)
+    await expect(team.locator('.squad-still')).toHaveCount(3)
+    await expectWorn(team, '小队前三个')
+    expect(await team.locator('.squad-still').evaluateAll((svgs) => svgs.map((svg) => svg.style.getPropertyValue('--bz-bot-light')))).toEqual(['#ff6700', '#1084fe', '#00c972'])
+  })
+
+  test('眨眼时镜片高度不变；变身时跟着眼睛淡出，变回来戴着', async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.goto(`/squads/${squad}`)
+    const lead = actor(page.getByTestId('squad-stage'), 'dev-lead')
+    await expect(shades(lead)).toHaveAttribute('data-phase', 'worn')
+    const heights = await lead.locator('svg').evaluate(async (svg) => {
+      const lens = [], eye = []
+      const end = performance.now() + 9000
+      while (performance.now() < end) {
+        await new Promise(requestAnimationFrame)
+        if (svg.querySelector('[data-phase="worn"]') === null || svg.getAttribute('data-state') !== 'idle') continue
+        lens.push(Number(svg.querySelector('[data-part="lens"]').parentElement.getAttribute('transform').match(/scale\([-\d.]+ ([\d.]+)\)/)[1]))
+        eye.push(Number(svg.querySelector('[data-part="eye"]').getAttribute('transform').split(',')[3]))
+      }
+      return { lens: [Math.min(...lens), Math.max(...lens)], eye: [Math.min(...eye), Math.max(...eye)] }
+    })
+    expect(heights.eye[0], '这几秒里眨过眼').toBeLessThan(heights.eye[1] * .6)
+    expect(heights.lens[1] - heights.lens[0]).toBeLessThan(.12)
+    const opacity = () => lead.evaluate((el) => { const g = el.querySelector('[data-part="shades"]'); return g ? Number(g.getAttribute('opacity')) : 0 })
+    await lead.locator('svg').evaluate((svg) => svg.dispatchEvent(new CustomEvent('bz-play', { detail: { state: 'thinking' } })))
+    await expect.poll(opacity, { intervals: [30] }).toBe(0)
+    await expect(lead.locator('svg')).toHaveAttribute('data-state', 'idle', { timeout: 15_000 })
+    await expect.poll(opacity, { timeout: 5000 }).toBe(1)
+  })
 })

@@ -14,8 +14,8 @@ const byName = new Intl.Collator('zh-CN')
 export const byRecommended = (a, b) =>
   (a.pick ?? Infinity) - (b.pick ?? Infinity) || String(b.addedAt).localeCompare(String(a.addedAt)) || byName.compare(displayName(a), displayName(b))
 
-// 小头像只需要这几样：slug 定颜色和形状，avatar 是自定义头像（没有就是 null）；名字只给自定义头像的替代文字用。
-const face = (bot) => ({ slug: bot.slug, name: bot.name, nameZh: bot.nameZh ?? null, avatar: bot.avatar ?? null })
+// 小头像只需要这几样：slug 定颜色和形状，avatar 是自定义头像（没有就是 null），戴着东西的带上 wear；名字只给自定义头像的替代文字用。
+const face = (bot) => ({ slug: bot.slug, name: bot.name, nameZh: bot.nameZh ?? null, avatar: bot.avatar ?? null, ...(bot.wear ? { wear: bot.wear } : {}) })
 
 /** 同一个分组里另外几个 Bot（不含自己），按推荐顺序，最多 limit 个。bots 是货架上全部 Bot 的摘要。 */
 export function relatedBots(bots, bot, limit = RELATED_LIMIT) {
