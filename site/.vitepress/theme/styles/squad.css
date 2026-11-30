@@ -133,6 +133,8 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 .squad-intro h1 { margin-top: var(--bz-sp-3); font-family: var(--bz-font-display); font-size: var(--bz-fs-h1); line-height: var(--bz-lh-h1); font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
 .squad-intro .squad-tagline { margin-top: var(--bz-sp-2); font-size: var(--bz-fs-title); line-height: 1.5; color: var(--bz-text-2); text-wrap: pretty; }
 .squad-start { flex: none; height: 44px; padding-inline: 20px; }
+/* 深色主题的主按钮是白底，「已复制」的绿字压深一档才看得清 */
+.dark .bz-btn.squad-start.copied { color: color-mix(in srgb, var(--bz-success) 40%, var(--bz-primary-fg)); }
 
 /* ---------- 4. 区块：标题 + 内容，不套大卡片；块与块之间 64（手机 48），正中一条细线 ---------- */
 .squad-section { margin-top: var(--bz-sp-6); padding-top: var(--bz-sp-6); border-top: 1px solid var(--bz-hairline); scroll-margin-top: var(--vp-nav-height); }
@@ -170,6 +172,8 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 .roster-name a::after { content: ''; position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
 .roster-row :is(.roster-tile, .roster-import) { position: relative; z-index: 1; }
 .roster-does { min-width: 0; font-size: var(--bz-fs-body); line-height: var(--bz-lh-body); color: var(--bz-text-2); text-wrap: pretty; }
+/* OpenBot 的岗位：右边是它用的模型，占「导入」那一格 */
+.roster-engine { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .roster-import[data-done="true"] > svg { color: var(--bz-success); }
 .roster-row.is-missing .roster-name, .roster-row.is-missing .roster-does { color: var(--bz-text-3); }
 .roster-row.is-missing .roster-tile { border-style: dashed; border-color: var(--bz-border-strong); background: transparent; box-shadow: none; cursor: default; }
@@ -339,7 +343,7 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
   .roster-tile { grid-area: tile; }
   .roster-who { grid-area: who; align-self: end; min-height: 24px; }
   .roster-does { grid-area: does; }
-  .roster-import { grid-area: import; align-self: center; }
+  .roster-import, .roster-engine { grid-area: import; align-self: center; }
 }
 @media (max-width: 679px) {
   .squad-card { grid-template-columns: minmax(0, 1fr); gap: var(--bz-sp-4); }
@@ -353,7 +357,8 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
   .squad-byline { flex-basis: 100%; margin-left: 0; }
   .squad-section { margin-top: var(--bz-sp-5); padding-top: var(--bz-sp-5); }
   .roster-row { grid-template-areas: "tile who" "tile does" ". import"; grid-template-columns: 48px minmax(0, 1fr); column-gap: var(--bz-sp-3); padding: var(--bz-sp-4) var(--bz-sp-3); }
-  .roster-import { justify-self: start; margin-top: var(--bz-sp-3); }
+  .roster-import, .roster-engine { justify-self: start; margin-top: var(--bz-sp-3); }
+  .roster-engine { margin-top: var(--bz-sp-2); }
   .setup-step { column-gap: var(--bz-sp-3); }
   .setup-progress { flex-wrap: wrap; row-gap: var(--bz-sp-1); }
   .cost-col { padding: var(--bz-sp-4); }

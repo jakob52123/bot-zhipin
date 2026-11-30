@@ -24,11 +24,13 @@ const width = ref(1140)
 const ready = ref(false)
 const layout = computed(() => flowLayout(props.squad, width.value))
 const bySlug = computed(() => new Map(props.squad.members.map((member) => [member.bot, member])))
+const portrait = (member: Member) => ({ slug: member.bot, name: member.name, nameZh: member.nameZh, avatar: member.avatar })
 const palette = (slug: string) => {
   const member = bySlug.value.get(slug)
   return member ? botPalette(member.avatar ? '#8a8a93' : avatarColor(slug)) : undefined
 }
-const portrait = (member: Member) => ({ slug: member.bot, name: member.name, nameZh: member.nameZh, avatar: member.avatar })
+// 名字和岗位一样（OpenBot 的岗位多半这样）只写一遍。
+const title = (member: Member) => member.title === member.name ? null : member.title
 const nodes = computed(() => (layout.value?.nodes ?? []).map((node) => ({ ...node, member: bySlug.value.get(node.id) })))
 
 // 悬停某个节点：和它相连的线亮成它的颜色，其余变淡。
@@ -91,7 +93,7 @@ onBeforeUnmount(() => observer?.disconnect())
           <span class="flow-tile bz-tile bz-bot-scope" :style="palette(node.id)">
             <BotPortrait :ref="keep(node.id)" :bot="portrait(node.member)" :rest="hot === node.id ? 'wide' : 'idle'" />
           </span>
-          <span class="flow-caption"><b><BotName :bot="node.member" short /></b><i v-if="node.member.title">{{ node.member.title }}</i></span>
+          <span class="flow-caption"><b><BotName :bot="node.member" short /></b><i v-if="title(node.member)">{{ title(node.member) }}</i></span>
         </template>
         <span v-else class="flow-you">{{ SQUAD_COPY.you }}</span>
       </div>

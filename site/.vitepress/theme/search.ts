@@ -131,6 +131,8 @@ export interface SearchableSquad {
   name: string
   tagline?: string | null
   formation?: string | null
+  /** 只有 OpenBot 当别名，规矩和 Bot 一样 */
+  platform?: string | null
   author?: { name?: string | null } | null
   members?: readonly { name?: string | null; nameZh?: string | null; title?: string | null }[] | null
 }
@@ -141,7 +143,7 @@ export interface SearchableSquad {
  */
 export function searchSquads<T extends SearchableSquad>(squads: readonly T[], query: string, limit = 3): T[] {
   const rows = squads.map((squad) => ({
-    slug: squad.slug, name: squad.name, tagline: squad.tagline, author: squad.author,
+    slug: squad.slug, name: squad.name, tagline: squad.tagline, author: squad.author, platform: squad.platform,
     category: `小队 ${squad.formation ?? ''}`,
     keywords: (squad.members ?? []).flatMap((member) => [member.name, member.nameZh, member.title]),
     squad,
