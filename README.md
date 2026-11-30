@@ -31,7 +31,7 @@ skill 的源文件在 [`integrations/bot-zhipin/`](integrations/bot-zhipin/)，�
 
 ## 我要投稿
 
-最快的方式：打开 **https://bot.jiachengbo.com/submit** ，点「复制投稿提示词」，发给你的 AI（你的 Grok Bot、Codex 或 Claude Code）。也可以直接复制下面这段：
+最快的方式：打开 **https://bot.jiachengbo.com/submit**，点提示词卡下方的「复制」，发给你的 AI（你的 Grok Bot、Codex 或 Claude Code）。也可以直接复制下面这段：
 
 ```text
 请帮我把我做的 Grok Bot 投稿到「Bot 直聘」：https://github.com/jakob52123/bot-zhipin
