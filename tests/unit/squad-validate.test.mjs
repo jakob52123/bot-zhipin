@@ -239,6 +239,13 @@ describe('文件本身', () => {
     ])
     expect(errors[1].problem).toBe('小队文件夹里只能有 squad.yaml 这一个文件')
   })
+  it('YAML 写坏时不把 skills 误报成多余文件', () => {
+    const squad = buildSquadModel('test-squad', { raw: 'slug: test-squad\nname: [没闭合\n', extras: ['skills'] })
+    const { errors } = validateSquads([squad], { botSlugs: shelf, now })
+    expect(errors).toHaveLength(1)
+    expect(errors[0].file).toBe('squads/test-squad/squad.yaml')
+    expect(errors[0].problem).toContain('YAML 格式错误')
+  })
   it('口令里夹了密钥：报出来并打码', () => {
     const secret = 'gh' + 'p_' + 'a'.repeat(36)
     const { errors } = validateSquads([model((d) => { d.kickoff = `你是队长，登录时用这个令牌 ${secret}` })], { botSlugs: shelf, now })

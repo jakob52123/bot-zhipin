@@ -39,8 +39,14 @@ export function syncAssets({
   botsDir = BOTS_DIR, squadsDir = squadsDirFor(botsDir), promptsDir = promptsDirFor(botsDir), skillsDir = skillsDirFor(botsDir),
   out = OUT, apiData = API_DATA,
 } = {}) {
-  rmSync(out, { recursive: true, force: true })
   const bots = loadAllBots(botsDir).filter(isPublicBot)
+  // 先校验小队、发布岗位技能：YAML 写坏时在这里直接抛，公开产物（bot-assets、api-data、squad-skills）一个字都不写。
+  const published = publishSquadSkills({
+    botsDir, squadsDir, out: join(ROOT, SQUAD_SKILLS_DIR),
+    botSlugs: bots.map((bot) => bot.data.slug),
+    openbotSlugs: bots.filter((bot) => platformOf(bot.data) === OPENBOT).map((bot) => bot.data.slug),
+  })
+  rmSync(out, { recursive: true, force: true })
   mkdirSync(apiData, { recursive: true })
   writeFileSync(join(apiData, 'slugs.json'), JSON.stringify(bots.map((b) => b.slug)) + '\n')
   // 和网站生成页面用同一个口径（shelfData），清单里有的小队才有页面。
@@ -48,12 +54,6 @@ export function syncAssets({
   const shelf = shelfData(bots, { squads: models.filter(isPublicSquad), curation: {} })
   const { squads } = shelf
   writeFileSync(join(apiData, 'squad-slugs.json'), JSON.stringify(squads.map((squad) => squad.slug)) + '\n')
-  // 技能全文和上面的小队清单走同一份校验；出错直接抛，不把未校验的内容留在公开目录。
-  const published = publishSquadSkills({
-    botsDir, squadsDir, out: join(ROOT, SQUAD_SKILLS_DIR),
-    botSlugs: bots.map((bot) => bot.data.slug),
-    openbotSlugs: bots.filter((bot) => platformOf(bot.data) === OPENBOT).map((bot) => bot.data.slug),
-  })
   const keys = buildAuthors(shelf).map(author => author.key)
   writeFileSync(join(apiData, 'authors.json'), JSON.stringify(keys) + '\n')
   // 收录的 Prompt 和 Skill：和网站生成页面同一个口径（isPublicEntry），有页面的才进清单。

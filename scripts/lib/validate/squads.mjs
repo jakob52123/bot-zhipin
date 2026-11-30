@@ -116,19 +116,20 @@ export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now =
     const report = reporter(`squads/${squad.slug}/`, errors, warnings)
     const name = 'squad.yaml'
     const openbot = platformOf(squad.data) === OPENBOT
+    // YAML 写坏时读不出平台，skills/ 是否合法无从判断：先报 YAML 错，别把技能目录误报成多余文件。
+    const parsed = reportYaml(squad, name, report, {
+      tooLarge: { problem: 'squad.yaml 超过 16KB', fix: '精简 kickoff、setup、notes 的文字；长说明写进成员 Bot 自己的文件。' },
+      missing: '在这个小队文件夹里创建 squad.yaml，可参考 squads/ 下已有的小队，填写真实信息。',
+    })
     for (const link of squad.symlinks ?? []) {
       report(link, '文件类型', '不允许符号链接（文件或目录）', openbot
         ? '删除符号链接；OpenBot 小队里只放真实的 squad.yaml 和 skills/<role>/SKILL.md。'
         : '删除符号链接；小队文件夹里只放一个真实的 squad.yaml。')
     }
-    for (const extra of squad.extras ?? []) {
-      report(extra, '多余文件', openbot ? 'OpenBot 小队文件夹里只能有 squad.yaml 和 skills/' : '小队文件夹里只能有 squad.yaml 这一个文件', `删除 squads/${squad.slug}/${extra}；Bot 自己的文件放在 bots/<slug>/ 里。`)
-    }
-    const parsed = reportYaml(squad, name, report, {
-      tooLarge: { problem: 'squad.yaml 超过 16KB', fix: '精简 kickoff、setup、notes 的文字；长说明写进成员 Bot 自己的文件。' },
-      missing: '在这个小队文件夹里创建 squad.yaml，可参考 squads/ 下已有的小队，填写真实信息。',
-    })
     if (parsed) {
+      for (const extra of squad.extras ?? []) {
+        report(extra, '多余文件', openbot ? 'OpenBot 小队文件夹里只能有 squad.yaml 和 skills/' : '小队文件夹里只能有 squad.yaml 这一个文件', `删除 squads/${squad.slug}/${extra}；Bot 自己的文件放在 bots/<slug>/ 里。`)
+      }
       const data = squad.data
       reportSchemaErrors({
         check: checkSquad, schema: squadSchema, data, doc: name, schemaFile: 'schema/squad.schema.json',
