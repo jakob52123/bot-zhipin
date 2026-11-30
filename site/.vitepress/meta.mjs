@@ -163,9 +163,14 @@ export const SQUAD_COPY = {
   importedLabel: '已导入',
   copy: '复制',
   copied: '已复制',
+  // OpenBot 的队：头部主按钮
+  copyKickoff: '复制组队提示词',
+  // 只给读屏：复制不了时正文已经选中
+  copyFailed: '没复制上，已选中文字，按 ⌘C 或 Ctrl+C 复制',
   quota: '额度',
   permissions: '权限',
   prerequisites: '导入前准备',
+  prerequisitesOpenbot: '开工前准备',
   you: '你',
 }
 /** 招募卡上「投稿小队」链到仓库里的投稿说明。 */

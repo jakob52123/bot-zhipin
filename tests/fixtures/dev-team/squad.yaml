@@ -1,0 +1,94 @@
+# 测试用的 OpenBot 小队：五个岗位，验收员不戴墨镜（同队有戴、有不戴）。slug 和正式那支一样，首页球池按它找岗位。
+slug: dev-team
+name: 示例·开发小队
+tagline: 一句需求进去，验收过的改动出来
+formation: 带队
+origin: 原作者成套
+platform: OpenBot
+author:
+  name: 示例团队
+  github: example-team
+addedAt: 2026-11-30
+members:
+  - role: dev-lead
+    name: 示例总管
+    title: 队长
+    does: 接活、派人，最后逐条对账
+    engine: 示例模型 A
+    face:
+      shape: squircle
+      color: '#ff6700'
+    wear: 墨镜
+    quotaCost: 中
+    permissions: [本机文件, 联网]
+    prerequisites:
+      - 示例准备事项
+    lead: true
+  - role: dev-architect
+    name: 示例架构师
+    title: 示例架构师
+    does: 把每个任务写成契约
+    engine: 示例模型 B
+    face:
+      shape: hex
+      color: '#1084fe'
+    wear: 墨镜
+    quotaCost: 高
+    permissions: [本机文件, 联网]
+  - role: dev-coder
+    name: 示例程序员
+    title: 示例程序员
+    does: 写后端和算法，负责提交
+    engine: 示例模型 C
+    face:
+      shape: capsule
+      color: '#00c972'
+    wear: 墨镜
+    quotaCost: 高
+    permissions: [本机文件, 联网]
+  - role: dev-review
+    name: 示例验收员
+    title: 示例验收员
+    does: 复跑命令、读每处改动
+    engine: 示例模型 C
+    face:
+      shape: shield
+      color: '#9159fe'
+    quotaCost: 高
+    permissions: [本机文件, 联网]
+  - role: dev-front
+    name: 示例前端
+    title: 示例前端
+    does: 写界面、文案和交互
+    engine: 示例模型 A
+    face:
+      shape: cloud
+      color: '#ff309b'
+    wear: 墨镜
+    quotaCost: 中
+    permissions: [本机文件, 联网]
+flow:
+  - from: you
+    to: dev-lead
+    what: 一句需求
+  - from: dev-lead
+    to: dev-architect
+    what: 需求文档
+  - from: dev-lead
+    to: dev-front
+    what: 小活、界面
+  - from: dev-architect
+    to: dev-coder
+    what: 契约
+  - from: dev-coder
+    to: dev-review
+    what: 交付说明
+  - from: dev-front
+    to: dev-review
+    what: 改好的页面
+  - from: dev-review
+    to: you
+    what: 验收过的改动
+tryout: 做一个示例页面：能发、能看。
+notes:
+  - 示例第一条。后面是说明。

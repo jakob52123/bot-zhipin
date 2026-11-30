@@ -11,11 +11,23 @@ import { buildSquadModel } from '../../scripts/lib/squad-model.mjs'
 import { summarizeSquad } from '../../scripts/lib/squad-summary.mjs'
 import { shelfData, shelfWatch, listSummaries, readBots, readSquads, readCuration } from '../../site/.vitepress/data/bots.mjs'
 import { syncAssets } from '../../scripts/sync-assets.mjs'
+import { OPENBOT } from '../../scripts/lib/platform.mjs'
+const teamPrompt = `请在 OpenBot 里为我建一支「开发专业团队」。先检查已有的 Bot、频道和可用模型。遇到同名的 Bot 或频道，先问我如何处理，保留原有配置。示例模型不可用时，从我已有的模型里选适合该岗位的，告诉我实际用了哪个。不要替我购买服务。
+
+新建以下五个 Bot。每行给出岗位、示例模型、公开技能名和技能全文地址。逐个读取全文，将技能安装到对应的 Bot，并核对安装结果。
+
+总管｜Claude Opus 5.5｜dev-lead 总管｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-lead/SKILL.md
+架构师｜GPT-6.2 Astra｜dev-architect 架构师｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-architect/SKILL.md
+程序员｜GPT-6.2 Sol｜dev-coder 程序员｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-coder/SKILL.md
+验收员｜GPT-6.2 Sol｜dev-review 验收员｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-review/SKILL.md
+前端｜Claude Opus 5.5｜dev-front 前端｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-front/SKILL.md
+
+建一个叫「开发专业团队」的频道，把这五个 Bot 都加入，设总管为负责人。请让五位成员各自在频道里用一句话说明自己负责什么。最后告诉我频道名、成员、实际模型和各技能的安装结果。如果当前版本缺少某一步所需的操作或授权，说明已完成的部分和我需要手动做的那一步，再从那里继续。`
 
 const enums = loadEnums()
 const bot = (slug, extra = {}) => ({
   slug, name: `名字-${slug}`, nameZh: null, tagline: `介绍-${slug}`, category: '产品', detailUrl: `/bots/${slug}`, templateUrl: `https://x.ai/bot/${slug}`,
-  quotaCost: '低', permissions: [], prerequisites: ['无'], avatar: null, needsAccount: false, selfRunning: false,
+  quotaCost: '低', permissions: [], prerequisites: ['无'], wear: null, avatar: null, needsAccount: false, selfRunning: false,
   // 下面这些不该被带进成员里。
   author: { name: '作者' }, addedAt: '2026-11-01', about: null, pitches: [], screenshots: [], skills: [],
   ...extra,
@@ -46,7 +58,7 @@ describe('小队摘要', () => {
   it('最小写法：原字段照搬，可选字段给默认值，字段顺序稳定', () => {
     const result = summary()
     expect(Object.keys(result)).toEqual([
-      'slug', 'name', 'tagline', 'formation', 'origin', 'author', 'addedAt', 'members', 'leader',
+      'slug', 'name', 'tagline', 'formation', 'origin', 'platform', 'author', 'addedAt', 'members', 'leader',
       'flow', 'setup', 'kickoff', 'tryout', 'notes', 'missing', 'quota', 'permissions', 'prerequisites', 'detailUrl',
     ])
     expect(result).toMatchObject({
@@ -64,13 +76,13 @@ describe('小队摘要', () => {
     const [lead, second, third] = summary().members
     expect(lead).toEqual({
       bot: 'lead-bot', title: '队长', does: '把活分给两位帮手', lead: true, optional: false,
-      name: '名字-lead-bot', nameZh: '带队的', tagline: '介绍-lead-bot', category: '产品', detailUrl: '/bots/lead-bot', templateUrl: 'https://x.ai/bot/lead-bot',
+      name: '名字-lead-bot', nameZh: '带队的', tagline: '介绍-lead-bot', category: '产品', detailUrl: '/bots/lead-bot', templateUrl: 'https://x.ai/bot/lead-bot', wear: null,
       quotaCost: '中', permissions: ['联网', '云电脑文件'], prerequisites: ['一个飞书账号', '无'], avatar: '/bot-assets/lead-bot/avatar.png',
       needsAccount: false, selfRunning: false,
     })
     expect(second).toMatchObject({ bot: 'second-bot', nameZh: null, lead: false, optional: false, category: '市场', quotaCost: '高', needsAccount: true, selfRunning: true })
     expect(third).toMatchObject({ bot: 'third-bot', title: '替补', lead: false, optional: true })
-    for (const member of [lead, second, third]) expect(Object.keys(member)).toHaveLength(17)
+    for (const member of [lead, second, third]) expect(Object.keys(member)).toHaveLength(18)
   })
   it('leader 是队长的 slug；没有队长是 null', () => {
     expect(summary().leader).toBe('lead-bot')
@@ -110,6 +122,20 @@ describe('小队摘要', () => {
       { bot: 'second-bot', items: ['一份名单'] },
     ])
     expect(summary((d) => { d.members = [d.members[2], d.members[2]] }).prerequisites).toEqual([])
+  })
+  it('OpenBot 岗位的一行准备事项不丢', () => {
+    const data = {
+      ...base(), platform: OPENBOT,
+      members: [
+        { role: 'dev-lead', name: '总管', title: '队长', does: '接活并分工', engine: 'Claude', prerequisites: 'OpenBot 里登录 Claude', lead: true },
+        { role: 'dev-coder', name: '程序员', title: '程序员', does: '写代码并自检', engine: 'GPT', prerequisites: ['装好 git'] },
+      ],
+    }
+    const result = summarizeSquad(buildSquadModel('dev-team', { raw: YAML.stringify(data) }), { bots: new Map(), enums })
+    expect(result.prerequisites).toEqual([
+      { bot: 'dev-lead', items: ['OpenBot 里登录 Claude'] },
+      { bot: 'dev-coder', items: ['装好 git'] },
+    ])
   })
   it('可选字段写了就照搬', () => {
     const result = summary((d) => {
@@ -166,9 +192,16 @@ describe('网站数据：bots、squads、curation 三份对得上', () => {
       expect(squad.detailUrl).toBe(`/squads/${squad.slug}`)
       expect(squad.members.length).toBeGreaterThanOrEqual(2)
       for (const member of squad.members) {
+        if (member.custom === true) {
+          // OpenBot 的岗位只走自己的技能地址，不拿货架 Bot 的字段，也不给撞名的 Bot 添小队归属。
+          expect(member.detailUrl).toBe(null)
+          expect(member.templateUrl).toBe(null)
+          expect(member.skillUrl).toMatch(/^https:\/\/bot\.jiachengbo\.com\/squad-skills\//)
+          continue
+        }
         const source = by.get(member.bot)
         expect(source, `${squad.slug} 的成员 ${member.bot}`).toBeDefined()
-        for (const field of ['name', 'tagline', 'category', 'detailUrl', 'templateUrl', 'quotaCost', 'permissions', 'prerequisites', 'avatar', 'needsAccount', 'selfRunning']) {
+        for (const field of ['name', 'tagline', 'category', 'detailUrl', 'templateUrl', 'wear', 'quotaCost', 'permissions', 'prerequisites', 'avatar', 'needsAccount', 'selfRunning']) {
           expect(member[field], `${member.bot}.${field}`).toEqual(source[field])
         }
         // 反过来：成员 Bot 的摘要上也挂着这支队。
@@ -235,6 +268,18 @@ describe('网站数据：bots、squads、curation 三份对得上', () => {
     expect(data.curation.collections).toEqual(raw.collections)
     expect(data.bots.find((item) => item.slug === 'idea-stress-test').pick).toBe(0)
     expect(data.bots.find((item) => item.slug === 'project-manager').squads).toEqual([{ slug: 'one-person-marketing', name: '一个人的市场部', title: '队长', lead: true, detailUrl: '/squads/one-person-marketing' }])
+    const open = data.squads.find((item) => item.slug === 'dev-team')
+    expect(open.platform).toBe(OPENBOT)
+    expect(open.kickoff).toBe(teamPrompt)
+    expect(open.tryout).toBe('做一个留言板：能发、能看，刷新还在。')
+    expect(open.members.map((member) => [member.bot, member.name, member.engine, member.wear, member.skillName, member.skillUrl])).toEqual([
+      ['dev-lead', '总管', 'Claude Opus 5.5', '墨镜', 'dev-lead 总管', 'https://bot.jiachengbo.com/squad-skills/dev-team/dev-lead/SKILL.md'],
+      ['dev-architect', '架构师', 'GPT-6.2 Astra', '墨镜', 'dev-architect 架构师', 'https://bot.jiachengbo.com/squad-skills/dev-team/dev-architect/SKILL.md'],
+      ['dev-coder', '程序员', 'GPT-6.2 Sol', '墨镜', 'dev-coder 程序员', 'https://bot.jiachengbo.com/squad-skills/dev-team/dev-coder/SKILL.md'],
+      ['dev-review', '验收员', 'GPT-6.2 Sol', '墨镜', 'dev-review 验收员', 'https://bot.jiachengbo.com/squad-skills/dev-team/dev-review/SKILL.md'],
+      ['dev-front', '前端', 'Claude Opus 5.5', '墨镜', 'dev-front 前端', 'https://bot.jiachengbo.com/squad-skills/dev-team/dev-front/SKILL.md'],
+    ])
+    expect(data.bots.some((item) => item.slug === 'dev-lead')).toBe(false)
     // 每个 Bot 都落在 schema 的某个分组里。各分组的人数不写死：有人投稿，货架就变。
     const count = Object.fromEntries(enums.categories.map((category) => [category, data.bots.filter((item) => item.category === category).length]))
     expect(Object.values(count).reduce((sum, n) => sum + n, 0)).toBe(data.bots.length)

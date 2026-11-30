@@ -5,7 +5,7 @@ const preview = inject(previewMode, false)
 const update = inject(previewUpdate, ref(false))
 import { provideBotAction } from '../live/scope'
 const avatar = provideBotAction()
-import { avatarColor } from '../avatar'
+import { portraitColor } from '../avatar'
 import { botPalette, categoryStyle } from '../color'
 import BotAvatar from './BotAvatar.vue'
 import BotActions from './BotActions.vue'
@@ -33,7 +33,7 @@ const props = defineProps({
   related: { type: Array, default: () => [] },
   lineups: { type: Object, default: () => ({}) },
 })
-const paletteOf = (bot) => botPalette(bot.avatar ? '#8a8a93' : avatarColor(bot.slug))
+const paletteOf = (bot) => botPalette(portraitColor(bot))
 const palette = computed(() => paletteOf(props.bot))
 const called = computed(() => displayName(props.bot))
 

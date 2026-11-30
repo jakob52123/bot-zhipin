@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, provide, reactive, watch } from 'vue'
 import { useSubmit, type ReadVia } from '../submit/use-submit'
 import { useSubmitCopy, submitCopyKey } from '../submit/copy'
-import { avatarColor } from '../avatar'
+import { portraitColor } from '../avatar'
 import { botPalette } from '../color'
 import '../submit/submit.css'
 import LiveAnnouncer from './LiveAnnouncer.vue'
@@ -56,7 +56,7 @@ const showGuide = computed(() => s.phase === 'guide' || !!landing.stage)
 const landedBot = computed(() => landing.stage === 'landed' && preview.value ? preview.value.summary : null)
 provide(submitCopyKey, useSubmitCopy())
 // 界面是中性的，颜色只来自 Bot：把这只 Bot 的颜色（取法和列表卡一样）交给预览面板和结果面板，垫一团柔光。只用于装饰。
-const palette = computed(() => preview.value ? botPalette(preview.value.summary.avatar ? '#8a8a93' : avatarColor(preview.value.summary.slug)) : undefined)
+const palette = computed(() => preview.value ? botPalette(portraitColor(preview.value.summary)) : undefined)
 </script>
 <template>
   <main class="shelf-page submit-page" :class="{ 'submit-page-guide': showGuide }" data-testid="submit-page">

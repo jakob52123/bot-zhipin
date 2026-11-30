@@ -8,7 +8,7 @@ const active = inject(previewCardActive, ref(true))
 const showDetail = inject(previewDetail, () => {})
 import { provideBotAction } from '../live/scope'
 const avatar = provideBotAction()
-import { avatarColor } from '../avatar'
+import { portraitColor } from '../avatar'
 import { botPalette, categoryStyle } from '../color'
 import BotAvatar from './BotAvatar.vue'
 import BotActions from './BotActions.vue'
@@ -33,7 +33,7 @@ const canSend = computed(() => !!permissions.value?.includes(SEND_PERMISSION))
 </script>
 
 <template>
-  <article class="bot-card bz-bot-scope" :style="botPalette(bot.avatar ? '#8a8a93' : avatarColor(bot.slug))" data-testid="bot-card" :data-slug="bot.slug" @pointerenter="avatar?.enter($event)" @pointerleave="avatar?.leave($event)">
+  <article class="bot-card bz-bot-scope" :style="botPalette(portraitColor(bot))" data-testid="bot-card" :data-slug="bot.slug" @pointerenter="avatar?.enter($event)" @pointerleave="avatar?.leave($event)">
     <!-- article 是容器查询的容器；版式网格放在里面这层，才能按卡片自己的宽度切换。
          整张卡可点进详情：名字那个链接用伪元素铺满这一层（样式在 home.css），头像、作者、按钮在它上面。 -->
     <div class="bot-card-body">

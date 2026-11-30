@@ -53,17 +53,22 @@ const faceOf = (faces, slug) => {
   return entry ? { color: entry.color, shape: entry.shape } : null
 }
 
-/** Bot 分享图的输入：脸、中文叫法、原名、一句话介绍。 */
+// 戴着的东西和岗位自己配的脸也画进图里；没写的不进输入，别的 Bot 和小队的版本号不变。
+const worn = (bot) => bot.wear ? { wear: bot.wear } : {}
+const memberFace = (member, faces) => !member.custom ? faceOf(faces, member.bot)
+  : member.face ? { color: member.face.color ?? null, shape: member.face.shape ?? null } : null
+
+/** Bot 分享图的输入：脸、戴着什么、中文叫法、原名、一句话介绍。 */
 export function botOgInput(bot, faces) {
-  return { name: bot.name, nameZh: bot.nameZh ?? null, tagline: bot.tagline, face: faceOf(faces, bot.slug) }
+  return { name: bot.name, nameZh: bot.nameZh ?? null, tagline: bot.tagline, face: faceOf(faces, bot.slug), ...worn(bot) }
 }
 
-/** 小队分享图的输入：队名、一句话介绍、成员（顺序、称呼、脸）。 */
+/** 小队分享图的输入：队名、一句话介绍、成员（顺序、称呼、脸、戴着什么）。 */
 export function squadOgInput(squad, faces) {
   return {
     name: squad.name,
     tagline: squad.tagline,
-    members: squad.members.map((member) => ({ bot: member.bot, name: member.name, nameZh: member.nameZh ?? null, face: faceOf(faces, member.bot) })),
+    members: squad.members.map((member) => ({ bot: member.bot, name: member.name, nameZh: member.nameZh ?? null, face: memberFace(member, faces), ...worn(member) })),
   }
 }
 

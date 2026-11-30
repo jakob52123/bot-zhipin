@@ -60,11 +60,19 @@ function skillDetail(s) {
   }
 }
 
-// catalog.json 里的 Bot 已经是绝对地址。
+// catalog.json 里的 Bot 已经是绝对地址；小队复用 T02 的摘要字段，口令只在详情里，不放轻索引。
 function botDetail(b) {
   return {
     kind: 'bot', title: b.nameZh ?? b.name, ...b,
     credit: creditLine({ author: b.author?.name, sourceUrl: b.templateUrl ?? b.projectUrl ?? undefined, detailUrl: b.detailUrl }),
+  }
+}
+
+function squadDetail(s) {
+  const detailUrl = typeof s.detailUrl?.startsWith === 'function' && s.detailUrl.startsWith('http') ? s.detailUrl : absoluteUrl(s.detailUrl)
+  return {
+    kind: 'squad', ...s, title: s.name, detailUrl,
+    credit: creditLine({ author: s.author?.name, detailUrl }),
   }
 }
 
@@ -75,18 +83,20 @@ const common = (d) => ({
 })
 
 /**
- * @param {{ prompts: object[], skills: object[], bots: object[] }} input
- *   prompts / skills 是 promptData()、skillData() 的结果（已排好序），bots 是 buildCatalog().bots。
+ * @param {{ prompts: object[], skills: object[], bots: object[], squads?: object[] }} input
+ *   prompts / skills 是 promptData()、skillData() 的结果（已排好序），bots 和 squads 是 buildCatalog() 的结果。
  * @returns {{ index: object, files: { path: string, data: object }[] }} files 的 path 是站内路径。
  */
-export function buildAgentData({ prompts, skills, bots }) {
-  const details = [...prompts.map(promptDetail), ...skills.map(skillDetail), ...bots.map(botDetail)]
+export function buildAgentData({ prompts, skills, bots, squads = [] }) {
+  const details = [...prompts.map(promptDetail), ...skills.map(skillDetail), ...squads.map(squadDetail), ...bots.map(botDetail)]
   const url = absoluteUrl('/')
   const items = details.map((d) => d.kind === 'prompt'
     ? { ...common(d), titleOriginal: d.titleOriginal, lang: d.lang, models: d.models, hasBody: d.text !== null, hasImages: d.images.length > 0 }
     : d.kind === 'skill'
       ? { ...common(d), name: d.name, agents: d.agents, hasExamples: d.examples.length > 0 }
-      : { ...common({ ...d, purpose: d.tagline, scenarios: [], tags: [] }), name: d.name, nameZh: d.nameZh, platform: d.platform, starters: d.starters })
+      : d.kind === 'squad'
+        ? { ...common({ ...d, purpose: d.tagline, scenarios: [], tags: d.platform ? [d.platform] : [] }), platform: d.platform }
+        : { ...common({ ...d, purpose: d.tagline, scenarios: [], tags: [] }), name: d.name, nameZh: d.nameZh, platform: d.platform, starters: d.starters })
   const index = {
     name: SITE.name,
     url,
@@ -98,7 +108,7 @@ export function buildAgentData({ prompts, skills, bots }) {
       attribution: `${SITE.name}（${url}）`,
       entries: 'Prompt 正文、Skill 和 Bot 本身归原作者，许可见每条详情的 license、copyright 字段；转交给用户时附上详情里的 credit',
     },
-    counts: { prompt: prompts.length, skill: skills.length, bot: bots.length },
+    counts: { prompt: prompts.length, skill: skills.length, squad: squads.length, bot: bots.length },
     items,
   }
   return { index, files: details.map((data) => ({ path: dataPath(data.kind, data.slug), data })) }

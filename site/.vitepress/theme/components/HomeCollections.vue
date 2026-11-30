@@ -5,10 +5,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import BotStill from './BotStill.vue'
-import { avatarColor } from '../avatar'
+import { portraitColor } from '../avatar'
 import { SHELF_COPY } from '../../meta.mjs'
 
-interface StackBot { slug: string; name: string; avatar: string | null }
+interface StackBot { slug: string; name: string; avatar: string | null; wear?: string | null }
 defineProps<{ collections: { slug: string; title: string; bots: StackBot[] }[]; active: string | null }>()
 defineEmits<{ pick: [slug: string] }>()
 
@@ -40,7 +40,7 @@ onBeforeUnmount(() => {
 const FACES = 4
 // 卡片顶上那片柔光用这几只 Bot 自己的颜色（自定义头像没有 Bot 色，用中性灰）。
 const glow = (bots: StackBot[]) => Object.fromEntries(
-  bots.slice(0, FACES).map((bot, index) => [`--bz-face-${index + 1}`, bot.avatar ? '#8a8a93' : avatarColor(bot.slug)]),
+  bots.slice(0, FACES).map((bot, index) => [`--bz-face-${index + 1}`, portraitColor(bot)]),
 )
 </script>
 
