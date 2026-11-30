@@ -2,19 +2,16 @@
 // 本地 dev 和正式 build 都走 sync-assets 里的同一个发布函数。
 import { copyFileSync, lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { SITE } from '../../site/.vitepress/meta.mjs'
 import { BOTS_DIR, ROOT, loadAllBots } from './load-bots.mjs'
 import { SQUADS_DIR, loadAllSquads, squadsDirFor } from './load-squads.mjs'
 import { OPENBOT, platformOf } from './platform.mjs'
 import { isPublicSquad } from './public-bot.mjs'
 import { validateSquads } from './validate/squads.mjs'
+import { SQUAD_SKILLS_PATH, squadSkillPath, squadSkillUrl } from './squad-skill-path.mjs'
 
-export const SQUAD_SKILLS_PATH = '/squad-skills'
+export { SQUAD_SKILLS_PATH, squadSkillPath, squadSkillUrl }
 export const SQUAD_SKILLS_DIR = 'site/public/squad-skills'
 const rolePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-
-export const squadSkillPath = (squad, role) => `${SQUAD_SKILLS_PATH}/${squad}/${role}/SKILL.md`
-export const squadSkillUrl = (squad, role) => `${SITE.url}${squadSkillPath(squad, role)}`
 
 /**
  * 发布可公开读取的岗位技能全文。先校验整份小队数据：有任何错误就抛，公开目录一个字都不写。

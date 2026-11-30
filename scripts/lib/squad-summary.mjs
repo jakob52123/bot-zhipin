@@ -3,7 +3,7 @@
 import { authorPagePath } from './authors.mjs'
 import { ACCOUNT_PERMISSIONS, SELF_RUNNING_PERMISSION } from './bot-summary.mjs'
 import { OPENBOT, platformOf } from './platform.mjs'
-import { squadSkillUrl } from './squad-skills.mjs'
+import { squadSkillUrl } from './squad-skill-path.mjs'
 import { buildSquadPrompt } from './squad-prompt.mjs'
 
 const text = (value) => typeof value === 'string' && value ? value : null
