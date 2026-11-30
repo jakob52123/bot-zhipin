@@ -69,3 +69,14 @@ describe('岗位技能公开导出', () => {
     expect(existsSync(out)).toBe(false)
   })
 })
+
+it('坏 YAML 不会被筛成没有小队；已发布的技能一份都不删', () => {
+  const root = mkdtempSync(join(tmpdir(), 'squad-skills-')); temps.push(root)
+  const squadDir = write(join(root, 'squads'), ['dev-lead', 'dev-coder'])
+  const out = join(root, 'public')
+  expect(publishSquadSkills(opts(root, out)).files).toBe(2)
+  writeFileSync(join(squadDir, 'squad.yaml'), 'slug: dev-team\nname: [没闭合\n')
+  expect(() => publishSquadSkills(opts(root, out))).toThrow(/未发布岗位技能/)
+  expect(existsSync(join(out, 'dev-team/dev-lead/SKILL.md'))).toBe(true)
+  expect(existsSync(join(out, 'dev-team/dev-coder/SKILL.md'))).toBe(true)
+})

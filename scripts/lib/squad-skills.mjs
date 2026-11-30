@@ -27,12 +27,14 @@ export function publishSquadSkills({
   const bots = loadAllBots(botsDir)
   const slugs = botSlugs ?? bots.map((bot) => bot.data?.slug).filter((slug) => typeof slug === 'string')
   const openbots = openbotSlugs ?? bots.filter((bot) => platformOf(bot.data) === OPENBOT).map((bot) => bot.data.slug)
-  const squads = loadAllSquads(squadsDir).filter(isPublicSquad)
-  const { errors } = validateSquads(squads, { botSlugs: slugs, openbotSlugs: openbots, now })
+  // 先校验所有读到的队伍，坏 YAML 不能被「可上架」筛掉后当成没有小队；校验不通过时不做任何发布或清理。
+  const loaded = loadAllSquads(squadsDir)
+  const { errors } = validateSquads(loaded, { botSlugs: slugs, openbotSlugs: openbots, now })
   if (errors.length) {
     const first = errors[0]
     throw new Error(`小队校验未通过，未发布岗位技能：${first.file} ${first.where} ${first.problem}`)
   }
+  const squads = loaded.filter(isPublicSquad)
   const white = new Map()
   for (const squad of squads) {
     if (platformOf(squad.data) !== OPENBOT) continue
