@@ -1,4 +1,4 @@
-// OpenBot 小队、墨镜。
+// OpenBot 小队、墨镜、首页球池里的五个岗位。
 // 示例数据复制到临时目录再加料，单独构建一份网站：别的用例数到的队数、Bot 数、谁戴没戴都不变。
 import { test as base, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
@@ -556,5 +556,138 @@ test.describe('T06 墨镜的动作', () => {
     await expect(stage.locator('svg.bz-live').first()).toHaveAttribute('data-running', 'true')
     await page.waitForTimeout(1200)
     expect(await log(page, 'squad-stage')).toEqual([])
+  })
+})
+
+test.describe('T07 球池里的五个岗位', () => {
+  const pit = (page) => page.getByTestId('ballpit')
+  const settled = (page) => expect(pit(page).locator('.pit-haze.is-on:not(.is-dim)'), '球池落定').toHaveCount(1, { timeout: 30_000 })
+  const ball = (page, role) => page.locator(`.pit-body[data-slug="${squad}/${role}"]`)
+  const entry = (page, role) => ball(page, role).getByTestId('pit-bot')
+
+  test('没有脚本：五个静态入口各自戴好、够得着、点得进', async ({ browser, site }) => {
+    for (const width of [1280, 390]) {
+      const context = await browser.newContext({ baseURL: site, javaScriptEnabled: false, viewport: { width, height: 844 } })
+      try {
+        const page = await context.newPage()
+        await page.goto('/')
+        const links = page.getByTestId('pit-still-role')
+        await expect(links).toHaveCount(5)
+        await expect(page.getByTestId('pit-bot')).toHaveCount(0)
+        expect(await links.evaluateAll((list) => list.map((a) => [a.getAttribute('href'), a.getAttribute('aria-label')]))).toEqual(roles.map((role) => [`/squads/${squad}`, `示例·开发小队 ${names[role]}`]))
+        const floor = await pit(page).evaluate((el) => el.getBoundingClientRect().bottom)
+        for (const [i, role] of roles.entries()) {
+          await (role === bare ? expectBare : expectWorn)(links.nth(i), role)
+          const box = await links.nth(i).boundingBox()
+          expect(box.x).toBeGreaterThanOrEqual(0)
+          expect(box.x + box.width).toBeLessThanOrEqual(width)
+          expect(box.width).toBeGreaterThanOrEqual(44)
+          expect(box.height).toBeGreaterThanOrEqual(44)
+          expect(box.y + box.height).toBeLessThanOrEqual(floor + 4)
+        }
+        await links.nth(1).click()
+        await expect(page).toHaveURL(/\/squads\/dev-team$/)
+      } finally { await context.close() }
+    }
+  })
+
+  for (const width of [1280, 390]) for (const motion of ['reduce', 'no-preference']) {
+    test(`${width} ${motion}：五个岗位各一只、按各自穿戴、点一下直达；货架上的照旧出名片`, async ({ page }) => {
+      const errors = []
+      page.on('console', (message) => { if (/hydration/i.test(message.text())) errors.push(message.text()) })
+      page.on('pageerror', (error) => errors.push(error.message))
+      await page.emulateMedia({ reducedMotion: motion })
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto('/')
+      await settled(page)
+      // 静态那排换掉了，只剩一套能点的。
+      await expect(page.getByTestId('pit-still')).toHaveCount(0)
+      const slugs = await page.locator('.pit-body').evaluateAll((els) => els.map((el) => el.dataset.slug))
+      expect(new Set(slugs).size).toBe(slugs.length)
+      expect(slugs.filter((slug) => slug.includes('/')).sort()).toEqual(roles.map((role) => `${squad}/${role}`).sort())
+      expect(await overflow(page)).toBeLessThanOrEqual(0)
+      for (const role of roles) {
+        await expect(shades(ball(page, role))).toHaveCount(role === bare ? 0 : 1)
+        await expect(entry(page, role)).toHaveAttribute('href', `/squads/${squad}`)
+        const box = await entry(page, role).boundingBox()
+        expect(box.x).toBeGreaterThanOrEqual(-1)
+        expect(box.x + box.width).toBeLessThanOrEqual(width + 1)
+      }
+      await allWorn(pit(page))
+      // 货架数量不变，旧 Bot 仍是名片。
+      await expect(page.getByTestId('bot-card')).toHaveCount(3)
+      const shelf = page.locator(`.pit-body[data-slug="${plain}"]`)
+      await shelf.getByTestId('pit-bot').click()
+      await expect(shelf.getByTestId('pit-card').locator('a')).toHaveAttribute('href', `/bots/${plain}`)
+      await expect(page).toHaveURL((url) => url.pathname === '/')
+      await page.keyboard.press('Escape')
+      await page.mouse.move(2, 200)
+      await settled(page)
+      for (const role of roles) {
+        await entry(page, role).click()
+        await expect(page).toHaveURL(/\/squads\/dev-team$/)
+        await expect(page.locator('h1')).toHaveText('示例·开发小队')
+        await page.goBack()
+        await settled(page)
+      }
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('键盘：方向键走得到五个岗位，走到报名字和职责，回车直达', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1280, height: 844 })
+    await page.goto('/')
+    await settled(page)
+    await expect(page.locator('[data-testid="pit-bot"][tabindex="0"]')).toHaveCount(1)
+    await page.locator('[data-testid="pit-bot"][tabindex="0"]').focus()
+    const here = () => page.evaluate(() => document.activeElement?.closest('.pit-body')?.dataset.slug)
+    const seen = new Set([await here()])
+    for (const key of ['ArrowLeft', 'ArrowRight']) for (let i = 0; i < 12; i++) { await page.keyboard.press(key); seen.add(await here()) }
+    for (const role of roles) expect([...seen]).toContain(`${squad}/${role}`)
+    while (!(await here()).startsWith(`${squad}/`)) await page.keyboard.press('ArrowLeft')
+    const role = (await here()).split('/')[1]
+    await expect(page.locator('.bz-sr-only[role="status"]').first()).toContainText(`示例·开发小队 ${names[role]}`)
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/squads\/dev-team$/)
+  })
+
+  test('悬停出名片（职责、进小队页）；拖一下松手不算点；从详情页退回来照样在', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 844 })
+    await page.goto('/')
+    await settled(page)
+    const lead = entry(page, 'dev-lead')
+    await lead.hover()
+    const tip = ball(page, 'dev-lead').getByTestId('pit-card')
+    await expect(tip).toContainText('示例总管')
+    await expect(tip).toContainText('接活、派人，最后逐条对账')
+    await expect(tip.locator('a')).toHaveAttribute('href', `/squads/${squad}`)
+    const box = await lead.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 60, y - 160, { steps: 12 })
+    await expect(lead).toHaveClass(/is-held/)
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    await expect(page).toHaveURL((url) => url.pathname === '/')
+    await page.mouse.move(2, 200)
+    await settled(page)
+    await lead.click()
+    await expect(page).toHaveURL(/\/squads\/dev-team$/)
+    await page.goBack()
+    await settled(page)
+    for (const role of roles) await expect(entry(page, role)).toBeVisible()
+  })
+
+  test('接管页面时焦点停在静态入口上：交给同一个岗位的球', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    let release
+    const gate = new Promise((done) => { release = done })
+    await page.route('**/assets/**/*.js', async (route) => { await gate; await route.continue() })
+    await page.goto('/', { waitUntil: 'commit' })
+    await page.getByTestId('pit-still-role').nth(2).focus()
+    release()
+    await settled(page)
+    await expect(entry(page, 'dev-coder')).toBeFocused()
   })
 })
