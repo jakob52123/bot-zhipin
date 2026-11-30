@@ -1,0 +1,9 @@
+/* wear.css：Bot 戴的东西。墨镜画在头像的 SVG 里（BotShades.vue），位置由脚本算，这里只管颜色和反光。
+   规格见 docs/dev/INTERACTION.md §14。 */
+.bz-shades { pointer-events: none; }
+.shade-lens { fill: #131317; stroke: rgba(255, 255, 255, .14); stroke-width: 1.5; }
+.shade-bridge { fill: none; stroke: #131317; stroke-width: 8; stroke-linecap: round; }
+.shade-glint { fill: #fff; opacity: .2; }
+.shade-glint + .shade-glint { opacity: .13; }
+/* 近乎纯黑的身体上：镜框描一圈亮边，看得出戴着 */
+:root:not(.dark) .bz-live-ink .shade-lens { stroke: rgba(255, 255, 255, .6); stroke-width: 3; }

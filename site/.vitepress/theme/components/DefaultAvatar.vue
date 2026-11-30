@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { botFace, faceColors } from '../face'
+import { faceOf } from '../avatar'
+import { faceColors, type FaceSpec } from '../face'
 import type { StateId } from '../vendor/bloub/states'
 import type { Play } from '../live/playback'
 import LiveBot from './LiveBot.vue'
 
-const props = withDefaults(defineProps<{ slug: string; rest?: StateId; size?: number; look?: { yaw: number; pitch: number } | null; follow?: boolean }>(), { follow: true })
+const props = withDefaults(defineProps<{ slug: string; rest?: StateId; size?: number; look?: { yaw: number; pitch: number } | null; follow?: boolean; wear?: string | null; face?: FaceSpec | null }>(), { follow: true })
 const live = ref<InstanceType<typeof LiveBot>>()
-const face = computed(() => botFace(props.slug))
+const face = computed(() => faceOf(props))
 const colors = computed(() => faceColors(face.value.color))
 const style = computed(() => ({
   '--bz-bot-light': colors.value.light,
@@ -20,5 +21,5 @@ defineExpose({ play: (detail: Play) => live.value?.play(detail) })
 </script>
 
 <template>
-  <LiveBot ref="live" :radii="face.radii" color="var(--bz-bot-body)" :shape-id="face.shape" :class="{ 'bz-live-ink': inkBody }" :style="style" :outline="colors.outline ? 'var(--bz-bot-outline)' : null" :rest="rest" :size="size" :look="look" :follow="follow" />
+  <LiveBot ref="live" :radii="face.radii" color="var(--bz-bot-body)" :shape-id="face.shape" :class="{ 'bz-live-ink': inkBody }" :style="style" :outline="colors.outline ? 'var(--bz-bot-outline)' : null" :rest="rest" :size="size" :look="look" :follow="follow" :wear="wear" />
 </template>

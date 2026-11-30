@@ -6,15 +6,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import BotPortrait from './BotPortrait.vue'
-import { avatarColor } from '../avatar'
+import { memberPortrait, portraitColor, type PortraitMember } from '../avatar'
 import { botPalette } from '../color'
 import { nextPoke } from '../pitch'
 import { isReducedMotion } from '../live/clock'
 import { lineup, type LineupVariant } from '../squad'
 import type { Play } from '../live/playback'
 
-interface Member { bot: string; name: string; nameZh?: string | null; title?: string | null; avatar: string | null; lead: boolean }
+interface Member extends PortraitMember { title?: string | null; lead: boolean }
 const props = withDefaults(defineProps<{
+  /** 哪支队：岗位按「队 + 岗位」认人 */
+  squad: string
   members: Member[]
   formation: string
   variant?: LineupVariant
@@ -25,7 +27,8 @@ const props = withDefaults(defineProps<{
 const layout = computed(() => lineup(props.members, props.formation, props.variant))
 const cast = computed(() => layout.value.slots.map((slot) => {
   const member = props.members.find((item) => item.bot === slot.bot)!
-  return { slot, member, portrait: { slug: member.bot, name: member.name, nameZh: member.nameZh, avatar: member.avatar }, palette: botPalette(member.avatar ? '#8a8a93' : avatarColor(member.bot)) }
+  const portrait = memberPortrait(member, props.squad)
+  return { slot, member, portrait, palette: botPalette(portraitColor(portrait)) }
 }))
 const stage = computed(() => props.variant === 'stage')
 const hovered = ref<string | null>(null)
@@ -51,7 +54,7 @@ function enter(event: PointerEvent, slug: string) {
   hop(slug)
 }
 function leave(event: PointerEvent) { if (event.pointerType === 'mouse') hovered.value = null }
-function poke(slug: string) { if (stage.value) play(slug, { state: nextPoke(slug).state }) }
+function poke(slug: string) { if (stage.value) play(slug, { state: nextPoke(memberPortrait(props.members.find((item) => item.bot === slug)!, props.squad).slug).state }) }
 defineExpose({ wave, play })
 </script>
 

@@ -12,6 +12,8 @@ import { createPlayback, type Play } from '../live/playback'
 import { registerReactions } from '../live/reactions'
 import { isReducedMotion, now, register } from '../live/clock'
 import { createGaze } from '../live/gaze'
+import BotShades from './BotShades.vue'
+import { shadePose, wearsShades } from '../wear'
 
 const props = withDefaults(defineProps<{
   radii: number[] | null
@@ -24,6 +26,8 @@ const props = withDefaults(defineProps<{
   look?: { yaw: number; pitch: number } | null
   /** 眼睛跟不跟鼠标。默认跟；投稿页货架上的 Bot 要一直看着中间的空位，关掉。 */
   follow?: boolean
+  /** 戴着什么（bot.yaml、岗位的 wear）；没写就什么都不戴。 */
+  wear?: string | null
 }>(), { size: 96, rest: 'idle', look: null, follow: true })
 
 const svg = ref<SVGSVGElement>()
@@ -37,6 +41,7 @@ const fogColor = 'var(--bz-card, var(--vp-c-bg))'
 const expression = EXPRESSION_BY_ID.get('attentif')!
 // 常驻视线：mix=1 顶替状态自带的朝向，wander=1 保留自然漂移。时间戳早于 0、过渡极短，t=0 的首帧（SSR 也是）就已经看过去了。
 const homeLook = (): Look | null => props.look ? { yaw: props.look.yaw, pitch: props.look.pitch, mix: 1, spin: 0, wander: 1 } : null
+const wearing = computed(() => wearsShades(props))
 function createEngine(rest: StateId) {
   const next = new BotEngine(RAYON, rest, props.radii, expression)
   const look = homeLook()
@@ -51,6 +56,8 @@ const playback = createPlayback(props.rest, (next, t) => {
   engine.setState(next, t)
   state.value = next
 })
+
+const pose = computed(() => wearing.value ? shadePose(frame.value.eyes) : null)
 let unregister: (() => void) | undefined
 let releaseReactions: (() => void) | undefined
 let gaze: ReturnType<typeof createGaze> | undefined
@@ -195,6 +202,7 @@ function dotAttrs(dot: BotFrame['dots'][number]) {
       </g>
       <path v-if="outline" data-part="outline" :d="frame.bodyPath" fill="none" :style="{ stroke: outline }" stroke-width="1.5" vector-effect="non-scaling-stroke" />
     </g>
+    <BotShades v-if="pose" :pose="pose" :fade="frame.bodyAlpha" />
     <g v-if="!frame.dotsBehind">
       <component :is="dot.d ? 'path' : 'circle'" v-for="(dot, i) in frame.dots" :key="i" data-part="dot" v-bind="dotAttrs(dot)" />
     </g>
