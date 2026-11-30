@@ -58,20 +58,27 @@ async function open(page, input = source.token, suffix = '') {
   await expect(page.getByTestId([invalid, withShotRef].includes(input) ? 'validation-errors' : 'validation-ok')).toBeVisible()
 }
 async function ready(page) { await open(page); await page.getByTestId('license-checkbox').check() }
-async function paste(page, text) { await page.goto('/submit'); await page.getByTestId('paste-box').locator('summary').click(); await page.getByTestId('paste-input').fill(text); await page.getByTestId('paste-submit').click() }
+// 首屏的链接框常驻（没有折叠区和「读取」按钮）。单行：填进去按回车；多行投稿包：放进剪贴板，在框里真按一次 Ctrl/⌘+V（单行框不会吃掉换行，页面从粘贴事件里取原文）。
+async function sendLink(page, text) {
+  if (!text.includes('\n')) { await page.getByTestId('paste-input').fill(text); await page.getByTestId('paste-input').press('Enter'); return }
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin })
+  await page.evaluate((value) => navigator.clipboard.writeText(value), text); await page.getByTestId('paste-input').focus(); await page.keyboard.press('ControlOrMeta+V')
+}
+async function paste(page, text) { await page.goto('/submit'); await sendLink(page, text) }
 const apiError = (error, extra = {}, status = 400) => ({ status, json: { error, message: '不应直接显示的服务器原文', ...extra } })
 
 // §16.1–5：指南 / 剪贴板 / 入口 / 焦点。
-test('01 指南：提示词逐字一致、一个 h1、空输入不可读', async ({ page }) => {
+test('01 指南：提示词逐字一致、一个 h1、空输入回车只聚焦不读取', async ({ page }) => {
   await mock(page); await page.goto('/submit')
   await expect(page.getByTestId('guide')).toBeVisible(); await expect(page.getByTestId('submit-prompt')).toHaveText(submitPrompt()); await expect(page.locator('h1')).toHaveCount(1)
-  await page.getByTestId('paste-box').locator('summary').click(); await expect(page.getByTestId('paste-submit')).toHaveAttribute('aria-disabled', 'true')
+  await page.getByTestId('paste-input').fill('   '); await page.getByTestId('paste-input').press('Enter'); await expect(page.getByTestId('guide')).toBeVisible(); await expect(page.getByTestId('paste-input')).toBeFocused()
 })
 test('02a 复制成功 1.8 秒恢复、单一播报', async ({ page, context, baseURL }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL }); await mock(page); await page.goto('/submit')
   await page.getByTestId('copy-submit-prompt').click(); expect(await clipboard(page)).toBe(submitPrompt()); await expect(page.getByTestId('copy-submit-prompt')).toHaveText('已复制 ✓')
   await expect(page.locator('.submit-page [aria-live]')).toHaveCount(1); await expect(page.locator('.submit-page [aria-live]')).toHaveText('已复制投稿提示词')
-  await expect(page.getByTestId('copy-submit-prompt')).toHaveText('复制投稿提示词', { timeout: 2500 })
+  // 1.8 秒后回到描边的「复制」，读屏名字一直是完整的「复制投稿提示词」
+  await expect(page.getByTestId('copy-submit-prompt')).toHaveText('复制', { timeout: 2500 }); await expect(page.getByTestId('copy-submit-prompt')).toHaveAccessibleName('复制投稿提示词')
 })
 test('02b 剪贴板被拒：全选、Esc / 遮罩关闭与还焦点', async ({ page }) => {
   await mock(page); await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('拒绝')) } })); await page.goto('/submit')
@@ -82,13 +89,195 @@ test('02b 剪贴板被拒：全选、Esc / 遮罩关闭与还焦点', async ({ p
     await expect(dialog).toHaveCount(0); await expect(page.getByTestId('copy-submit-prompt')).toBeFocused()
   }
 })
+// 首屏改版（第一批）：一条竖线串起提示词 → AI → 链接框 → 货架空位；不写说明，靠画面区分状态。
+const centerX = (locator) => locator.evaluate((el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2 })
+test('@guide-layout 首屏只留标题、提示词卡、竖线上的三样和底链；唯一实心按钮是复制', async ({ page }) => {
+  await mock(page); await page.goto('/submit'); const guide = page.getByTestId('guide')
+  await expect(guide).toHaveAttribute('data-state', 'idle')
+  await expect(page.locator('h1')).toHaveText('把你的 Bot 挂上货架'); await expect(page.locator('.submit-intro p')).toHaveCount(0)
+  for (const gone of ['guide-steps', 'paste-submit']) await expect(page.getByTestId(gone)).toHaveCount(0)
+  await expect(guide.locator('details, summary, h2, h3')).toHaveCount(0); await expect(guide).not.toContainText('已经上架'); await expect(guide).not.toContainText('熟悉 git')
+  // 页面上看得见的字：提示词、按钮上的「复制」「粘贴」、三个 AI 小标签、文件名
+  await expect(page.getByTestId('copy-submit-prompt')).toHaveText('复制'); await expect(page.getByTestId('paste-clipboard')).toHaveText('粘贴')
+  await expect(page.getByTestId('paste-input')).toHaveAttribute('placeholder', `${SITE.url}/submit#BZB1:…`); await expect(page.getByTestId('paste-input')).toBeVisible()
+  const link = page.getByTestId('contributing-link'); await expect(link).toContainText('CONTRIBUTING.md'); await expect(link).toHaveAttribute('href', `${SITE.repo}/blob/${SITE.branch}/CONTRIBUTING.md`)
+  await expect(link).toHaveAccessibleName(/CONTRIBUTING\.md.*PR.*新标签页/)
+  await expect(page.locator('.submit-page .bz-btn.primary:visible')).toHaveCount(1); await expect(page.getByTestId('copy-submit-prompt')).toHaveClass(/primary/)
+  // 每个按钮和输入框都有读屏名字
+  for (const el of await guide.locator('button, input').all()) expect((await el.getAttribute('aria-label') || '').length).toBeGreaterThan(1)
+  await expect(page.getByTestId('guide-slot')).toBeVisible()
+})
+for (const [width, dark] of [[1440, false], [1440, true], [390, false], [390, true]]) test(`@guide-layout ${width}px ${dark ? '深' : '浅'}色：中轴对齐、两翼真 Bot、无横向滚动`, async ({ page }) => {
+  await mock(page); await page.setViewportSize({ width, height: 900 }); await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await page.goto('/submit')
+  const axis = await centerX(page.getByTestId('copy-submit-prompt'))
+  for (const el of [page.locator('#submit-title'), page.locator('.submit-guide-card'), page.locator('.submit-guide-ai'), page.getByTestId('paste-box'), page.getByTestId('guide-slot')]) expect(Math.abs(await centerX(el) - axis)).toBeLessThanOrEqual(1)
+  expect(Math.abs(axis - width / 2)).toBeLessThanOrEqual(1); await overflow(page)
+  // 小样本货架（测试构建只有三只）：空位两边都有人，用的是站里的活体头像
+  const bots = page.locator('[data-testid="guide-shelf-bot"]:visible')
+  const sides = await bots.evaluateAll((list, axis) => list.map((el) => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2 < axis ? 'left' : 'right'), axis)
+  expect(sides).toContain('left'); expect(sides).toContain('right'); await expect(bots.first().getByTestId('live-bot')).toHaveCount(1)
+})
+test('@guide-layout 货架上的 Bot 一直看着空位，不跟鼠标', async ({ page }) => {
+  await mock(page); await page.setViewportSize({ width: 1440, height: 900 }); await page.goto('/submit'); await expect(page.getByTestId('guide-slot')).toBeVisible()
+  for (const [x, y] of [[10, 10], [1430, 890], [720, 450]]) await page.mouse.move(x, y, { steps: 4 })
+  await page.waitForTimeout(300)
+  const follow = await page.locator('[data-testid="guide-shelf-bot"] [data-testid="live-bot"]').evaluateAll((list) => list.map((el) => el.getAttribute('data-follow')))
+  expect(follow.length).toBeGreaterThan(0); expect(follow.every((value) => value !== 'pointer')).toBe(true)
+})
+test('@guide-layout 复制后：线灌橙、AI 亮起并浮出三家、按钮 1.8 秒后变描边「复制」，不回到实心', async ({ page, context, baseURL }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL }); await mock(page); await page.setViewportSize({ width: 1440, height: 900 }); await page.goto('/submit')
+  const guide = page.getByTestId('guide'), copy = page.getByTestId('copy-submit-prompt'), tags = page.locator('.submit-guide-tags')
+  await expect(tags).toHaveCSS('opacity', '0')
+  await copy.click(); await expect(guide).toHaveAttribute('data-state', 'copied'); await expect(copy).toHaveText('已复制 ✓'); await expect(copy).not.toHaveClass(/primary/)
+  await expect(tags).toHaveCSS('opacity', '1'); await expect(tags).toContainText('Grok Bot'); await expect(tags).toContainText('Codex'); await expect(tags).toContainText('Claude Code')
+  await expect(page.locator('.submit-guide-ai')).toHaveCSS('border-top-color', await page.evaluate(() => { const probe = document.createElement('i'); probe.style.color = 'var(--bz-flame)'; document.querySelector('.submit-page').append(probe); const value = getComputedStyle(probe).color; probe.remove(); return value }))
+  await expect(copy).toHaveText('复制', { timeout: 2500 }); await expect(copy).not.toHaveClass(/primary/); await expect(guide).toHaveAttribute('data-state', 'copied')
+  await expect(page.locator('.submit-page .bz-btn.primary:visible')).toHaveCount(0)
+})
+test('@guide-layout 复制被拒不往下走；「粘贴」读不到剪贴板就把光标放进框里；回车读取进入原流程', async ({ page }) => {
+  await mock(page); await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('拒绝')), readText: () => Promise.reject(new Error('拒绝')) } })); await page.goto('/submit')
+  await page.getByTestId('copy-submit-prompt').click(); await expect(page.getByTestId('submit-prompt-fallback')).toBeVisible(); await page.keyboard.press('Escape')
+  await expect(page.getByTestId('guide')).toHaveAttribute('data-state', 'idle'); await expect(page.getByTestId('copy-submit-prompt')).toHaveClass(/primary/)
+  await page.getByTestId('paste-clipboard').click(); await expect(page.getByTestId('paste-input')).toBeFocused(); await expect(page.getByTestId('guide')).toBeVisible()
+  await page.getByTestId('paste-input').fill(source.url); await page.getByTestId('paste-input').press('Enter'); await expect(page.getByTestId('validation-ok')).toBeVisible()
+})
+test('@guide-layout 「粘贴」按钮读到剪贴板原文就读取', async ({ page, context, baseURL }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL }); await mock(page); await page.goto('/submit')
+  await page.evaluate((value) => navigator.clipboard.writeText(value), source.url); await page.getByTestId('paste-clipboard').click(); await expect(page.getByTestId('validation-ok')).toBeVisible()
+})
+// 首屏改版（第二批）：粘贴即读取、切回来光标进框、读到通过检查的包后 Bot 落位再进原流程。
+// 记下引导根节点出现过的每个 data-state（页面加载前就挂好观察器），用来断言「有没有落位过」。
+const watchStates = (page) => page.addInitScript(() => {
+  window.__guideStates = []
+  new MutationObserver(() => { const state = document.querySelector('[data-testid="guide"]')?.getAttribute('data-state'); if (state && window.__guideStates.at(-1) !== state) window.__guideStates.push(state) }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] })
+})
+const guideStates = (page) => page.evaluate(() => window.__guideStates)
+// 在指定元素上派发一次真实结构的粘贴事件（DataTransfer 带 text/plain），和浏览器粘贴走同一个监听。
+const pasteOn = async (page, selector, text) => { await page.locator(selector).first().waitFor({ state: 'attached' }); return page.evaluate(([selector, text]) => { const data = new DataTransfer(); data.setData('text/plain', text); document.querySelector(selector).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })) }, [selector, text]) }
+// 明文投稿包本身就带空行（DESIGN.md 等正文里的段落），原样粘贴
+const plainWithBlankLines = source.bundle
+test('@guide-flow 明文包里确实有空行', () => { expect(plainWithBlankLines).toContain('\n\n') })
+test('@guide-flow 框里真按 Ctrl/⌘+V：多行投稿包原样读到，先落位再进预览，只读一次', async ({ page, context, baseURL }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL }); await watchStates(page); await mock(page); await page.goto('/submit')
+  await page.evaluate((value) => navigator.clipboard.writeText(value), source.bundle); await page.getByTestId('paste-input').focus(); await page.keyboard.press('ControlOrMeta+V')
+  await expect(page.getByTestId('guide')).toHaveAttribute('data-state', 'landed'); await expect(page.getByTestId('guide-slot')).toHaveAttribute('data-slug', slug)
+  await expect(page.getByTestId('paste-ok')).toBeVisible(); await expect(page.getByTestId('paste-clipboard')).toHaveCount(0)
+  await expect(page.getByTestId('paste-input')).toHaveValue(/^BOT-ZHIPIN-BUNDLE v1 === bots\//)
+  await expect(page.locator('.submit-page .bz-btn.primary:visible')).toHaveCount(0)
+  await expect(page.getByTestId('validation-ok')).toContainText('示例·PRD 评审员', { timeout: 3000 }); await expect(page.getByTestId('guide')).toHaveCount(0); await expect(page.getByTestId('preview')).toBeVisible()
+  await expect(page.locator('#submit-title')).toBeFocused(); expect(await guideStates(page)).toEqual(['idle', 'landed'])
+})
+for (const [where, selector] of [['页面空白处', '.submit-page'], ['标题上', '#submit-title'], ['货架上', '[data-testid="guide-slot"]']]) for (const [kind, text] of [['完整链接', source.url], ['带围栏令牌', '```text\n' + source.token + '\n```'], ['带空行的明文包', plainWithBlankLines]]) test(`@guide-flow 在${where}粘贴${kind}也读取`, async ({ page }) => {
+  await mock(page); await page.goto('/submit'); await expect(page.getByTestId('guide')).toBeVisible()
+  await pasteOn(page, selector, text); await expect(page.getByTestId('validation-ok')).toBeVisible({ timeout: 3000 })
+})
+test('@guide-flow 空白粘贴只把光标放进框里；对话框和别的输入框里的粘贴不归引导管', async ({ page }) => {
+  await mock(page); await watchStates(page); await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('拒绝')), readText: () => Promise.reject(new Error('拒绝')) } })); await page.goto('/submit')
+  await pasteOn(page, '.submit-page', '   \n '); await expect(page.getByTestId('paste-input')).toBeFocused(); await expect(page.getByTestId('guide')).toHaveAttribute('data-state', 'idle')
+  await page.getByTestId('copy-submit-prompt').click(); const dialog = page.getByTestId('submit-prompt-fallback'); await expect(dialog).toBeVisible()
+  await pasteOn(page, '[data-testid="submit-prompt-fallback"] textarea', source.url); await pasteOn(page, '.submit-page', source.url)
+  await page.waitForTimeout(300); await expect(page.getByTestId('guide')).toHaveAttribute('data-state', 'idle'); await expect(page.getByTestId('validation-ok')).toHaveCount(0)
+  await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0)
+  await page.evaluate(() => { const other = document.createElement('input'); other.id = 'other-field'; document.querySelector('.submit-guide-foot').append(other) })
+  await pasteOn(page, '#other-field', source.url); await page.waitForTimeout(300); await expect(page.getByTestId('validation-ok')).toHaveCount(0)
+  expect(await guideStates(page)).toEqual(['idle'])
+})
+test('@guide-flow 输入法选字时的回车不读取；正常回车读取', async ({ page }) => {
+  await mock(page); await page.goto('/submit'); const input = page.getByTestId('paste-input'); await input.fill(source.url)
+  await input.evaluate((el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true })))
+  await page.waitForTimeout(300); await expect(page.getByTestId('guide')).toHaveAttribute('data-state', 'idle')
+  await input.press('Enter'); await expect(page.getByTestId('validation-ok')).toBeVisible({ timeout: 3000 })
+})
+test('@guide-flow 「粘贴」按钮读到多行包也原样读', async ({ page, context, baseURL }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL }); await mock(page); await page.goto('/submit')
+  await page.evaluate((value) => navigator.clipboard.writeText(value), plainWithBlankLines); await page.getByTestId('paste-clipboard').click(); await expect(page.getByTestId('validation-ok')).toBeVisible({ timeout: 3000 })
+})
+test('@guide-flow 复制过、离开再切回来：光标进链接框且不滚动；没复制过或有对话框时不抢', async ({ page, context, baseURL }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL }); await mock(page); await page.setViewportSize({ width: 1440, height: 600 }); await page.goto('/submit')
+  const away = () => page.evaluate(() => { window.dispatchEvent(new Event('blur')); Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }); document.dispatchEvent(new Event('visibilitychange')) })
+  const back = () => page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' }); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')) })
+  await away(); await back(); await expect(page.getByTestId('paste-input')).not.toBeFocused()
+  await page.getByTestId('copy-submit-prompt').click(); await expect(page.getByTestId('guide')).toHaveAttribute('data-state', 'copied')
+  await back(); await expect(page.getByTestId('paste-input')).not.toBeFocused()
+  const scroll = await page.evaluate(() => scrollY); await away(); await back()
+  await expect(page.getByTestId('paste-input')).toBeFocused(); expect(await page.evaluate(() => scrollY)).toBe(scroll)
+})
+test('@guide-flow 坏令牌不落位，原报错、焦点和「重新粘贴」照旧', async ({ page }) => {
+  await watchStates(page); await mock(page); await page.goto('/submit'); await pasteOn(page, '.submit-page', 'BZB1:xxxx')
+  await expect(page.getByTestId('bundle-error-reason')).toContainText('没复制完整'); await expect(page.locator('#bundle-error-title')).toBeFocused()
+  expect(await guideStates(page)).toEqual(['idle']); await page.getByRole('button', { name: '重新粘贴' }).click(); await expect(page.getByTestId('paste-input')).toBeFocused()
+})
+test('@guide-flow 缺字段的包不落位，原诊断和摘要焦点照旧', async ({ page }) => {
+  await watchStates(page); await mock(page); await page.goto('/submit'); await pasteOn(page, '.submit-page', invalid)
+  await expect(page.locator('#check-summary')).toContainText('处要改'); await expect(page.locator('#check-summary')).toBeFocused(); expect(await guideStates(page)).toEqual(['idle'])
+})
+test('@guide-flow 落位中补检发现名字被别人占了：立刻停下，显示原来的冲突提示', async ({ page }) => {
+  let release; const held = new Promise((r) => { release = r })
+  await watchStates(page); await mock(page, { user: { id: 2, login: 'other' } })
+  await page.route('**/api-data/submit-context.json', async (r) => { await held; await r.fulfill({ json: { ...context, index: [{ slug, authorGithub: 'DeMo', addedAt: '2026-11-01' }] } }) })
+  await page.goto('/submit'); await pasteOn(page, '.submit-page', source.url); await expect(page.getByTestId('guide')).toHaveAttribute('data-state', 'landed')
+  const started = Date.now(); release()
+  await expect(page.getByTestId('slug-notice')).toContainText('已经被别人用了'); expect(Date.now() - started).toBeLessThan(1200); await expect(page.getByTestId('guide')).toHaveCount(0)
+  await expect(page.getByTestId('submit-button')).toHaveAttribute('aria-disabled', 'true')
+})
+test('@guide-flow 直达链接：压短落位，1 秒内看到检查通过；刷新恢复草稿不再落位', async ({ page }) => {
+  await watchStates(page); await mock(page); await page.goto(`/submit#${source.token}`)
+  await expect(page.getByTestId('validation-ok')).toContainText('示例·PRD 评审员', { timeout: 1000 }); expect(await guideStates(page)).toEqual(['idle', 'landed'])
+  await page.reload(); await expect(page.getByTestId('validation-ok')).toBeVisible(); await expect(page.getByTestId('resume-notice')).toBeVisible(); expect(await guideStates(page)).toEqual([])
+})
+test('@guide-flow 减少动效：落定后立刻交接，页面上没有动画', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await mock(page); await page.goto('/submit')
+  const started = await page.evaluate(() => performance.now()); await pasteOn(page, '.submit-page', source.url)
+  await expect(page.getByTestId('validation-ok')).toBeVisible(); expect(await page.evaluate(() => performance.now()) - started).toBeLessThan(1200) // 正常落位要 1.5 秒；这里不等动画，只剩解码和渲染
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target?.closest?.('.submit-page')).length)).toBe(0)
+})
+test('@guide-flow 登录回跳带着链接：不落位，焦点照旧交给授权勾选框', async ({ page }) => {
+  await watchStates(page); await mock(page); await page.goto(`/submit?login=ok#${source.token}`)
+  await expect(page.getByTestId('license-checkbox')).toBeFocused(); expect(await guideStates(page)).not.toContain('landed')
+})
+for (const [kind, late] of [['坏令牌', 'BZB1:xxxx'], ['同一个链接', source.url]]) test(`@guide-flow 先点「粘贴」没回来、又直接粘贴：迟到的剪贴板结果（${kind}）不打断落位、不重复读`, async ({ page }) => {
+  await watchStates(page); await mock(page)
+  await page.addInitScript(() => { let release; const pending = new Promise((r) => { release = r }); window.__releaseClipboard = release; Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve(), readText: () => pending } }) })
+  await page.goto('/submit'); await page.getByTestId('paste-clipboard').click()
+  await pasteOn(page, '.submit-page', source.url); await expect(page.getByTestId('guide')).toHaveAttribute('data-state', 'landed')
+  await page.evaluate((value) => window.__releaseClipboard(value), late)
+  await expect(page.getByTestId('validation-ok')).toBeVisible({ timeout: 3000 }); await expect(page.getByTestId('bundle-error')).toHaveCount(0)
+  await page.waitForTimeout(400); expect(await guideStates(page)).toEqual(['idle', 'landed']); await expect(page.getByTestId('validation-ok')).toBeVisible()
+})
+test('@guide-flow 落位途中离开投稿页：计时器撤掉，不报错', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message)); await mock(page); await page.goto('/submit')
+  await pasteOn(page, '.submit-page', source.url); await expect(page.getByTestId('guide')).toHaveAttribute('data-state', 'landed')
+  // 站内跳走（不整页刷新，组件真的被卸载），等过原本的交接时刻：不报错、不跳回投稿页
+  await page.locator('a[href="/"]').first().click(); await expect(page).toHaveURL(/\/$/); await page.waitForTimeout(1800)
+  expect(errors).toEqual([]); await expect(page).toHaveURL(/\/$/); await expect(page.getByTestId('submit-page')).toHaveCount(0)
+})
+// 交付截图：只在指定 GUIDE_SHOTS_DIR 时跑，配合 E2E_BASE_URL 指向用真实货架构建的本地预览。
+// 状态都由真实操作得来（点复制、派发粘贴事件），不改 Vue 状态、不加 CSS 类。页面计时器用测试时钟停住：
+// 复制后推进 2 秒看「复制」回到描边；粘贴后 CSS 动画照真实时间放完、交接计时器停在落位那一刻，拍完再推进，确认进了原预览。
+for (const [width, theme] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']]) test(`@guide-shots ${width}-${theme}`, async ({ page, context, baseURL }) => {
+  const dir = process.env.GUIDE_SHOTS_DIR; test.skip(!dir, '只在出交付截图时跑')
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL }); await mock(page)
+  await page.setViewportSize({ width, height: 900 }); await page.emulateMedia({ colorScheme: theme }); await page.goto('/submit')
+  const guide = page.getByTestId('guide'); await expect(guide).toBeVisible()
+  // install 之后时钟默认还在走，要 pauseAt 停住，页面计时器才只在 runFor 时推进
+  await page.clock.install(); await page.clock.pauseAt(Date.now() + 1000)
+  expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark')
+  const shot = async (state) => { await overflow(page); await expect(guide).toHaveAttribute('data-state', state); await page.screenshot({ path: `${dir}/${width}-${theme}-${state}.png`, fullPage: true }) }
+  await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(400); await shot('idle')
+  await page.getByTestId('copy-submit-prompt').click(); await expect(guide).toHaveAttribute('data-state', 'copied'); await page.clock.runFor(2000)
+  await expect(page.getByTestId('copy-submit-prompt')).toHaveText('复制'); await expect(page.locator('.submit-guide-tags')).toHaveCSS('opacity', '1'); await page.waitForTimeout(900); await shot('copied')
+  await pasteOn(page, '.submit-page', source.url); await expect(guide).toHaveAttribute('data-state', 'landed')
+  await expect(page.getByTestId('guide-slot')).toHaveAttribute('data-slug', slug); await expect(page.getByTestId('paste-ok')).toBeVisible()
+  expect(await page.locator('[data-testid="guide-shelf-bot"].near:visible').count()).toBe(2); await page.waitForTimeout(1700); await shot('landed')
+  await page.clock.runFor(1600); await expect(page.getByTestId('validation-ok')).toBeVisible(); await expect(page.getByTestId('preview')).toBeVisible()
+})
 test('03 令牌 1 秒内读出、清 hash、刷新恢复与重置', async ({ page }) => {
   await mock(page); await page.goto(`/submit#${source.token}`); await expect(page.getByTestId('validation-ok')).toContainText('示例·PRD 评审员', { timeout: 1000 }); expect(await page.evaluate(() => location.hash)).toBe('')
   await page.reload(); await expect(page.getByTestId('validation-ok')).toBeVisible(); await expect(page.getByTestId('resume-notice')).toBeVisible(); await page.getByTestId('bundle-reset').click(); await expect(page.getByTestId('guide')).toBeVisible()
 })
 test('04a 粘贴完整链接和带围栏令牌', async ({ page }) => {
   await mock(page); await paste(page, source.url); await expect(page.getByTestId('validation-ok')).toBeVisible(); await page.reload(); await page.getByTestId('bundle-reset').click()
-  await page.getByTestId('paste-box').locator('summary').click(); await page.getByTestId('paste-input').fill('```text\n' + source.token + '\n```'); await page.getByTestId('paste-submit').click(); await expect(page.getByTestId('validation-ok')).toBeVisible()
+  await sendLink(page, '```text\n' + source.token + '\n```'); await expect(page.getByTestId('validation-ok')).toBeVisible()
 })
 test('04b 坏令牌：原因、AI 复制和重新粘贴焦点', async ({ page, context, baseURL }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL }); await mock(page); await paste(page, 'BZB1:xxxx')
@@ -294,7 +483,7 @@ async function screenshotState(page, state) {
   if (state === 'inapp') await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { value: 'MicroMessenger' }))
   if (['guide', 'guide-paste', 'bundle-error', 'invalid'].includes(state)) {
     if (state === 'bundle-error' || state === 'invalid') await paste(page, state === 'invalid' ? invalid : 'BZB1:xxxx')
-    else { await page.goto('/submit'); if (state === 'guide-paste') await page.getByTestId('paste-box').locator('summary').click() }
+    else { await page.goto('/submit'); if (state === 'guide-paste') await page.getByTestId('paste-input').focus() }
     await expect(page.getByTestId(state === 'bundle-error' ? 'bundle-error' : state === 'invalid' ? 'validation-errors' : 'guide')).toBeVisible(); return
   }
   await open(page)

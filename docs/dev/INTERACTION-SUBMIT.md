@@ -3,7 +3,7 @@
 > 投稿页只有三步：① 检查投稿包 → ② 用 GitHub 登录 → ③ 授权并提交。预览在检查后即可查看，不需要登录。决策 43 去掉的截图步骤见附录。
 
 本文件是 L4「投稿页交互实现」的依据，和 `docs/dev/SUBMIT.md`（接口契约）配套。视觉沿用第一期 `INTERACTION.md`：这里只写新增的部分，凡是写「同第一期 §N」的，数值、行为都照第一期来。
-数值是目标值，可以 ±2px 微调，但不能破坏 §16 的验收要点。
+数值是目标值，可以 ±2px 微调，但不能破坏 §16 的验收要点。最新的无说明首屏以 §4 为准；进入检查和预览后的流程不变。
 
 > **2026-11-15 换皮（设计系统 v5）**：投稿页的视觉换成了和首页同一套（`INTERACTION.md` §0、§1、§1b）。流程、状态、文案、`data-testid`、键盘和读屏行为都没动，§16 的验收要点全部照旧。本文 §1–§14 里换皮前的像素值（20 的圆角、28 的实心序号、2px 虚线框、14px 和 18px 的字、没有图标的按钮等）已经过时，**视觉取值以 §1.3 为准**。
 
@@ -36,7 +36,7 @@
 | `.shelf-page` 容器 | 第一期 §2 | 投稿页根元素，`max-width: 1120px` |
 | `.shelf-button` / `.shelf-button.primary` | 第一期 §3 按钮行 | 所有按钮。高 40px，触摸设备 44px |
 | 分段控件 `.sort-controls` 样式 | 第一期 §5 | 预览区「卡片 / 详情页」切换 |
-| `.shelf-button.copied` 复制成功态 | 第一期 §3 | 「复制投稿提示词」「复制给 AI」成功后 1.8 秒显示「已复制 ✓」 |
+| 复制成功态 | 第一期 §3 | 首屏「复制」和后续「复制给 AI」成功后约 1.8 秒显示「已复制」，对勾用图标表示 |
 | 手动复制对话框 `.prompt-fallback` | 第一期 §7 | 复制失败时用，标题和说明见 §4.3 |
 | 外链标记 `ExternalHint` | 第一期 §6 | 所有新标签打开的链接 |
 | `LiveAnnouncer` 播报区 | 第一期 | 全页唯一的读屏播报区。`announce.ts` 要加一个通用的 `announce(text)`（先清空、`nextTick` 后再写），本页所有播报都走它 |
@@ -54,11 +54,11 @@
 | 字 | 页头 h1 档（32，圆体），导语 16；步骤标题 h3 档（20，圆体），结果面板标题 h2 档；正文 15；提示条、说明、阻塞清单 13；状态短语、文件名、slug、错误编号 12。没有 14 和 18 |
 | 网格 | ≥1024px 两列 `minmax(0, 1fr) 420px`，列间距 32；卡与卡间距 16 |
 | 步骤卡 | 细边 `--bz-hairline` + 内高光，底 `--bz-surface-1`，内边距 24（<768px 20）。头部：24 的序号圆 + 标题 + 右侧状态短语（和首页区块标题右边的计数同一个样子）。序号：当前步是玻璃圈加墨色数字；完成是淡绿底的对勾；出错是淡红底的叹号。提交中其余步骤淡到 0.5 |
-| 按钮 | 所有按钮高 ≥40（触摸 44）；实心主按钮高 44，**一屏只有一个可点的**：指南里是「复制投稿提示词」（「读取」是次级），流程里是当下该做的那一步（投稿包有错时是 ① 的「复制给 AI」，登录按钮退成次级）。按钮一律「图标 + 动词」。文字按钮是幽灵小按钮：占位 40 高，悬停的底和键盘焦点框只画中间 32 |
-| 复制成功 | 图标从 copy 换成对勾，文字仍是「已复制 ✓」，其中「✓」留在 DOM 里但不显示（和货架的复制按钮一个样）。实心按钮复制成功时保持实心 |
+| 按钮 | 后续流程的实心主按钮是当下该做的那一步（投稿包有错时是 ① 的「复制给 AI」，登录按钮退成次级）。首屏只有初次进入时的「复制」为实心；「粘贴」不是主按钮。按钮带图标和动词，首屏 AI 圆点用 `aria-label` 补足含义 |
+| 复制成功 | 图标从 copy 换成对勾，文字为「已复制」（文本对勾仅供读屏与测试）。引导页进入 `copied` 后不再出现实心按钮；后续流程的主按钮样式不变 |
 | 提示条 | 圆角 8，内边距 12×16，13px。中性：`--bz-surface-2` 底 + 细边；出错：底不变（危险色 8% 混 `--bz-paper`），边是危险色 32%。出错条的标题 15px / 600，前面一个警示图标。备用通道（改用 Issue 投稿）在条里自成一组，上面一条细线 |
 | 行内链接 | `.submit-link`：墨色加下划线。点按范围用伪元素上下各撑 10（触摸 12），不再用 `inline-block` 加内边距（那样会把行距撑开）。待审 PR 列表里的链接挨得近，直接每行 40 高 |
-| 指南 | 三步小卡和首页主推卡同一种格子（三列、间距 16；≤899px 竖排成「砖在左、字在右」），图标 20，放在 40 的小玻璃砖里。提示词和「复制投稿提示词」收进同一张玻璃底的卡。「已经有投稿包了？」收起时是 56 高的一行，箭头展开时转 90° |
+| 指南 | 单列居中，提示词卡、AI 圆点、常驻链接框和货架用一条竖线串起。首屏独立于后续两列网格，视觉与状态见 §4 |
 | 报错清单 | 每条诊断是一张小卡（和详情页技能条目同一个样子）：文件路径 13px 等宽加粗、前面一个文件图标；「位置 / 问题 / 改法」标签 13px 三级灰，内容 15px |
 | 勾选框 | 自己画的 20 方块：没勾是玻璃底加一圈边，勾上是实心（深色白底、浅色墨底）加对勾。仍是原生 checkbox |
 | 结果面板 | 左边一列 40 宽：上面是 40 的淡绿对勾，下面是四个 20 的进度点，连线 1px；标题、说明、按钮都在右边同一条左边线上（<768px 不缩进）。当前这一步的点有一圈慢慢散开的光环（2 秒一次，减少动效时不动）。左上角垫一团这只 Bot 颜色的柔光 |
@@ -78,14 +78,14 @@
 ### 2.2 自上而下的结构（DOM 顺序 = 读屏和 Tab 顺序）
 
 1. 内置浏览器提示条（§12，只在微信等环境出现）
-2. 页头：h1 + 一句导语
+2. 页头：h1；导语只在原流程显示，首屏引导不显示。
 3. 有投稿包时：
    - 步骤 ① 检查投稿包（`step-check`）
    - 预览区（`preview`，§6）
    - 步骤 ② 用 GitHub 登录（`step-login`）
    - 步骤 ③ 授权并提交（`step-submit`）
 4. 提交成功后，①–③ 整体换成结果面板（`submit-result`，§10.2），预览区保留。
-5. 指南模式只有页头 + 指南（§4）。
+5. 指南模式在页头下显示提示词卡 → AI 圆点 → 常驻链接框 → 货架空位 → `CONTRIBUTING.md` 链接（§4）。
 
 ### 2.3 三种宽度
 
@@ -143,28 +143,19 @@ valid ─► 登录 ─► 授权 ─► 提交 submitting ─┬─► 成功 s
 - 新链接的投稿包和暂存的不一样：slug 相同就提示「投稿包已更新。」；slug 不同就按新投稿处理。
 - 进入页面时如果没有令牌、但有暂存，① 上方显示提示条（`resume-notice`）：「接着上次的投稿：{名字}」，右侧有文字按钮「换一个投稿包」（`bundle-reset`），点了清掉暂存，回到指南模式。
 
-## 4. 指南模式（没有投稿包）
+## 4. 首屏引导
 
-### 4.1 画面
+### 4.1 布局与三态
 
-- h1「把你的 Bot 挂上货架」。导语：「不用会 git。让你的 AI 把东西都准备好，你只要看一眼预览、登录、点提交。」
-- **三步图解**（`guide-steps`）：≥768px 三列，<768px 竖排。每一步是一张小卡：1px `--bz-border`，圆角 16px，内边距 20px。内容依次是：32px 线框图标（`stroke: currentColor; stroke-width: 1.6`，风格同第一期的小火苗）、序号加标题（16px / 700）、一句说明（14px / `--bz-text-2`）。
+- h1「把你的 Bot 挂上货架」。没有副标题、步骤卡、折叠区、更新说明或页脚引导句。提示词卡（`submit-prompt`）保留 §4.2 的全文；投稿地址加虚线下划线，不改正文。按钮「复制」骑在卡片下沿中点，竖线从按钮下方接 AI 圆点、链接框和货架正中的虚线空位。
+- 链接框常驻（`paste-box`），单行 `paste-input` 占位 `<站点地址>/submit#BZB1:…`，右侧为「粘贴」（`paste-clipboard`）。左右货架用站内 Bot 和 `BotPortrait`；两边眼睛朝中心。底部只留图标、`CONTRIBUTING.md` 和外链箭头（`contributing-link`），用途用 `aria-label` 说明。
+- 虚线代表待填，橙色代表走到这一步；沿用 `theme/styles/tokens.css` 的颜色、字号和圆角。居中单列在桌面、390px 浅色与深色均不横向滚动；窄屏将 AI 标签竖排并收窄货架。
 
-  | 序号 | 图标 | 标题 | 说明 |
-  |---|---|---|---|
-  | 1 | 剪贴板 | 复制提示词 | 点下面的按钮，把提示词发给你的 AI：Grok Bot、Codex、Claude Code 都行 |
-  | 2 | 对话气泡 | 回答几个问题 | AI 自己能查到的不会问你，查不到的一次问清，最后给你一个投稿链接 |
-  | 3 | 向上箭头 | 打开链接提交 | 看预览、用 GitHub 登录、点提交。维护者审核通过就上线 |
-
-- **提示词框**（`submit-prompt`）：`--bz-surface-soft` 底，圆角 12px，内边距 16px，14px / 行高 1.8，`white-space: pre-wrap`，显示 §4.2 的全文。框下是主按钮「复制投稿提示词」（`copy-submit-prompt`）。
-- **「已经有投稿包了？」**（`paste-box`）：用原生 `<details>`，默认收起。展开后：
-  - 说明：「把 AI 给你的投稿链接，或者 BZB1: 开头的一长串、BOT-ZHIPIN-BUNDLE v1 开头的整段文字，粘贴到下面。」
-  - 输入框 `<textarea>`（`paste-input`，6 行，等宽字体 13px）。
-  - 按钮「读取」（`paste-submit`）。输入框为空时 `aria-disabled="true"`。
-  - 能识别三种格式：完整链接（取 `#` 后面的部分）、`BZB1:` 令牌、明文投稿包；首尾的空白和代码围栏会去掉。
-- 页脚两行小字（13px / `--bz-text-3`）：
-  - 「已经上架、想更新？流程一样，用同一个 GitHub 账号提交就会更新原来那个。」
-  - 「熟悉 git？也可以照 CONTRIBUTING.md 自己提 PR（合并请求）↗」（`contributing-link`）。
+| `guide[data-state]` | 画面 |
+|---|---|
+| `idle` | 「复制」是唯一实心按钮；线、链接框与空位为虚线。 |
+| `copied` | 第一段灌橙、AI 圆点发光，出现 Grok Bot / Codex / Claude Code 三个标签，下一段虚线流动。`aria-expanded` 与标签展开态一致。 |
+| `landed` | 链接框为橙色实线，右侧换为勾（`paste-ok`），橙线灌到空位。刚通过校验的 Bot 用自己的头像或按 slug 生成的样式落位跳一次，两邻让位，然后进原检查和预览界面。 |
 
 ### 4.2 投稿提示词（定稿；放进 `site/.vitepress/meta.mjs`，导出名 `submitPrompt`）
 
@@ -182,10 +173,22 @@ valid ─► 登录 ─► 授权 ─► 提交 submitting ─┬─► 成功 s
 
 | 结果 | 表现 |
 |---|---|
-| 成功 | 按钮文字变「已复制 ✓」，同时加 `.copied` 样式，1.8 秒后恢复；播报「已复制投稿提示词」 |
+| 成功 | 进入 `copied`；按钮显示「已复制」和勾图标，约 1.8 秒后回到描边「复制」；维持复制埋点并播报「已复制投稿提示词」 |
 | 失败（剪贴板被拒） | 打开手动复制对话框（`submit-prompt-fallback`，样式和行为同第一期 §7）。标题「复制没成功，请手动复制」，说明「全选下面的文字，复制后发给你的 AI」。文本框内容就是投稿提示词，打开时自动全选并聚焦。Esc 或点遮罩关闭，关闭后焦点回到按钮 |
 
-本页所有「复制给 AI」按钮都用同一套成功和失败表现，失败时对话框里放的是要复制的那段文字。
+复制失败不进入 `copied`，也不开启返场聚焦。后续「复制给 AI」的状态与对话框照旧，对话框里放要复制的那段文字。
+
+### 4.4 粘贴、回车与返场焦点
+
+- 在框内或页面普通位置粘贴：同一个监听从 `clipboardData.getData('text/plain')` 取原文，只触发一次 `read(raw)`。多行投稿包的换行和空行不经输入框重写；框内显示的单行预览不参与这次解析。完整链接、带围栏令牌和明文投稿包继续走原有解析。
+- 「粘贴」按钮读取剪贴板原文；读不到或内容空白就把焦点放回框里。框内回车可读，组合输入法确认候选时不读。读取或落位中不接受新粘贴；失效的旧剪贴板异步结果丢弃。文档级监听不截走其他可编辑区域、对话框或站内搜索的粘贴，离开引导时卸载。
+- 只有成功复制且窗口失焦或标签页隐藏过，回到可见引导、无对话框且未读取或落位时，才聚焦 `paste-input`（`preventScroll: true`）。首次进入、复制失败都不抢焦点。
+
+### 4.5 落位与原流程的交接
+
+- `read()` 的同步来源通知为 `paste`、`link` 或 `resume`，埋点来源不变。普通新读取只有在 `phase=valid`、校验通过且有预览数据时才落位。粘贴约 1500ms，直达 hash 约 120ms；直达的框中没有粘贴原文，只显示勾与橙框。正常交接时若引导卸载使焦点丢失，焦点给页标题；仍有有效焦点时不移动。
+- 恢复草稿、带登录参数的回跳和已有结果照旧进入原流程，不播放落位。错包、无效字段、slug 冲突、慢到显示读取提示等情况直接交还原界面，沿用错误文案、播报与焦点；新读取或卸载撤销旧计时器。
+- 减少动效时不等动画，校验完成后直接交接，不播放灌线、脉冲、流线或 Bot 跳动。
 
 ## 5. 读取投稿包
 
@@ -211,7 +214,7 @@ valid ─► 登录 ─► 授权 ─► 提交 submitting ─┬─► 成功 s
     我打开投稿链接时，页面提示：{原因}。请重新运行 make-submission-link 生成一个新的投稿链接给我；如果链接太长，请把完整的 BZB1 令牌发给我，我粘贴到投稿页。
     ```
 
-  - 第二个按钮「重新粘贴」：回到指南模式，并自动展开 `paste-box`、聚焦输入框。
+  - 第二个按钮「重新粘贴」：回到引导，聚焦常驻的 `paste-input`。
 - 预览区、②③都不显示。焦点移到错误提示条的标题上（标题设 `tabindex="-1"`）。
 
 ### 5.3 校验未通过（`validation-errors`）
@@ -419,7 +422,9 @@ valid ─► 登录 ─► 授权 ─► 提交 submitting ─┬─► 成功 s
 
   | 时机 | 焦点去哪 |
   |---|---|
-  | 包损坏 | 错误提示条的标题 |
+  | 成功复制后离开再回引导（可见、无对话框） | 常驻 `paste-input`，不滚动 |
+  | 正常落位结束且原焦点丢失 | 页标题 `#submit-title` |
+  | 包损坏 / 按「重新粘贴」 | 错误提示条标题 / 常驻 `paste-input` |
   | 校验没通过（含服务端 422） | ① 的错误摘要标题 |
   | 从登录回来 | ③ 的授权勾选框 |
   | 点了不可用的提交按钮 | 第一个没满足的步骤 |
@@ -452,7 +457,7 @@ valid ─► 登录 ─► 授权 ─► 提交 submitting ─┬─► 成功 s
 - **减少动效**（`prefers-reduced-motion: reduce`）：
   - 去掉所有位移和缩放，以及三个点的呼吸；
   - 保留 ≤120ms 的透明度过渡；
-  - 预览里的头像遵守第一期 §10。
+  - 首屏引导不播放动画或过渡，也不等待落位计时；预览里的头像遵守第一期 §10。
 
 ## 15. `data-testid` 清单
 
@@ -462,7 +467,7 @@ valid ─► 登录 ─► 授权 ─► 提交 submitting ─┬─► 成功 s
 |---|---|
 | 页面 | `submit-page`（根元素） |
 | 内置浏览器 | `inapp-warning`、`inapp-copy-link`、`inapp-dismiss` |
-| 指南模式 | `guide`、`guide-steps`、`submit-prompt`、`copy-submit-prompt`、`submit-prompt-fallback`、`paste-box`、`paste-input`、`paste-submit`、`contributing-link` |
+| 首屏引导 | `guide`（`idle` / `copied` / `landed`）、`submit-prompt`、`copy-submit-prompt`、`submit-prompt-fallback`、`paste-box`（常驻容器）、`paste-input`、`paste-clipboard`、`paste-ok`、`guide-slot`（落位后有 `data-slug`）、`guide-shelf-bot`、`contributing-link` |
 | 步骤卡 | `step-check`、`step-login`、`step-submit`（① 为 `current`、`done` 或 `error`；② 为 `current` 或 `done`；③ 为 `current` 或 `error`。提交阻塞看按钮的 `aria-disabled`，不是步骤卡状态） |
 | 投稿包 | `resume-notice`、`bundle-reset`、`bundle-loading`、`bundle-error`、`bundle-error-reason`、`bundle-error-copy`、`validation-ok`、`validation-errors`、`validation-error-item`、`validation-warnings`、`copy-errors`、`slug-notice`、`copy-slug-error`、`context-unavailable` |
 | 预览 | `preview`、`preview-toggle`、`preview-tab-card`、`preview-tab-detail`、`preview-card`、`preview-detail`、`preview-note`、`preview-actions-note`、`preview-scroll-hint` |
@@ -477,10 +482,12 @@ valid ─► 登录 ─► 授权 ─► 提交 submitting ─┬─► 成功 s
 **进入与解包**
 
 1. 打开 `/submit`（没有暂存）：`guide` 可见；`submit-prompt` 的文字等于 `meta.mjs` 里 `submitPrompt` 的输出；页面上只有一个 h1。
-2. 授予剪贴板权限后点 `copy-submit-prompt`：剪贴板内容等于 `submitPrompt`；按钮文字是「已复制 ✓」；约 2 秒后恢复成「复制投稿提示词」。拒绝剪贴板时，`submit-prompt-fallback` 打开，文本框内容等于 `submitPrompt`；按 Esc 能关；关闭后焦点回到按钮。
-3. 打开 `/submit#<令牌>`：1 秒内 `validation-ok` 可见，里面有 Bot 名字；`location.hash` 为空；刷新后 `validation-ok` 仍可见，`resume-notice` 可见。
-4. 把完整链接粘进 `paste-input` 后点 `paste-submit`，效果同上一条。粘贴 `BZB1:xxxx`（坏令牌）：`bundle-error` 可见；`bundle-error-reason` 里有「没复制完整」；点 `bundle-error-copy` 后剪贴板内容里有「make-submission-link」。
+2. 点 `copy-submit-prompt`：剪贴板内容等于 `submitPrompt`；首屏转 `copied`，出现三个 AI 标签；约 1.8 秒后按钮恢复描边「复制」。拒绝剪贴板时，手动复制框中的正文不变，按 Esc 关闭后焦点回到按钮，首屏仍是 `idle`。只有成功复制并确实离开过，切回才聚焦链接框且不滚动。
+3. 打开 `/submit#<令牌>`：短落位后 1 秒内 `validation-ok` 可见，里面有 Bot 名字；`location.hash` 为空；刷新后 `validation-ok` 和 `resume-notice` 可见，不再落位。登录回跳也不落位。
+4. 在框内和框外用粘贴事件传完整链接、带围栏令牌或带空行的明文投稿包，原文只读一次。回车和剪贴板按钮仍可用，迟到的剪贴板结果不打断新读取。粘贴坏令牌 `BZB1:xxxx` 不落位，沿用 `bundle-error` 文案和复制给 AI；按「重新粘贴」回常驻输入框。
 5. 粘贴一个缺 `quotaCost` 的明文投稿包：`validation-errors` 可见，标题里有「处要改」；`validation-error-item` 至少 1 个，里面有「位置」「问题」「改法」；`document.activeElement` 是这个摘要标题；`copy-errors` 复制的内容以「投稿页检查没通过」开头，并且有 `✗ bots/`；`step-submit` 仍可见，`submit-button` 的 `aria-disabled="true"`，`submit-blockers` 包含「投稿包还没通过检查」。
+
+引导专项在 `tests/e2e/submit.spec.mjs` 和 `tests/e2e/tracking.spec.mjs` 用 `@guide-flow` 标记。另验合法输入仅落位一次并进入原预览，出错或补检变为冲突时取消落位，减少动效无动画等待，以及 `paste` / `link` / `resume` 埋点来源不变。
 
 **预览**
 
@@ -515,12 +522,12 @@ valid ─► 登录 ─► 授权 ─► 提交 submitting ─┬─► 成功 s
 27. 减少动效下：`progress-step` 的 ✓ 没有 `transform` 动画；`getAnimations()` 里不含位移和缩放动画。
 28. 第一期的 `tests/e2e/interaction*.spec.mjs` 和站点 e2e 全部仍然通过。
 
-**截图存档**（`test-results/submit/<状态>-<宽度>.png`，宽度 1280、768、390、320 各一张；深色模式只拍带 ★ 的，宽度 1280 和 390）
+**首屏交付截图**：[12 张图](review/submit-guide/截图/)，命名为 `{1440,390}-{light,dark}-{idle,copied,landed}.png`（桌面和手机、浅色和深色、各三态）。`@guide-shots` 用真实货架数据的本地预览、公开示例投稿包及模拟接口：直接打开拍 `idle`，点复制并推进到描边拍 `copied`，实际发出粘贴事件后等 Bot 落位拍 `landed`。截图前核对主题、状态、无横向滚动；落位图另核对勾、Bot slug 和两邻。落位交接由测试时钟暂停，拍完再推进并确认预览可见；不改组件状态、不加测试专用 CSS 类。不使用真实投稿或账号。
+
+**后续流程截图存档**（`test-results/submit/<状态>-<宽度>.png`，宽度 1280、768、390、320 各一张；深色模式只拍带 ★ 的，宽度 1280 和 390）
 
 | 状态 | 怎么造 |
 |---|---|
-| ★ `guide` | 直接打开 `/submit` |
-| `guide-paste` | 展开 `paste-box` |
 | `bundle-error` | 粘贴坏令牌 |
 | ★ `invalid` | 粘贴缺字段的投稿包 |
 | ★ `valid-logged-out` | 有效令牌，`me` 返回 401 |
