@@ -20,6 +20,8 @@ export interface Body {
   touching: boolean
   /** 这一步里脚下支撑点的左右范围：重心落在范围外就该滑下去（不旋转的刚体靠它装作会翻） */
   sl: number; sr: number
+  /** 这一只离两边的墙再收进来多少（可选，默认 0） */
+  inset?: number
 }
 
 export interface Box { x1: number; y1: number; x2: number; y2: number; r: number }
@@ -159,8 +161,9 @@ export function step(world: World, dt: number) {
     }
     if (a.y + a.hy + a.r > world.floor - 1) { a.sl = -Infinity; a.sr = Infinity }
     if (a.y + a.hy + a.r > world.floor - 1) contacts.push({ a, b: null, nx: 0, ny: -1, bias: 0, jn: 0, jt: 0, box: null, wall: 1, key: i * 4096 + 4000 + 1 })
-    if (a.x - a.hx - a.r < world.left + 1) contacts.push({ a, b: null, nx: 1, ny: 0, bias: 0, jn: 0, jt: 0, box: null, wall: 2, key: i * 4096 + 4000 + 2 })
-    if (a.x + a.hx + a.r > world.right - 1) contacts.push({ a, b: null, nx: -1, ny: 0, bias: 0, jn: 0, jt: 0, box: null, wall: 3, key: i * 4096 + 4000 + 3 })
+    const inset = a.inset ?? 0
+    if (a.x - a.hx - a.r < world.left + inset + 1) contacts.push({ a, b: null, nx: 1, ny: 0, bias: 0, jn: 0, jt: 0, box: null, wall: 2, key: i * 4096 + 4000 + 2 })
+    if (a.x + a.hx + a.r > world.right - inset - 1) contacts.push({ a, b: null, nx: -1, ny: 0, bias: 0, jn: 0, jt: 0, box: null, wall: 3, key: i * 4096 + 4000 + 3 })
     if (a.y - a.hy - a.r < world.ceil + 1) contacts.push({ a, b: null, nx: 0, ny: 1, bias: 0, jn: 0, jt: 0, box: null, wall: 4, key: i * 4096 + 4000 + 4 })
   }
 
@@ -242,8 +245,8 @@ export function step(world: World, dt: number) {
       const { a, b } = c
       let pen: number
       if (c.wall === 1) pen = a.y + a.hy + a.r - world.floor
-      else if (c.wall === 2) pen = world.left - (a.x - a.hx - a.r)
-      else if (c.wall === 3) pen = a.x + a.hx + a.r - world.right
+      else if (c.wall === 2) pen = world.left + (a.inset ?? 0) - (a.x - a.hx - a.r)
+      else if (c.wall === 3) pen = a.x + a.hx + a.r - (world.right - (a.inset ?? 0))
       else if (c.wall === 4) pen = world.ceil - (a.y - a.hy - a.r)
       else pen = penetration(c)
       if (pen <= SLOP) continue

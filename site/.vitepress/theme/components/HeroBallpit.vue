@@ -1,28 +1,43 @@
 <!-- 首屏「球池」：货架上的真 Bot 从天上掉下来，堆在地板上，也有几个正好坐在站名和搜索框上。
      站名的每个字、搜索框都是场景里的实体（静态碰撞体）。可以抓起来扔；点一下是戳（只做动作）。
      鼠标停在哪只上，它头顶就冒出一张小名片：中文叫法（原名小字）、一句话介绍，整张点进详情页；触屏点一下出，键盘走到就出。
+     「开发专业团队」的五个岗位也在场，占五个名额：点一下（键盘回车）直接进小队页；服务端先摆一排静态的，接管以后换成球。
      物理在 theme/ballpit-physics.ts（不旋转的圆角盒刚体）；位置只写 transform，不走 Vue 响应式。
      停表：全部落定后停；首屏滚出视口、标签页隐藏时也停，回来接着走。
      宽屏上舞台收进版心（和导航条同宽 1204），墙在版心两边；视口不比版心宽时墙在屏幕外面一点。
      样式在 styles/hero.css；规格见 docs/dev/INTERACTION.md §2.2。 -->
 <script setup lang="ts">
+import { useRouter } from 'vitepress'
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { data as bots } from '../../data/bots.data.mjs'
+import { data as squads } from '../../data/squads.data.mjs'
 import { SITE } from '../../meta.mjs'
-import { avatarColor } from '../avatar'
-import { botFace } from '../face'
+import { faceOf, memberPortrait, portraitColor, usesImage, type PortraitMember } from '../avatar'
+import type { FaceSpec } from '../face'
 import { botPalette } from '../color'
 import { activePitch, nextPoke } from '../pitch'
 import { announce } from '../announce'
 import SearchTrigger from './SearchTrigger.vue'
 import DefaultAvatar from './DefaultAvatar.vue'
+import BotStill from './BotStill.vue'
 import BzIcon from './BzIcon.vue'
+import { mixIn } from '../ballpit-lineup'
 import { energy, fitRoundBox, makeBody, seeded, separation, step, type Body, type Box, type World } from '../ballpit-physics'
 import { displayName, fullName, originalName } from '../../../../scripts/lib/bot-name.mjs'
 
-interface ShelfBot { slug: string; name: string; nameZh?: string | null; tagline: string; detailUrl: string; avatar: string | null }
+interface ShelfBot { slug: string; name: string; nameZh?: string | null; tagline: string; detailUrl: string; avatar: string | null; wear?: string | null; face?: FaceSpec | null; squad?: string }
 interface Slot { bot: ShelfBot; color: string; size: number; seat: number }
 interface Metric { w: number; h: number; round: number; sx: number; sy: number; ss: number; top: number; gw: number; gh: number }
+
+// ---------- 小队的岗位：不在货架上，名字、职责、样子都取自这支队的摘要；没有这支队就一个也没有 ----------
+const ROLE_SQUAD = 'dev-team'
+interface RoleMember extends PortraitMember { does: string | null }
+const roles: ShelfBot[] = (squads as { slug: string; name: string; detailUrl: string; members: RoleMember[] }[])
+  .filter((squad) => squad.slug === ROLE_SQUAD)
+  .flatMap((squad) => squad.members.filter((member) => member.custom)
+    .map((member) => ({ ...memberPortrait(member, squad.slug), tagline: member.does ?? '', detailUrl: squad.detailUrl, squad: squad.name })))
+const pick = (bot: ShelfBot) => ({ bot, color: portraitColor(bot) })
+const label = (bot: ShelfBot) => bot.squad ? `${bot.squad} ${fullName(bot)}` : fullName(bot)
 
 // ---------- 选谁上场：确定性的，颜色轮着来，形状尽量不重样，灰黑的最多各一个 ----------
 function hueOf(hex: string) {
@@ -34,8 +49,8 @@ function hueOf(hex: string) {
 }
 function lineup(list: ShelfBot[], max: number): { bot: ShelfBot; color: string }[] {
   const groups = new Map<string, ShelfBot[]>()
-  for (const bot of [...list].filter((item) => !item.avatar).sort((a, b) => a.slug.localeCompare(b.slug))) {
-    const color = avatarColor(bot.slug)
+  for (const bot of [...list].filter((item) => !usesImage(item)).sort((a, b) => a.slug.localeCompare(b.slug))) {
+    const { color } = pick(bot)
     groups.set(color, [...(groups.get(color) ?? []), bot])
   }
   const colors = [...groups.keys()]
@@ -53,9 +68,9 @@ function lineup(list: ShelfBot[], max: number): { bot: ShelfBot; color: string }
     const group = groups.get(color)!
     if (!group.length) return null
     let best = 0
-    group.forEach((bot, i) => { if ((used.get(botFace(bot.slug).shape) ?? 0) < (used.get(botFace(group[best].slug).shape) ?? 0)) best = i })
+    group.forEach((bot, i) => { if ((used.get(faceOf(bot).shape) ?? 0) < (used.get(faceOf(group[best]).shape) ?? 0)) best = i })
     const [bot] = group.splice(best, 1)
-    const shape = botFace(bot.slug).shape
+    const shape = faceOf(bot).shape
     used.set(shape, (used.get(shape) ?? 0) + 1)
     return { bot, color }
   }
@@ -102,6 +117,10 @@ const world = ref<HTMLElement>()
 const title = ref<HTMLElement>()
 const probe = ref<HTMLElement>()
 const hazeEl = ref<HTMLElement>()
+const router = useRouter()
+// 服务端摆好的那排岗位还在不在：球量好、能摆出来的那一刻换掉，两套不同时能点
+const still = ref(roles.length > 0)
+const stillEls: HTMLElement[] = []
 const slots = shallowRef<Slot[]>([])
 const metrics = shallowRef<Metric[]>([])
 const hovered = ref<number | null>(null)
@@ -196,7 +215,7 @@ function measureScene() {
 // ---------- 量每只 Bot 的轮廓，拟合成圆角盒 ----------
 const fitCache = new Map<string, { cx: number; cy: number; halfW: number; halfH: number; hx: number; hy: number; r: number }>()
 function fitShape(slot: Slot, i: number) {
-  const key = botFace(slot.bot.slug).shape
+  const key = faceOf(slot.bot).shape
   let fit = fitCache.get(key)
   if (!fit) {
     const path = botEls[i]?.querySelector<SVGPathElement>('[data-part="body"]')
@@ -235,7 +254,9 @@ function plan(width: number, stage: number) {
   const seats = phone ? SEATS_PHONE : SEATS_DESKTOP.map((size) => Math.round(size * scale))
   const average = sizes.reduce((sum, size) => sum + size, 0) / sizes.length
   const floorCount = Math.max(6, Math.min(phone ? 15 : 30, Math.round((phone ? 2 : 1.5) * stage / average)))
-  const picks = lineup(bots as ShelfBot[], floorCount + seats.length)
+  // 岗位占掉五个名额，其余照旧从货架上挑；坐在站名和搜索框上的三个位置留给货架上的 Bot
+  const total = floorCount + seats.length
+  const picks = mixIn(lineup(bots as ShelfBot[], total - roles.length), roles.map(pick), seats.length)
   const seated = picks.length > seats.length + 3 ? seats.length : 0
   const list: Slot[] = picks.map((pick, i) => i < seated ? { ...pick, size: seats[i], seat: i } : { ...pick, size: sizes[(i - seated) % sizes.length], seat: -1 })
   return { key: `${phone ? 'p' : scale}:${list.length}`, list }
@@ -278,6 +299,8 @@ async function build() {
   list.forEach((slot, i) => {
     const fit = fitShape(slot, i), s = slot.size / 200
     const body = makeBody(0, 0, fit.hx * s, fit.hy * s, fit.r * s)
+    // 墙在屏幕外面时，别的可以被屏幕边切掉一截，岗位要整只留在屏幕里，点得到
+    if (slot.bot.squad && !walled) body.inset = WALL_BLEED
     const reach = body.hx + body.r, rise = body.hy + body.r
     // 坐在界面上的三个：站名最后一个字上、搜索框左肩、搜索框右端。肩膀太窄坐不下（很窄的手机）就改成落地。
     const roomLeft = search ? inkLeft - search.x1 : 0, roomRight = search ? search.x2 - inkRight : 0
@@ -310,12 +333,28 @@ async function build() {
   metrics.value = measured
   roving.value = floorers.length ? floorers[order[0]].i : 0
   simT = 0; acc = 0; quiet = 0; settled = false
+  const focusedRole = still.value ? stillEls.findIndex((el) => el && el === document.activeElement) : -1
+  still.value = false
   await nextTick()
   if (!alive || run !== builds) return
   // 减少动效、或者这份文档里已经演过一次（从别的页面回到首页）：不演掉落，直接摆好
   if (reduced || played()) settleNow()
   else { markPlayed(); wake() }
+  // 焦点正停在静态入口上的：落定以后交给同一个岗位的球
+  if (focusedRole >= 0) focusLater(roles[focusedRole].slug)
   restless()
+}
+
+function focusLater(slug: string) {
+  const i = slots.value.findIndex((slot) => slot.bot.slug === slug)
+  if (i < 0) return
+  roving.value = i
+  const wait = () => {
+    if (!alive || (document.activeElement && document.activeElement !== document.body)) return
+    if (sim.bodies[i]?.active) botEls[i]?.focus({ preventScroll: true })
+    else requestAnimationFrame(wait)
+  }
+  wait()
 }
 
 // 落定以后也不是一张画：隔几秒，有一只身上没压着别人的自己蹦一下
@@ -556,10 +595,17 @@ function hop(i: number) {
   el.classList.add('is-hop')
 }
 function click(event: MouseEvent, i: number) {
-  if (swallowClick) { swallowClick = false; return }
+  if (swallowClick) { swallowClick = false; event.preventDefault(); return }
   const keyboard = event.detail === 0
   const slot = slots.value[i], body = sim.bodies[i]
   if (!slot || !body) return
+  // 岗位：直接进小队页。按着修饰键的（新标签页打开）交给浏览器
+  if (slot.bot.squad) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    void router.go(slot.bot.detailUrl)
+    return
+  }
   if (keyboard) hop(i)
   else {
     // 戳：只做动作（变个身、蹦一下），不说话
@@ -587,7 +633,7 @@ async function open(i: number, speak = false) {
   clearTimeout(openTimer); clearTimeout(closeTimer)
   const slot = slots.value[i]
   if (!slot) return
-  if (speak) announce(`${fullName(slot.bot)}：${slot.bot.tagline}`)
+  if (speak) announce(`${label(slot.bot)}：${slot.bot.tagline}`)
   if (active.value === i) return
   active.value = i
   activePitch.value = owner
@@ -711,6 +757,9 @@ onBeforeUnmount(() => {
       <div ref="hazeEl" class="pit-haze" />
       <i v-for="(slot, i) in slots" :key="slot.bot.slug" :ref="setRef(glowEls, i)" class="pit-glow bz-bot-scope" :style="{ ...botPalette(slot.color), '--bz-pit-gw': `${metrics[i]?.gw ?? 0}px`, '--bz-pit-gh': `${metrics[i]?.gh ?? 0}px` }" />
     </div>
+    <nav v-if="still" class="pit-still" data-testid="pit-still" :aria-label="roles[0].squad">
+      <a v-for="(role, i) in roles" :key="role.slug" :ref="setRef(stillEls, i)" class="bz-bot-scope" data-testid="pit-still-role" :href="role.detailUrl" :aria-label="label(role)" :style="botPalette(portraitColor(role))"><BotStill :bot="role" :size="64" /></a>
+    </nav>
     <div ref="world" class="pit-world">
       <div
         v-for="(slot, i) in slots" :key="slot.bot.slug" :ref="setRef(bodyEls, i)"
@@ -718,18 +767,20 @@ onBeforeUnmount(() => {
         :style="{ ...botPalette(slot.color), '--bz-pit-w': `${metrics[i]?.w ?? slot.size}px`, '--bz-pit-ht': `${metrics[i]?.h ?? slot.size}px`, '--bz-pit-round': `${metrics[i]?.round ?? slot.size / 2}px`, '--bz-pit-sx': `${metrics[i]?.sx ?? 0}px`, '--bz-pit-sy': `${metrics[i]?.sy ?? 0}px`, '--bz-pit-ss': `${metrics[i]?.ss ?? slot.size * 1.12}px`, '--bz-pit-top': `${metrics[i]?.top ?? slot.size / 2}px` }"
       >
         <span :ref="setRef(squashEls, i)" class="pit-squash">
-          <button
-            :ref="setRef(botEls, i)" type="button" class="pit-bot" data-testid="pit-bot"
-            :aria-label="fullName(slot.bot)" :aria-expanded="active === i" :tabindex="roving === i ? 0 : -1"
+          <!-- 岗位是进小队页的链接。target 让站内路由别在捕获阶段抢走点击：拖完松手的那一下不算点 -->
+          <component
+            :is="slot.bot.squad ? 'a' : 'button'" :ref="setRef(botEls, i)" :type="slot.bot.squad ? undefined : 'button'" :href="slot.bot.squad ? slot.bot.detailUrl : undefined" :target="slot.bot.squad ? '_self' : undefined"
+            :draggable="slot.bot.squad ? 'false' : undefined" class="pit-bot" data-testid="pit-bot" :data-squad="slot.bot.squad ? ROLE_SQUAD : undefined"
+            :aria-label="label(slot.bot)" :aria-expanded="slot.bot.squad ? undefined : active === i" :tabindex="roving === i ? 0 : -1"
             @pointerdown="down($event, i)" @pointerenter="enter($event, i)" @pointerleave="leave($event, i)"
             @click="click($event, i)" @keydown="key($event, i)" @focus="focused(i)"
           >
             <span :ref="setRef(hopEls, i)" class="pit-hop">
-              <DefaultAvatar :ref="setRef(avatars, i)" :slug="slot.bot.slug" :rest="hovered === i ? 'wide' : 'idle'" />
+              <DefaultAvatar :ref="setRef(avatars, i)" :slug="slot.bot.slug" :wear="slot.bot.wear" :face="slot.bot.face" :rest="hovered === i ? 'wide' : 'idle'" />
             </span>
-          </button>
+          </component>
         </span>
-        <!-- 名片：中文叫法是主角，原名小字，一句话介绍；整张是进详情页的链接 -->
+        <!-- 名片：中文叫法是主角，原名小字，一句话介绍；整张是进详情页的链接（岗位的进小队页） -->
         <div v-if="active === i" class="pit-card" data-testid="pit-card" @pointerenter="cardEnter" @pointerleave="cardLeave">
           <a class="pit-card-link" :href="slot.bot.detailUrl">
             <span class="pit-card-name"><span>{{ displayName(slot.bot) }}</span><BzIcon class="pit-card-go" name="chevron-right" /></span>
