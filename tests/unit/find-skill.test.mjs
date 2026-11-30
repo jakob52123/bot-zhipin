@@ -85,11 +85,21 @@ it('全角标点也能分词', () => {
 
 // ---- 小队：本地假服务、旧缓存和下架 404 ----
 import { createServer } from 'node:http'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 
-const teamPrompt = readFileSync('/Users/Admin/OpenBot/Shared/Coding/2026-11-30-开发专业团队/验收/组队提示词.md', 'utf8').trimEnd()
+const teamPrompt = `请在 OpenBot 里为我建一支「开发专业团队」。先检查已有的 Bot、频道和可用模型。遇到同名的 Bot 或频道，先问我如何处理，保留原有配置。示例模型不可用时，从我已有的模型里选适合该岗位的，告诉我实际用了哪个。不要替我购买服务。
+
+新建以下五个 Bot。每行给出岗位、示例模型、公开技能名和技能全文地址。逐个读取全文，将技能安装到对应的 Bot，并核对安装结果。
+
+总管｜Claude Opus 5.5｜dev-lead 总管｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-lead/SKILL.md
+架构师｜GPT-6.2 Astra｜dev-architect 架构师｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-architect/SKILL.md
+程序员｜GPT-6.2 Sol｜dev-coder 程序员｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-coder/SKILL.md
+验收员｜GPT-6.2 Sol｜dev-review 验收员｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-review/SKILL.md
+前端｜Claude Opus 5.5｜dev-front 前端｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-front/SKILL.md
+
+建一个叫「开发专业团队」的频道，把这五个 Bot 都加入，设总管为负责人。请让五位成员各自在频道里用一句话说明自己负责什么。最后告诉我频道名、成员、实际模型和各技能的安装结果。如果当前版本缺少某一步所需的操作或授权，说明已完成的部分和我需要手动做的那一步，再从那里继续。`
 const origin = 'https://bot.jiachengbo.com'
 const squadRow = {
   kind: 'squad', slug: 'dev-team', title: '开发专业团队', category: 'OpenBot', platform: 'OpenBot',
@@ -187,6 +197,43 @@ it('--get squad/已下架 不把 404 当成功', async () => {
       expect(run.status).toBe(2)
       expect(run.stderr).toContain('没有这条（404）')
       expect(run.stdout).toBe('')
+    } finally { rmSync(home, { recursive: true, force: true }) }
+  })
+})
+
+it('本地假服务：Grok 老队按模板链接和组队步骤交付，不输出空链接', async () => {
+  const links = ['demo-prd-reviewer', 'demo-weekly-digest', 'demo-external', 'demo-fourth'].map((slug) => `${origin}/bots/${slug}`)
+  const grokRow = {
+    kind: 'squad', slug: 'startup-kit', title: '创业小队', category: 'Grok Bot', platform: 'Grok Bot',
+    purpose: '四个人一起把想法做成页面', scenarios: [], tags: [], author: '示例作者',
+    detailUrl: `${origin}/squads/startup-kit`, dataUrl: `${origin}/data/squads/startup-kit.json`,
+  }
+  const grokDetail = {
+    ...grokRow, tagline: grokRow.purpose, origin: '本站编队', addedAt: '2026-11-12',
+    author: { name: '示例作者', github: 'example-user' },
+    members: links.map((link, i) => ({ bot: `demo-${i}`, name: `成员 ${i + 1}`, title: i ? '帮手' : '队长', templateUrl: link })),
+    setup: [
+      { title: '先装队长', detail: '打开模板页导入队长。' },
+      { title: '再装帮手', detail: '把其余三位导入同一个分区。' },
+    ],
+    credit: `作者：示例作者 · 经 Bot 直聘收录：${origin}/squads/startup-kit`,
+  }
+  await withServer((req, res) => {
+    if (req.url === '/data/index.json') return json(res, { items: [grokRow] })
+    if (req.url === '/data/squads/startup-kit.json') return json(res, grokDetail)
+    return json(res, { error: 'not_found' }, 404)
+  }, async (base) => {
+    const home = mkdtempSync(join(tmpdir(), 'find-squad-home-'))
+    try {
+      const run = await find(base, home, ['--get', 'squad/startup-kit'])
+      expect(run.status, run.stderr).toBe(0)
+      expect(run.stdout).toContain('成员与导入')
+      for (const link of links) expect(run.stdout).toContain('导入：' + link)
+      expect(run.stdout).toContain('先装队长：打开模板页导入队长。')
+      expect(run.stdout).toContain('再装帮手：把其余三位导入同一个分区。')
+      expect(run.stdout).not.toContain('导入：\n')
+      expect(run.stdout).not.toContain('组队提示词')
+      expect(run.stdout).not.toContain('None')
     } finally { rmSync(home, { recursive: true, force: true }) }
   })
 })

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildCatalog } from '../../scripts/lib/catalog.mjs'
 import { buildAgentData, creditLine, dataPath } from '../../scripts/lib/agent-data.mjs'
@@ -151,7 +150,17 @@ it('llms.txt 带上 Prompt、Skills 两节，按分类枚举顺序分组', () =>
 })
 
 it('小队：轻索引可查，详情才带完整组队口令和五个技能地址', () => {
-  const prompt = readFileSync('/Users/Admin/OpenBot/Shared/Coding/2026-11-30-开发专业团队/验收/组队提示词.md', 'utf8').trimEnd()
+  const prompt = `请在 OpenBot 里为我建一支「开发专业团队」。先检查已有的 Bot、频道和可用模型。遇到同名的 Bot 或频道，先问我如何处理，保留原有配置。示例模型不可用时，从我已有的模型里选适合该岗位的，告诉我实际用了哪个。不要替我购买服务。
+
+新建以下五个 Bot。每行给出岗位、示例模型、公开技能名和技能全文地址。逐个读取全文，将技能安装到对应的 Bot，并核对安装结果。
+
+总管｜Claude Opus 5.5｜dev-lead 总管｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-lead/SKILL.md
+架构师｜GPT-6.2 Astra｜dev-architect 架构师｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-architect/SKILL.md
+程序员｜GPT-6.2 Sol｜dev-coder 程序员｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-coder/SKILL.md
+验收员｜GPT-6.2 Sol｜dev-review 验收员｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-review/SKILL.md
+前端｜Claude Opus 5.5｜dev-front 前端｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-front/SKILL.md
+
+建一个叫「开发专业团队」的频道，把这五个 Bot 都加入，设总管为负责人。请让五位成员各自在频道里用一句话说明自己负责什么。最后告诉我频道名、成员、实际模型和各技能的安装结果。如果当前版本缺少某一步所需的操作或授权，说明已完成的部分和我需要手动做的那一步，再从那里继续。`
   const squad = {
     slug: 'dev-team', name: '开发专业团队', tagline: '软件外包组', platform: 'OpenBot', detailUrl: '/squads/dev-team',
     author: { name: '贾程博', github: 'jakob52123' }, members: [{ bot: 'dev-lead', skillName: 'dev-lead 总管', skillUrl: `${SITE.url}/squad-skills/dev-team/dev-lead/SKILL.md` }],
