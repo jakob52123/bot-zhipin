@@ -62,6 +62,11 @@
 .pit-hop.is-hop { animation: bz-bounce 560ms var(--bz-ease-pop); }
 .pit-hop > svg { position: absolute; left: var(--bz-pit-sx); top: var(--bz-pit-sy); display: block; width: var(--bz-pit-ss); height: var(--bz-pit-ss); }
 
+/* 服务端先摆好的五个岗位：站在地板正中一排，接管以后换成球 */
+.pit-still { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: center; gap: var(--bz-sp-3); }
+.pit-still > a { display: block; border-radius: var(--bz-r-control); }
+.pit-still .bz-still { margin-bottom: -3px; }
+
 /* 地板 */
 .pit-floor { z-index: 0; bottom: 0; height: 0; }
 .pit-floor::after {
@@ -124,6 +129,7 @@
   .ballpit { --bz-pit-h: clamp(460px, calc(100svh - var(--vp-nav-height) - 176px), 620px); }
   .pit-copy { top: calc(var(--bz-pit-h) * .27); gap: var(--bz-sp-5); }
   .pit-search { width: 100%; }
+  .pit-still { gap: var(--bz-sp-1); }
 }
 @media (prefers-reduced-motion: reduce) {
   .pit-hop.is-hop, .pit-card { animation: none; }

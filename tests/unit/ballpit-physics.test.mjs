@@ -1,5 +1,6 @@
 // 首屏球池的小物理（theme/ballpit-physics.ts）：不碰 DOM，直接离线跑。
 import { describe, expect, it } from 'vitest'
+import { mixIn } from '../../site/.vitepress/theme/ballpit-lineup'
 import { energy, fitRoundBox, makeBody, seeded, separation, step } from '../../site/.vitepress/theme/ballpit-physics'
 
 const STEP = 1 / 120
@@ -92,5 +93,35 @@ describe('球池物理', () => {
     expect(flat.hx).toBeGreaterThan(flat.hy)
     expect(flat.hx + flat.r).toBeLessThanOrEqual(100.01)
     expect(flat.hy + flat.r).toBeLessThanOrEqual(50.01)
+  })
+})
+
+describe('岗位混进球池', () => {
+  const shelf = Array.from({ length: 19 }, (_, i) => `bot-${i}`), roles = ['a', 'b', 'c', 'd', 'e']
+  it('五个都在、各一次；前三个位置留给货架，其余均匀插开；货架的次序不变', () => {
+    const list = mixIn(shelf, roles, 3)
+    expect(list).toHaveLength(24)
+    expect(list.slice(0, 3)).toEqual(shelf.slice(0, 3))
+    expect(list.filter((item) => roles.includes(item))).toEqual(roles)
+    expect(list.filter((item) => !roles.includes(item))).toEqual(shelf)
+    const spots = roles.map((role) => list.indexOf(role))
+    for (let i = 1; i < spots.length; i++) expect(spots[i] - spots[i - 1]).toBeGreaterThan(1)
+  })
+  it('没有这支队就是原来那份名单；货架很小时岗位照样都在', () => {
+    expect(mixIn(shelf, [], 3)).toEqual(shelf)
+    expect([...mixIn(['x'], roles, 3)].sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'x'])
+    expect(mixIn([], roles, 3)).toEqual(roles)
+  })
+  it('收进来的那只停在自己的墙里面，别的照旧能贴到墙', () => {
+    const run = (inset) => {
+      const body = makeBody(60, 500, 0, 0, 30)
+      Object.assign(body, { active: true, vx: -600, inset })
+      const scene = world([body])
+      let nearest = Infinity
+      for (let k = 0; k < 120 * 6; k++) { step(scene, STEP); nearest = Math.min(nearest, body.x - body.r) }
+      return nearest
+    }
+    expect(run(28)).toBeGreaterThan(22)
+    expect(run(undefined)).toBeLessThan(4)
   })
 })

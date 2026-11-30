@@ -39,6 +39,10 @@
       "description": "在哪个平台上用（可选）。不写就是 Grok Bot；OpenBot 的 Bot 没有模板链接，不写 templateUrl，装法是复制安装提示词，一定要有 ROLE.md",
       "enum": ["Grok Bot", "OpenBot"]
     },
+    "wear": {
+      "description": "这个 Bot 戴的装饰（可选），只影响它自己的头像",
+      "enum": ["墨镜"]
+    },
     "templateUrl": {
       "description": "x.ai 模板分享链接。Grok Bot 必填，OpenBot 的 Bot 不写",
       "type": "string",

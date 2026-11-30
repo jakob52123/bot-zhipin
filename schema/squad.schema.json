@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/jakob52123/bot-zhipin/schema/squad.schema.json",
   "title": "squad.yaml",
-  "description": "一支小队的编制表。成员是货架上的普通 Bot，小队只是加在上面的一张表。",
+  "description": "一支小队的编制表。Grok 队引用货架 Bot；OpenBot 队用自带技能的岗位。",
   "type": "object",
   "additionalProperties": false,
   "required": ["slug", "name", "tagline", "formation", "origin", "author", "addedAt", "members"],
@@ -23,6 +23,10 @@
     "origin": {
       "description": "这支队是怎么来的",
       "enum": ["原作者成套", "本站编队", "社区投稿"]
+    },
+    "platform": {
+      "description": "在什么平台组队（可选）。不写就是 Grok Bot；OpenBot 只写 role，不引用货架 Bot",
+      "enum": ["Grok Bot", "OpenBot"]
     },
     "author": {
       "description": "设计这支队的人",
@@ -45,27 +49,71 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
     },
     "members": {
-      "description": "成员，2 到 6 个（Grok Bot 一个群最多 6 个 Bot）",
+      "description": "成员，2 到 6 个。Grok Bot 写 bot；OpenBot 写 role，并填 name、engine 和自己的技能",
       "type": "array",
       "minItems": 2,
       "maxItems": 6,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["bot", "title", "does"],
+        "required": ["title", "does"],
         "properties": {
           "bot": {
-            "description": "货架上这个 Bot 的 slug",
+            "description": "货架上这个 Bot 的 slug（Grok 队必填，和 role 二选一）",
             "type": "string",
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
             "minLength": 2,
             "maxLength": 40
           },
+          "role": {
+            "description": "OpenBot 队内岗位的代号（和 bot 二选一；flow 用它指这个成员，不能用 you）",
+            "type": "string",
+            "pattern": "^(?!you$)[a-z0-9]+(-[a-z0-9]+)*$",
+            "minLength": 2,
+            "maxLength": 40
+          },
+          "name": { "description": "这个岗位叫什么（OpenBot 必填）", "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[^<>\"]*$" },
+          "engine": { "description": "这个岗位用哪个模型（OpenBot 必填）", "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[^<>\"]*$" },
           "title": { "description": "它在队里的岗位，比如「队长」", "type": "string", "minLength": 2, "maxLength": 12, "pattern": "^[^<>\"]*$" },
           "does": { "description": "它在队里负责什么", "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[^<>\"]*$" },
+          "face": {
+            "description": "自配头像（可选）：形状取站点支持的形状，颜色是六位十六进制色",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["shape", "color"],
+            "properties": {
+              "shape": {
+                "description": "头像形状",
+                "enum": ["blob", "pebble", "bean", "egg", "squircle", "tablet", "capsule", "cylinder", "hex", "gem", "crystal", "wedge", "shield", "dome", "arch", "cloud", "teardrop", "leaf", "square", "sparkle", "clover", "flower", "heart", "house", "star"]
+              },
+              "color": { "description": "头像颜色，如 #ff6700", "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+            }
+          },
+          "wear": { "description": "这个岗位自己戴的装饰（可选），目前只有墨镜", "enum": ["墨镜"] },
+          "quotaCost": { "description": "额度消耗（可选）", "enum": ["低", "中", "高"] },
+          "permissions": {
+            "description": "会用到的权限（可选），从固定列表里选；与单 Bot 同一套枚举和平台语义",
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "enum": ["云电脑文件", "本机文件", "浏览器 Cookie", "外部账号", "联网", "定时自动运行", "代我发消息"] }
+          },
+          "prerequisites": {
+            "description": "导入前要准备什么（可选）。没有就写「无」。可以写一句话，也可以写成列表。",
+            "anyOf": [
+              { "type": "string", "minLength": 1, "maxLength": 200 },
+              { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 100 } }
+            ]
+          },
           "lead": { "description": "是不是队长（可选）", "type": "boolean" },
           "optional": { "description": "是不是可以不装（可选，默认 false）", "type": "boolean" }
-        }
+        },
+        "allOf": [
+          {
+            "if": { "required": ["role"] },
+            "then": { "required": ["role", "name", "engine"], "properties": { "bot": { "not": { "type": "string" } } } },
+            "else": { "required": ["bot"], "properties": { "role": { "not": { "type": "string" } } } }
+          }
+        ]
       }
     },
     "flow": {
@@ -119,5 +167,15 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "platform": { "const": "OpenBot" } },
+        "required": ["platform"]
+      },
+      "then": { "properties": { "members": { "items": { "required": ["role"], "properties": { "bot": { "not": { "type": "string" } } } } } } },
+      "else": { "properties": { "members": { "items": { "required": ["bot"], "properties": { "role": { "not": { "type": "string" } } } } } } }
+    }
+  ]
 }

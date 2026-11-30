@@ -1,10 +1,13 @@
 import { expect, it } from 'vitest'
 import { buildBotModel } from '../../scripts/lib/bot-model.mjs'
 import { join } from 'node:path'
+import YAML from 'yaml'
 import { summarizeBot, decorateSummary, pitchLines, permissionCopy, quotaCopy, ACCOUNT_PERMISSIONS, SELF_RUNNING_PERMISSION } from '../../scripts/lib/bot-summary.mjs'
 import { botSummaries, explanations, readBots, shelfData } from '../../site/.vitepress/data/bots.mjs'
 import { ROOT, loadAllBots, loadEnums } from '../../scripts/lib/load-bots.mjs'
 import { loadAllSquads } from '../../scripts/lib/load-squads.mjs'
+import { buildSquadModel } from '../../scripts/lib/squad-model.mjs'
+import { summarizeSquad } from '../../scripts/lib/squad-summary.mjs'
 import { loadCuration } from '../../scripts/lib/load-curation.mjs'
 import { SITE } from '../../site/.vitepress/meta.mjs'
 
@@ -16,7 +19,7 @@ it('摘要完整字段和默认值稳定', () => {
   expect(summarizeBot(model())).toEqual({
     slug: 'demo', name: '示例', nameZh: null, tagline: '一句真实介绍', category: undefined,
     author: { name: '作者', github: 'demo', url: null, link: 'https://github.com/demo', page: '/authors/demo' },
-    platform: 'Grok Bot', templateUrl: 'https://x.ai/bot/demo', projectUrl: null, repoFiles: true, addedAt: undefined, prerequisites: ['无'], quotaCost: undefined,
+    platform: 'Grok Bot', wear: null, templateUrl: 'https://x.ai/bot/demo', projectUrl: null, repoFiles: true, addedAt: undefined, prerequisites: ['无'], quotaCost: undefined,
     permissions: [], needsAccount: false, selfRunning: false, pitch: null, pitches: [], about: null,
     forkedFrom: null, forkedFromName: null, forkedFromNameZh: null, external: false, official: false,
     avatar: null, screenshots: [], skills: [], hasRoutines: false, routinesUrl: null, detailUrl: '/bots/demo',
@@ -187,4 +190,17 @@ it('fixtures 的货架数据：装饰来自策展和小队文件', () => {
     { what: '发一份本周汇总', when: '每周五下午', default: '未说明', quiet: '照发' },
   ])
   expect(by['demo-external'].squads).toEqual([{ slug: 'demo-squad', name: '示例·周会小队', title: '外援', lead: false, detailUrl: '/squads/demo-squad' }])
+})
+
+it('普通 Bot 的 wear 跟到自己和小队成员上；OpenBot 岗位撞名不装饰货架 Bot', () => {
+  const worn = model({ slug: 'demo', wear: '墨镜' })
+  expect(summarizeBot(worn).wear).toBe('墨镜')
+  const squad = buildSquadModel('demo-squad', {
+    raw: YAML.stringify({ members: [{ bot: 'demo', title: '队长', does: '按约定分工', lead: true }] }),
+  })
+  expect(summarizeSquad(squad, { bots: new Map([['demo', summarizeBot(worn)]]), enums: loadEnums() }).members[0].wear).toBe('墨镜')
+  const custom = decorateSummary(summarizeBot(model({ slug: 'dev-lead' })), {
+    squads: [{ slug: 'dev-team', name: '开发专业团队', detailUrl: '/squads/dev-team', members: [{ bot: 'dev-lead', custom: true, title: '队长', lead: true }] }],
+  })
+  expect(custom.squads).toEqual([])
 })

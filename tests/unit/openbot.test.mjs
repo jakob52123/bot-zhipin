@@ -15,6 +15,7 @@ import { CLOUD_FILES, GROK_BOT, LOCAL_FILES, OPENBOT, platformOf } from '../../s
 import { installPrompt, botRepoUrl } from '../../site/.vitepress/meta.mjs'
 import { searchBots } from '../../site/.vitepress/theme/search.ts'
 import { loadCuration } from '../../scripts/lib/load-curation.mjs'
+import { XAI_SHAPE_IDS } from '../../site/.vitepress/theme/face'
 
 const now = '2026-11-28T04:00:00Z'
 const template = (() => {
@@ -203,5 +204,25 @@ describe('货架上的百搭剪辑', () => {
   })
   it('在本周主推里', () => {
     expect(loadCuration().data.featured.map((item) => item.bot)).toContain('video-clip-sop')
+  })
+})
+
+describe('小队字段与单 Bot 共用枚举', () => {
+  const botSchema = JSON.parse(readFileSync(join(ROOT, 'schema/bot.schema.json'), 'utf8'))
+  const squadSchema = JSON.parse(readFileSync(join(ROOT, 'schema/squad.schema.json'), 'utf8'))
+  const member = squadSchema.properties.members.items.properties
+
+  it('平台、额度、权限、穿戴和头像形状都与真源一致', () => {
+    expect(squadSchema.properties.platform.enum).toEqual([GROK_BOT, OPENBOT])
+    expect(member.quotaCost.enum).toEqual(botSchema.properties.quotaCost.enum)
+    expect(member.permissions.items.enum).toEqual(botSchema.properties.permissions.items.enum)
+    expect(member.wear.enum).toEqual(['墨镜'])
+    expect(botSchema.properties.wear.enum).toEqual(['墨镜'])
+    expect(member.face.properties.shape.enum).toEqual([...XAI_SHAPE_IDS])
+    expect(member.face.properties.color.pattern).toBe('^#[0-9a-fA-F]{6}$')
+  })
+  it('普通 bot.yaml 可以给自己戴墨镜；其他生产 Bot 的内容没改', () => {
+    expect(check(openbotData((data) => { data.wear = '墨镜' }))).toEqual([])
+    expect(check(openbotData((data) => { data.wear = '围巾' })).some((error) => error.where === 'wear')).toBe(true)
   })
 })

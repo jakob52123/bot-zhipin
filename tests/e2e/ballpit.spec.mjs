@@ -1,5 +1,5 @@
 // 首屏「球池」：货架上的真 Bot 掉下来堆在地板上；鼠标停住、点一下、键盘走到都会冒出名片，名片点进详情页。
-// 用例只从页面上读数（有几只、是谁），名字按 bot.yaml 现算，所以示例货架和真实货架都能跑。
+// 用例只从页面上读数（有几只、是谁），名字按 bot.yaml 现算。示例货架没有 dev-team 这支队，测的是只有货架 Bot 的球池；小队岗位在 dev-team.spec.mjs 里测。
 import { test, expect } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
 import { parse } from 'yaml'

@@ -1,15 +1,16 @@
 ---
 name: bot-zhipin
-description: 在 Bot 直聘（bot.jiachengbo.com）的收录库里找现成的 Prompt、Agent Skill 和 Grok Bot 模板，拿来就用：Prompt 给原文和用法，Skill 给对应工具的安装命令，Bot 给导入链接。用户说「找个 prompt / 有没有现成的提示词 / 有没有写周报（或别的事）的模板 / 推荐个 skill / 有没有能做 X 的 skill / 找个 Grok Bot / Bot 直聘上有没有」时使用；也适用于用户想做一件事、问有没有现成的 AI 用法可抄。English triggers - find a prompt, find a prompt template for X, recommend a skill, is there a skill that does X, find a Grok Bot template, search Bot Zhipin. 不负责自己从零写 prompt（库里没有时照实说），也不负责装库外的东西。
+description: 在 Bot 直聘（bot.jiachengbo.com）的收录库里找现成的 Prompt、Agent Skill、Grok Bot 模板和小队，拿来就用：Prompt 给原文和用法，Skill 给对应工具的安装命令，Bot 给导入链接，小队给组队口令。用户说「找个 prompt / 有没有现成的提示词 / 有没有写周报（或别的事）的模板 / 推荐个 skill / 有没有能做 X 的 skill / 找个 Grok Bot / 有没有现成的小队 / Bot 直聘上有没有」时使用；也适用于用户想做一件事、问有没有现成的 AI 用法可抄。English triggers - find a prompt, find a prompt template for X, recommend a skill, is there a skill that does X, find a Grok Bot template, find a team of agents, search Bot Zhipin. 不负责自己从零写 prompt（库里没有时照实说），也不负责装库外的东西。
 ---
 
-# 在 Bot 直聘找 Prompt、Skill、Grok Bot
+# 在 Bot 直聘找 Prompt、Skill、Grok Bot 和小队
 
-Bot 直聘是一个中文 AI 资源货架，收了三样东西：
+Bot 直聘是一个中文 AI 资源货架，收了四样东西：
 
 - **Prompt**：能直接复制去用的提示词，英文的配了中文版
 - **Skill**：给 Claude Code、Codex、Cursor 这类 agent 装的技能
 - **Bot**：大多是 x.ai Grok Bot App 里一键导入的岗位模板；也有少数 OpenBot 的 Bot，没有模板链接，靠一段安装提示词装
+- **小队**：现成的一组 Bot 和岗位，带各自技能地址与一段组队口令，贴给 OpenBot 就能建队
 
 所有数据都来自线上的 `https://bot.jiachengbo.com/data/`，用本目录的 `scripts/find.py` 来查，要能联网；在沙箱里连不上时，请用户放行网络。本 skill 的两个文件也能直接下载：`https://bot.jiachengbo.com/skill/bot-zhipin/SKILL.md` 和 `https://bot.jiachengbo.com/skill/bot-zhipin/scripts/find.py`，按这个目录结构放进你的 skills 目录就装好了。
 
@@ -20,14 +21,15 @@ Bot 直聘是一个中文 AI 资源货架，收了三样东西：
    ```bash
    python3 <本 skill 目录>/scripts/find.py 周报
    python3 <本 skill 目录>/scripts/find.py 代码 审查 --kind skill
+   python3 <本 skill 目录>/scripts/find.py 开发团队 --kind squad
    ```
 
-   Windows 上把 `python3` 换成 `py -3` 或 `python`。`--kind prompt|skill|bot` 只搜一种，`--limit N` 改条数（默认 8），`--refresh` 跳过本机缓存。用户点名要哪种就带上 `--kind`；没说就三种一起搜。
+   Windows 上把 `python3` 换成 `py -3` 或 `python`。`--kind prompt|skill|bot|squad` 只搜一种，`--limit N` 改条数（默认 8），`--refresh` 跳过本机缓存。用户点名要哪种就带上 `--kind`；没说就四种一起搜。
 
 2. **挑给用户看。** 从结果里挑 3～5 条真对得上的，每条写：
    - 标题
    - 一句话用途
-   - 类型（Prompt、Skill、Grok Bot 或 OpenBot 的 Bot）
+   - 类型（Prompt、Skill、Grok Bot、OpenBot 的 Bot 或小队）
    - 详情页链接
 
    用户再挑。明显只有一条对得上，就别让用户挑了，直接用那条。
@@ -36,6 +38,7 @@ Bot 直聘是一个中文 AI 资源货架，收了三样东西：
 
    ```bash
    python3 <本 skill 目录>/scripts/find.py --get prompt/xxx
+   python3 <本 skill 目录>/scripts/find.py --get squad/dev-team
    ```
 
 ## 拿到详情以后
@@ -62,14 +65,19 @@ Bot 直聘是一个中文 AI 资源货架，收了三样东西：
 - 没有模板链接。把详情最后的「安装提示词」原样放进代码块交给用户，告诉他：发给 OpenBot 里任意一个 Agent，它会新建一个 Agent 来当这个 Bot。你自己不是 OpenBot 的话，不要替用户装。
 - 同样附上开场白、权限、额度、导入前要准备的东西；有「源项目」的一起给出。
 
+**小队**（详情里「类型」写着小队）
+- OpenBot 小队：把成员、岗位、模型、技能地址照搬给用户，再把「组队提示词」整段原样放进代码块，一个字都不改；「第一句话」也照搬。它没有模板导入链接，不要编一个安装提示词。
+- Grok 老队：按详情里的「成员与导入」逐个给出成员自己的模板链接，再照搬「组队步骤」；没有链接的成员不要输出空链接。
+- 附上「署名」和详情页链接。
+
 ## 规矩
 
 - **只推荐库里真有的条目。** 搜不到先加 `--refresh` 用最新索引再搜一次，还是没有就照实说「Bot 直聘上暂时没有」，再给用户几个入口自己翻：
   - Prompt：https://bot.jiachengbo.com/prompts/
   - Skill：https://bot.jiachengbo.com/skills/
-  - Grok Bot：https://bot.jiachengbo.com/
+  - Grok Bot 和小队：https://bot.jiachengbo.com/
 - **原文不改写。** Prompt 正文、安装命令都照搬，不要「优化」。
-- **一律带署名。** 每次给出 Prompt、Skill 或 Bot，都附上详情里的那行「署名」：原作者、来源、许可，以及 Bot 直聘的详情页链接。
+- **一律带署名。** 每次给出 Prompt、Skill、Bot 或小队，都附上详情里的那行「署名」：原作者、来源、许可，以及 Bot 直聘的详情页链接。
 - 介绍和点评是 Bot 直聘写的看法，引用时说明出处，别说成是原作者讲的。
 
 ## 没有 python3 时
@@ -82,10 +90,11 @@ curl -s https://bot.jiachengbo.com/data/index.json
 
 Windows 的 PowerShell 里写 `curl.exe -s ...`，或者用 `Invoke-RestMethod https://bot.jiachengbo.com/data/index.json`。
 
-`items` 里每条都有这些字段：`kind`、`slug`、`title`、`purpose`、`scenarios`、`category`、`author`、`detailUrl`、`dataUrl`。按标题、用途、场景挑出合适的几条，再拉选中那条的 `dataUrl`，就是详情 JSON。详情里的字段：
+`items` 里每条都有这些字段：`kind`（prompt、skill、bot 或 squad）、`slug`、`title`、`purpose`、`scenarios`、`category`、`author`、`detailUrl`、`dataUrl`。按标题、用途、场景挑出合适的几条，再拉选中那条的 `dataUrl`，就是详情 JSON。详情里的字段：
 
 - Prompt：`text`（要给用户的正文）、`usage`、`models`、`images`（效果图）、`credit`；给英文原文 `body` 时署名用 `creditOriginal`
 - Skill：`install`（数组，每项有 `agent`、`command`、`note`）、`requires`、`examples`（作者给的示例）、`credit`
 - Bot：`platform`（`Grok Bot` 或 `OpenBot`）、`starters`、`credit`；Grok Bot 用 `templateUrl` 导入，OpenBot 的没有模板链接，把 `installPrompt` 原样发给 OpenBot 里任意一个 Agent
+- 小队：`platform`、`name`、`tagline`、`members`（含 `skillName`、`skillUrl`）、`kickoff`（原样组队口令）、`tryout`、`author`、`credit`；没有模板链接
 
 索引一共二三百条，别整份塞给用户，筛完再说。

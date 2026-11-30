@@ -15,6 +15,8 @@ import { LIMITS } from './submission/bundle-core.mjs'
 import { explanations, shelfData } from '../site/.vitepress/data/bots.mjs'
 import { buildAuthors } from './lib/authors.mjs'
 import { isPublicBot, isPublicSquad } from './lib/public-bot.mjs'
+import { OPENBOT, platformOf } from './lib/platform.mjs'
+import { publishSquadSkills, SQUAD_SKILLS_DIR } from './lib/squad-skills.mjs'
 import { loadAllSquads, squadsDirFor } from './lib/load-squads.mjs'
 import { promptsDirFor, skillsDirFor, loadEntries } from './lib/load-prompts-skills.mjs'
 import { syncMedia } from './lib/media-assets.mjs'
@@ -37,12 +39,19 @@ export function syncAssets({
   botsDir = BOTS_DIR, squadsDir = squadsDirFor(botsDir), promptsDir = promptsDirFor(botsDir), skillsDir = skillsDirFor(botsDir),
   out = OUT, apiData = API_DATA,
 } = {}) {
-  rmSync(out, { recursive: true, force: true })
   const bots = loadAllBots(botsDir).filter(isPublicBot)
+  // 先校验小队、发布岗位技能：YAML 写坏时在这里直接抛，公开产物（bot-assets、api-data、squad-skills）一个字都不写。
+  const published = publishSquadSkills({
+    botsDir, squadsDir, out: join(ROOT, SQUAD_SKILLS_DIR),
+    botSlugs: bots.map((bot) => bot.data.slug),
+    openbotSlugs: bots.filter((bot) => platformOf(bot.data) === OPENBOT).map((bot) => bot.data.slug),
+  })
+  rmSync(out, { recursive: true, force: true })
   mkdirSync(apiData, { recursive: true })
   writeFileSync(join(apiData, 'slugs.json'), JSON.stringify(bots.map((b) => b.slug)) + '\n')
   // 和网站生成页面用同一个口径（shelfData），清单里有的小队才有页面。
-  const shelf = shelfData(bots, { squads: loadAllSquads(squadsDir).filter(isPublicSquad), curation: {} })
+  const models = loadAllSquads(squadsDir)
+  const shelf = shelfData(bots, { squads: models.filter(isPublicSquad), curation: {} })
   const { squads } = shelf
   writeFileSync(join(apiData, 'squad-slugs.json'), JSON.stringify(squads.map((squad) => squad.slug)) + '\n')
   const keys = buildAuthors(shelf).map(author => author.key)
@@ -87,10 +96,10 @@ export function syncAssets({
       n++
     }
   }
-  return { bots: bots.length, squads: squads.length, prompts: slugsByKind.prompt.length, skills: slugsByKind.skill.length, images: n }
+  return { bots: bots.length, squads: squads.length, prompts: slugsByKind.prompt.length, skills: slugsByKind.skill.length, images: n, squadSkillFiles: published.files }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const { bots, squads, prompts, skills, images } = syncAssets()
-  console.log(`[sync-assets] ${bots} 个 Bot、${squads} 支小队、${prompts} 条 Prompt、${skills} 个 Skill；已复制 ${images} 个图片文件到 site/public/bot-assets/，已写 site/public/api-data/ 下的 slugs.json、squad-slugs.json、prompt-slugs.json、skill-slugs.json、authors.json`)
+  const { bots, squads, prompts, skills, images, squadSkillFiles } = syncAssets()
+  console.log(`[sync-assets] ${bots} 个 Bot、${squads} 支小队、${prompts} 条 Prompt、${skills} 个 Skill；已复制 ${images} 个图片文件到 site/public/bot-assets/、${squadSkillFiles} 份岗位技能到 site/public/squad-skills/，已写 site/public/api-data/ 下的 slugs.json、squad-slugs.json、prompt-slugs.json、skill-slugs.json、authors.json`)
 }

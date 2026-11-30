@@ -2,11 +2,13 @@ import { expect, it, vi } from 'vitest'
 import { onRequestGet as prompt } from '../../functions/data/prompts/[slug].ts'
 import { onRequestGet as skill } from '../../functions/data/skills/[slug].ts'
 import { onRequestGet as bot } from '../../functions/data/bots/[slug].ts'
+import { onRequestGet as squad } from '../../functions/data/squads/[slug].ts'
 
 it.each([
   ['prompt', prompt, '/api-data/prompt-slugs.json'],
   ['skill', skill, '/api-data/skill-slugs.json'],
   ['bot', bot, '/api-data/slugs.json'],
+  ['squad', squad, '/api-data/squad-slugs.json'],
 ])('/data/%ss/<slug>.json 只认自己的清单；下架立即返回 JSON 404，读不到清单则放行', async (kind, route, list) => {
   const next = vi.fn(() => new Response('{"slug":"published-item"}'))
   const assets = { fetch(url) {

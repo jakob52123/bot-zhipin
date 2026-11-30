@@ -31,9 +31,11 @@ export interface BotFace {
   shape: string
   radii: number[]
   color: string
-  source: 'official' | 'seed'
+  source: 'official' | 'seed' | 'own'
 }
 
+/** 自己写的脸：颜色和形状都可以只写一样，也可以都不写。 */
+export interface FaceSpec { color?: string | null; shape?: string | null }
 interface FaceEntry { color: string; shape: string; fetchedAt?: string }
 
 export function resolveFace(slug: string, entry?: FaceEntry): BotFace {
@@ -54,6 +56,16 @@ export function resolveFace(slug: string, entry?: FaceEntry): BotFace {
 
 export function botFace(slug: string): BotFace {
   return resolveFace(slug, Object.hasOwn(faces, slug) ? (faces as Record<string, FaceEntry>)[slug] : undefined)
+}
+
+/** 岗位在 squad.yaml 里自己配的脸；不认识的形状、没写的颜色按种子补。它不进官方脸库。 */
+export function ownFace(slug: string, face: FaceSpec): BotFace {
+  const base = resolveFace(slug), radii = face.shape ? shapeRadii(face.shape) : null
+  return {
+    slug, source: 'own',
+    ...(radii ? { shape: face.shape!, radii } : { shape: base.shape, radii: base.radii }),
+    color: face.color ? face.color.toLowerCase() : base.color,
+  }
 }
 
 export function faceColors(hex: string): { light: string; dark: string; outline: string | null } {

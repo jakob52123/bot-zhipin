@@ -35,7 +35,7 @@ fork PR 只要改了 `bots/<slug>/`、`squads/<slug>/squad.yaml` 以外的任何
 
 ## 审核一个小队 PR
 
-小队只能走 fork + PR，PR 里应该只有 `squads/<slug>/squad.yaml` 一个文件（多了别的文件范围检查会失败）。
+小队只能走 fork + PR，PR 里应该只有 `squads/<slug>/squad.yaml` 一个文件（多了别的文件范围检查会失败）。外部投稿只收 Grok Bot 的队；OpenBot 的队由维护者收录，见下面「收录一支 OpenBot 的小队」。
 
 1. 等 `validate-and-build` 通过：机器已经查过格式、成员都在货架上且不重复、`flow` 两头都是成员或 `you`、「带队」恰好一个队长。
 2. 人工核对：分工和交接是不是真的跑得通（对照各成员的详情页）；`kickoff`、`setup` 里有没有密钥、内部链接；`origin` 写得对不对（投稿人自己编的写「社区投稿」，照搬原作者成套发布的写「原作者成套」）。
@@ -63,8 +63,27 @@ fork PR 只要改了 `bots/<slug>/`、`squads/<slug>/squad.yaml` 以外的任何
 2. 一定要有 `ROLE.md`（「复制安装提示词」让 OpenBot 读它来建 Agent），技能放 `skills/<名字>/SKILL.md`，可以没有。用「对 Agent 说话」的口吻写，提问走提问工具、批准走确认卡。
 3. 权限里读写本机文件的用「本机文件」，不要用「云电脑文件」（校验会拦）。
 4. 照着开源项目做的，`projectUrl` 写成 `https://github.com/<owner>/<repo>/tree/<审过的提交号>`：每天的上游核对会把它放进「OpenBot 源项目改过」一节，作者改了就复核；复核完把提交号换成新的。
-5. 小队暂时编不进 OpenBot 的 Bot（校验会拦）。
+5. Grok Bot 的小队编不进 OpenBot 的 Bot（校验会拦）；OpenBot 的队另有一种写法，见下一节。
 6. 安装提示词改动前先问用户（`meta.mjs` 的 `installPrompt`）。
+
+## 收录一支 OpenBot 的小队（仅维护者）
+
+决策 80。OpenBot 的队不引用货架上的 Bot，成员是队内岗位，每个岗位带一份公开技能。目录：
+
+```text
+squads/<slug>/squad.yaml
+squads/<slug>/skills/<岗位>/SKILL.md     # 一个岗位一份，不多不少
+```
+
+1. `squad.yaml` 写 `platform: OpenBot`。成员写 `role`（队内短名，`flow` 用它），不写 `bot`；必填 `name`、`title`、`does`、`engine`（模型名），可选 `face`（形状和颜色）、`wear: 墨镜`、`quotaCost`、`permissions`、`prerequisites`、`lead`。不写 `kickoff`：组队提示词构建时按成员生成。文件权限用「本机文件」。
+2. 岗位的脸写在这里，**不要**写进 `site/.vitepress/data/faces.json`（那里只放官方脸）。
+3. 技能是公开的，逐份读一遍正文：不能有密钥、账号和别名、本机路径、内部链接、Agent 编号、别人的隐私。机器会扫密钥（报错）和疑似隐私（提醒），扫不出的靠人。`SKILL.md` 的 `name` 会出现在组队提示词里，和提示词对得上。
+4. `npm run check` 通过后看一遍 `/squads/<slug>`：没有「导入」和模板链接，模型逐行对得上，「复制组队提示词」和第一步是同一段，五个地址在构建产物的 `squad-skills/` 里都有、和源文件一字不差。
+5. 合并上线后打开每个 `https://bot.jiachengbo.com/squad-skills/<slug>/<岗位>/SKILL.md` 核对全文；有条件的话在一台 OpenBot 上照提示词真建一遍。
+6. 组队提示词的写法（`scripts/lib/squad-prompt.mjs`）改动前先问用户。
+7. 首页球池只给 `dev-team` 留名额（`HeroBallpit.vue` 的 `ROLE_SQUAD`）；这支队改名或下架，五个名额自动还给货架。
+
+货架上的 Bot 也能戴墨镜：`bot.yaml` 写 `wear: 墨镜`。只有写了的那只戴，它走到哪都戴；有自定义头像图片的会改成画脸。别给别人的 Bot 加，先问作者。
 
 ## 上游核对
 
@@ -81,7 +100,7 @@ fork PR 只要改了 `bots/<slug>/`、`squads/<slug>/squad.yaml` 以外的任何
 
 **下架前先搜一下这个 slug 有没有被引用**：`grep -rn "<slug>" squads curation`。被小队或策展引用的 Bot 不能单独删，`npm run validate` 会失败。要在同一个 PR 里一起处理：从 `curation/shelf.yaml` 里删掉它；它所在的小队，要么去掉这个成员（剩下不到 2 个就整支下架），要么把它记到 `missing` 里。
 
-小队下架同理：提 PR 删掉 `squads/<slug>/`，小队页由 `functions/squads/[slug].ts` 兜底返回 404；成员 Bot 不受影响。
+小队下架同理：提 PR 删掉 `squads/<slug>/`，小队页由 `functions/squads/[slug].ts` 兜底返回 404；成员 Bot 不受影响。OpenBot 的队连 `skills/` 一起删，`/data/squads/<slug>.json` 同一份清单兜底；已发布的技能文件随这次部署从静态产物里消失，已经照着装过的人不受影响。
 
 作者的 Bot 和小队全部下架后，`/authors/<登录名>` 由 `functions/authors/[login].ts` 立即返回 404，头像接口也随白名单停掉。删掉 `author.github` 只适用于外部收录的 Bot（`external: true`）和小队；投稿人自己投的 Bot，schema 要求必须有 `author.github`，目前没有不下架作品就撤掉作者主页的办法，遇到这种请求先问维护者。
 

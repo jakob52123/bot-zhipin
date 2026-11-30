@@ -73,11 +73,11 @@ export default defineConfig({
     const catalog = buildCatalog(shelf)
     const prompts = promptData()
     const skills = skillData()
-    const agentData = buildAgentData({ prompts, skills, bots: catalog.bots })
+    const agentData = buildAgentData({ prompts, skills, bots: catalog.bots, squads: catalog.squads })
     const json = (data: unknown) => JSON.stringify(data, null, 2) + '\n'
     const out = (path: string) => join(outDir, path.slice(1))
     await generateOgImages(outDir)
-    await Promise.all(['/data/prompts/', '/data/skills/', '/data/bots/'].map((dir) => mkdir(out(dir), { recursive: true })))
+    await Promise.all(['/data/prompts/', '/data/skills/', '/data/squads/', '/data/bots/'].map((dir) => mkdir(out(dir), { recursive: true })))
     await Promise.all([
       generateHeaders(outDir),
       writeFile(join(outDir, 'catalog.json'), json(catalog)),
