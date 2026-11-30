@@ -410,20 +410,32 @@ def show_squad(data):
     if author.get('name'):
         print('作者：' + author['name'])
     members = data.get('members') or []
+    openbot_squad = any(member.get('custom') is True for member in members) or data.get('platform') == 'OpenBot'
     if members:
         lines = []
         for member in members:
-            row = [member.get('name') or member.get('bot') or '', member.get('title') or '']
-            if member.get('engine'):
-                row.append(member['engine'])
-            skill_name = member.get('skillName')
-            skill_url = member.get('skillUrl')
-            if skill_name or skill_url:
-                row.append('{}：{}'.format(skill_name or '技能', skill_url or ''))
+            row = [member.get('name') or member.get('nameZh') or member.get('bot') or '', member.get('title') or '']
+            if openbot_squad and member.get('custom') is True:
+                if member.get('engine'):
+                    row.append(member['engine'])
+                skill_name = member.get('skillName')
+                skill_url = member.get('skillUrl')
+                if skill_name or skill_url:
+                    row.append('{}：{}'.format(skill_name or '技能', skill_url or ''))
+            else:
+                # Grok 老队不是装 OpenBot 技能，而是逐个打开成员自己的模板页导入；空链接不输出。
+                template = member.get('templateUrl')
+                if template:
+                    row.append('导入：' + template)
             lines.append('- ' + '｜'.join(x for x in row if x))
-        section('成员与技能', '\n'.join(lines))
-    section('组队提示词', data.get('kickoff'))
-    section('第一句话', data.get('tryout'))
+        section('成员与技能' if openbot_squad else '成员与导入', '\n'.join(lines))
+    if openbot_squad:
+        section('组队提示词', data.get('kickoff'))
+        section('第一句话', data.get('tryout'))
+    else:
+        setup = data.get('setup') or []
+        if setup:
+            section('组队步骤', '\n'.join('- {}：{}'.format(step.get('title', ''), step.get('detail', '')) for step in setup))
     section('署名', data.get('credit'))
 
 def get(args):
