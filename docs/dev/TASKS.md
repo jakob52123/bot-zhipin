@@ -54,7 +54,8 @@
 | OB-FIRST | 收录百搭剪辑（`video-clip-sop`），本周主推替下额度省省助手 | 🟡 |
 | OB-TRY | 在一台装了 OpenBot 的 Mac 上照 OpenBot 版安装提示词真装一遍，按结果改提示词 | ⬜ |
 | OB-SUBMIT | 网站投稿收 OpenBot 的 Bot：投稿指南加 OpenBot 怎么导出自己，服务端放开 | ⬜ |
-| OB-SQUAD | 小队里编 OpenBot 的 Bot | ⬜ |
+| OB-SQUAD | 小队里编 OpenBot 的 Bot：`platform`、岗位和公开技能、组队提示词、墨镜形象、球池里的五个岗位（决策 80）。已实现；合并上线后核对五个技能的正式地址 | ✅ |
+| OB-SQUAD-TRY | 在一台新装的 OpenBot 上照「复制组队提示词」真建一遍队，按结果改 | ⬜ |
 | OB-E2E | e2e 样例里加一个 OpenBot 的 Bot（要同步改「共 3 个」「找到 3 个 Bot」这类写死的数量和 name-zh 里「每张卡都有导入」的断言），把主推卡的复制按钮、没有导入、侧栏「项目」放进浏览器测试；这次是脚本截图和点击人工验的 | ⬜ |
 
 ## 第一期验收（来自需求）
