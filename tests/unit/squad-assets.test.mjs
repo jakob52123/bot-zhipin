@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import YAML from 'yaml'
 import { ROOT } from '../../scripts/lib/load-bots.mjs'
 import { squadSkillPath, squadSkillUrl, publishSquadSkills } from '../../scripts/lib/squad-skills.mjs'
+import { syncAssets } from '../../scripts/sync-assets.mjs'
 
 const now = '2026-11-29T04:00:00Z'
 const skill = (role) => `---\nname: ${role} 岗位\ndescription: 说明这个岗位怎么接活和怎么交付\n---\n\n# ${role}\n\n按契约完成，写完自检再交付。\n`
@@ -77,6 +78,18 @@ it('坏 YAML 不会被筛成没有小队；已发布的技能一份都不删', (
   expect(publishSquadSkills(opts(root, out)).files).toBe(2)
   writeFileSync(join(squadDir, 'squad.yaml'), 'slug: dev-team\nname: [没闭合\n')
   expect(() => publishSquadSkills(opts(root, out))).toThrow(/未发布岗位技能/)
+  expect(() => publishSquadSkills(opts(root, out))).toThrow(/YAML 格式错误/)
   expect(existsSync(join(out, 'dev-team/dev-lead/SKILL.md'))).toBe(true)
   expect(existsSync(join(out, 'dev-team/dev-coder/SKILL.md'))).toBe(true)
+})
+
+it('坏 YAML 时先校验，公开清单和产物一个字都不写', () => {
+  const root = mkdtempSync(join(tmpdir(), 'squad-sync-')); temps.push(root)
+  const squadsDir = join(root, 'squads')
+  write(squadsDir, ['dev-lead'])
+  writeFileSync(join(squadsDir, 'dev-team', 'squad.yaml'), 'slug: dev-team\nname: [没闭合\n')
+  const out = join(root, 'assets'), apiData = join(root, 'api')
+  expect(() => syncAssets({ botsDir: join(ROOT, 'tests/fixtures/bots'), squadsDir, out, apiData })).toThrow(/YAML 格式错误/)
+  expect(existsSync(out)).toBe(false)
+  expect(existsSync(apiData)).toBe(false)
 })
