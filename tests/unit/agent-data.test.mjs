@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildCatalog } from '../../scripts/lib/catalog.mjs'
 import { buildAgentData, creditLine, dataPath } from '../../scripts/lib/agent-data.mjs'
@@ -21,7 +22,7 @@ const file = (kind, slug) => files.find((f) => f.path === dataPath(kind, slug))?
 
 describe('data/index.json', () => {
   it('先 Prompt、再 Skill、再 Bot，各自保持网站顺序，计数对得上', () => {
-    expect(index.counts).toEqual({ prompt: prompts.length, skill: skills.length, bot: 1 })
+    expect(index.counts).toEqual({ prompt: prompts.length, skill: skills.length, squad: 0, bot: 1 })
     expect(index.items.map((i) => `${i.kind}/${i.slug}`)).toEqual([
       ...prompts.map((p) => `prompt/${p.slug}`), ...skills.map((s) => `skill/${s.slug}`), 'bot/ab',
     ])
@@ -147,4 +148,26 @@ it('llms.txt 带上 Prompt、Skills 两节，按分类枚举顺序分组', () =>
   expect(headings).toEqual(loadLibraryEnums().prompt.categories.filter((c) => prompts.some((p) => p.category === c)))
   expect(text.slice(text.indexOf('## Skills\n'))).toContain(`${SITE.url}/skills/${skills[0].slug}`)
   expect(text.endsWith('\n') && !text.endsWith('\n\n')).toBe(true)
+})
+
+it('小队：轻索引可查，详情才带完整组队口令和五个技能地址', () => {
+  const prompt = readFileSync('/Users/Admin/OpenBot/Shared/Coding/2026-11-30-开发专业团队/验收/组队提示词.md', 'utf8').trimEnd()
+  const squad = {
+    slug: 'dev-team', name: '开发专业团队', tagline: '软件外包组', platform: 'OpenBot', detailUrl: '/squads/dev-team',
+    author: { name: '贾程博', github: 'jakob52123' }, members: [{ bot: 'dev-lead', skillName: 'dev-lead 总管', skillUrl: `${SITE.url}/squad-skills/dev-team/dev-lead/SKILL.md` }],
+    kickoff: prompt, tryout: '做一个留言板：能发、能看，刷新还在。',
+  }
+  const catalog = buildCatalog({ bots: [], squads: [squad] })
+  const built = buildAgentData({ prompts: [], skills: [], bots: [], squads: catalog.squads })
+  expect(built.index.counts).toEqual({ prompt: 0, skill: 0, squad: 1, bot: 0 })
+  const row = built.index.items.find((item) => item.kind === 'squad')
+  expect(row).toMatchObject({ slug: 'dev-team', title: '开发专业团队', platform: 'OpenBot', author: '贾程博', detailUrl: `${SITE.url}/squads/dev-team`, dataUrl: `${SITE.url}/data/squads/dev-team.json` })
+  expect(row).not.toHaveProperty('kickoff')
+  expect(JSON.stringify(built.index)).not.toContain(prompt)
+  const detail = built.files.find((f) => f.path === '/data/squads/dev-team.json').data
+  expect(detail.kickoff).toBe(prompt)
+  expect(detail.members[0].skillUrl).toBe(`${SITE.url}/squad-skills/dev-team/dev-lead/SKILL.md`)
+  expect(detail.credit).toContain('贾程博')
+  expect(detail.credit).toContain(`${SITE.name}收录`)
+  expect(JSON.stringify(detail)).not.toContain('x.ai/bot/')
 })
