@@ -66,6 +66,8 @@ export function summarizeBot(bot, { asset, names = new Map(), namesZh = new Map(
       link: author.github ? `https://github.com/${author.github}` : author.url || text(data.templateUrl) || text(data.projectUrl),
     },
     platform,
+    // 穿戴跟着这个 Bot 走：没写就是 null，不从小队继承。
+    wear: text(data.wear),
     // OpenBot 的 Bot 没有模板链接，是 null。
     templateUrl: text(data.templateUrl),
     projectUrl: text(data.projectUrl),
@@ -111,7 +113,8 @@ export function decorateSummary(summary, { curation = null, squads = [] } = {}) 
     editorNote: notes && Object.hasOwn(notes, summary.slug) ? notes[summary.slug] : null,
     pick: pick >= 0 ? pick : null,
     squads: squads.flatMap((squad) => {
-      const member = squad.members.find((item) => item.bot === summary.slug)
+      // OpenBot 的岗位不是货架 Bot，即使 role 撞名也不给货架卡片添小队归属。
+      const member = squad.members.find((item) => item.bot === summary.slug && item.custom !== true)
       return member ? [{ slug: squad.slug, name: squad.name, title: member.title, lead: member.lead, detailUrl: squad.detailUrl }] : []
     }),
   }

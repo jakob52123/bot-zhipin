@@ -6,6 +6,7 @@ import { summarizeBot, decorateSummary, permissionCopy, quotaCopy } from '../../
 import { summarizeSquad } from '../../../scripts/lib/squad-summary.mjs'
 import { resolveCuration } from '../../../scripts/lib/curation-summary.mjs'
 import { isPublicBot, isPublicSquad } from '../../../scripts/lib/public-bot.mjs'
+import { OPENBOT, platformOf } from '../../../scripts/lib/platform.mjs'
 
 export function readBots() {
   return loadAllBots().filter((bot) => {
@@ -49,7 +50,9 @@ export function shelfData(bots = readBots(), { squads = readSquads(), curation =
   const enums = loadEnums()
   const squadList = squads.flatMap((squad) => {
     const summary = summarizeSquad(squad, { bots: bySlug, enums })
-    const wanted = Array.isArray(squad.data.members) ? squad.data.members.map((member) => member?.bot) : []
+    // OpenBot 的 role 是队内岗位，不是货架 Bot，不参与「成员不在货架上」的警告。
+    const wanted = platformOf(squad.data) === OPENBOT || !Array.isArray(squad.data.members)
+      ? [] : squad.data.members.map((member) => member?.bot)
     const dropped = wanted.filter((slug) => !bySlug.has(slug))
     if (dropped.length) console.warn(`[小队] ${squad.yamlRel}：成员 ${dropped.join('、')} 不在货架上，已从页面上去掉`)
     if (summary.members.length >= 2) return [summary]

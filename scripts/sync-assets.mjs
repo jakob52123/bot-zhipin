@@ -15,6 +15,8 @@ import { LIMITS } from './submission/bundle-core.mjs'
 import { explanations, shelfData } from '../site/.vitepress/data/bots.mjs'
 import { buildAuthors } from './lib/authors.mjs'
 import { isPublicBot, isPublicSquad } from './lib/public-bot.mjs'
+import { OPENBOT, platformOf } from './lib/platform.mjs'
+import { publishSquadSkills, SQUAD_SKILLS_DIR } from './lib/squad-skills.mjs'
 import { loadAllSquads, squadsDirFor } from './lib/load-squads.mjs'
 import { promptsDirFor, skillsDirFor, loadEntries } from './lib/load-prompts-skills.mjs'
 import { syncMedia } from './lib/media-assets.mjs'
@@ -42,9 +44,16 @@ export function syncAssets({
   mkdirSync(apiData, { recursive: true })
   writeFileSync(join(apiData, 'slugs.json'), JSON.stringify(bots.map((b) => b.slug)) + '\n')
   // 和网站生成页面用同一个口径（shelfData），清单里有的小队才有页面。
-  const shelf = shelfData(bots, { squads: loadAllSquads(squadsDir).filter(isPublicSquad), curation: {} })
+  const models = loadAllSquads(squadsDir)
+  const shelf = shelfData(bots, { squads: models.filter(isPublicSquad), curation: {} })
   const { squads } = shelf
   writeFileSync(join(apiData, 'squad-slugs.json'), JSON.stringify(squads.map((squad) => squad.slug)) + '\n')
+  // 技能全文和上面的小队清单走同一份校验；出错直接抛，不把未校验的内容留在公开目录。
+  const published = publishSquadSkills({
+    botsDir, squadsDir, out: join(ROOT, SQUAD_SKILLS_DIR),
+    botSlugs: bots.map((bot) => bot.data.slug),
+    openbotSlugs: bots.filter((bot) => platformOf(bot.data) === OPENBOT).map((bot) => bot.data.slug),
+  })
   const keys = buildAuthors(shelf).map(author => author.key)
   writeFileSync(join(apiData, 'authors.json'), JSON.stringify(keys) + '\n')
   // 收录的 Prompt 和 Skill：和网站生成页面同一个口径（isPublicEntry），有页面的才进清单。
@@ -87,10 +96,10 @@ export function syncAssets({
       n++
     }
   }
-  return { bots: bots.length, squads: squads.length, prompts: slugsByKind.prompt.length, skills: slugsByKind.skill.length, images: n }
+  return { bots: bots.length, squads: squads.length, prompts: slugsByKind.prompt.length, skills: slugsByKind.skill.length, images: n, squadSkillFiles: published.files }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const { bots, squads, prompts, skills, images } = syncAssets()
-  console.log(`[sync-assets] ${bots} 个 Bot、${squads} 支小队、${prompts} 条 Prompt、${skills} 个 Skill；已复制 ${images} 个图片文件到 site/public/bot-assets/，已写 site/public/api-data/ 下的 slugs.json、squad-slugs.json、prompt-slugs.json、skill-slugs.json、authors.json`)
+  const { bots, squads, prompts, skills, images, squadSkillFiles } = syncAssets()
+  console.log(`[sync-assets] ${bots} 个 Bot、${squads} 支小队、${prompts} 条 Prompt、${skills} 个 Skill；已复制 ${images} 个图片文件到 site/public/bot-assets/、${squadSkillFiles} 份岗位技能到 site/public/squad-skills/，已写 site/public/api-data/ 下的 slugs.json、squad-slugs.json、prompt-slugs.json、skill-slugs.json、authors.json`)
 }
