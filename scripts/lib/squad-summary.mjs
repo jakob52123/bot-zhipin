@@ -32,7 +32,10 @@ export function summarizeSquad(squad, { bots, enums }) {
       if (!role) return []
       const name = text(member.name)
       const permissions = Array.isArray(member.permissions) ? member.permissions.filter((item) => typeof item === 'string') : []
-      const prerequisites = Array.isArray(member.prerequisites) ? member.prerequisites.filter((item) => typeof item === 'string') : []
+      // schema 允许一句话或列表，两种写法都要进摘要；「无」和空行照旧不算准备事项。
+      const prerequisites = Array.isArray(member.prerequisites)
+        ? member.prerequisites.filter((item) => typeof item === 'string')
+        : text(member.prerequisites) ? [text(member.prerequisites)] : []
       const skill = skills.get(role)
       const face = member.face && typeof member.face === 'object' && !Array.isArray(member.face)
         ? { shape: text(member.face.shape), color: text(member.face.color) } : null
