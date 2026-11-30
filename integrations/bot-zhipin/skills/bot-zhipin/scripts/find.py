@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""在 Bot 直聘（https://bot.jiachengbo.com）的收录库里找 Prompt、Skill 和 Grok Bot。
+"""在 Bot 直聘（https://bot.jiachengbo.com）的收录库里找 Prompt、Skill、Grok Bot 和小队。
 
 只用 Python 3.8+ 标准库。
 
   python3 find.py 周报                      搜全部类型
   python3 find.py 代码 审查 --kind skill     只搜 Skill，多个词用空格分开
+  python3 find.py 开发团队 --kind squad      只搜小队
   python3 find.py --get prompt/<slug>        看一条的详情（正文、安装命令、导入链接）
+  python3 find.py --get squad/<slug>         看一支小队的成员、技能和组队口令
   python3 find.py --get prompt/<slug> --original   英文 Prompt 打印英文原文
 
 环境变量 BOT_ZHIPIN_URL 可换站点根地址（本地验收用）。
@@ -28,7 +30,7 @@ CACHE_DIR = os.path.join(os.path.expanduser('~'), '.cache', 'bot-zhipin')
 TTL = 24 * 3600
 RETRY_AFTER = 600  # 联网失败后 10 分钟内直接用旧缓存，不再每次干等
 TIMEOUT = 10
-KIND_LABEL = {'prompt': 'Prompt', 'skill': 'Skill', 'bot': 'Grok Bot'}
+KIND_LABEL = {'prompt': 'Prompt', 'skill': 'Skill', 'bot': 'Grok Bot', 'squad': '小队'}
 SLUG = re.compile(r'^[a-z0-9][a-z0-9-]*$')
 # 字段分组和权重：名字 > 用途 > 场景/标签/分类/开场白 > 作者、slug。
 GROUPS = (
@@ -262,16 +264,21 @@ def search(args):
             extra.append('仅摘要')
         if kind == 'prompt' and item.get('lang') == 'en':
             extra.append('英文原文')
-        label = 'OpenBot' if kind == 'bot' and item.get('platform') == 'OpenBot' else KIND_LABEL.get(kind, kind)
+        if kind == 'squad' and item.get('platform'):
+            extra.append(item['platform'])
+        if kind == 'squad' and item.get('platform'):
+            label = '{}（{}）'.format(KIND_LABEL[kind], item['platform'])
+        else:
+            label = 'OpenBot' if kind == 'bot' and item.get('platform') == 'OpenBot' else KIND_LABEL.get(kind, kind)
         print('{}. [{}] {}/{}  {} · {}'.format(number, label, kind, item.get('slug'), title, ' · '.join(x for x in extra if x)))
         print('   {}  {}'.format(item.get('purpose', ''), item.get('detailUrl', '')))
 
 
 def parse_target(value):
     value = value.strip().rstrip('/')
-    match = re.search(r'(prompt|skill|bot)s?/([^/?#]+?)(?:\.json)?$', value)
+    match = re.search(r'(prompt|skill|bot|squad)s?/([^/?#]+?)(?:\.json)?$', value)
     if not match or not SLUG.match(match.group(2)):
-        fail('--get 要写成 <类型>/<slug>，比如 prompt/weekly-report；类型是 prompt、skill、bot 之一')
+        fail('--get 要写成 <类型>/<slug>，比如 prompt/weekly-report；类型是 prompt、skill、bot、squad 之一')
     return match.group(1), match.group(2)
 
 
@@ -385,6 +392,40 @@ def show_bot(data):
         section('安装提示词', data.get('installPrompt'))
 
 
+
+def show_squad(data):
+    head = data.get('title') or data.get('name', '')
+    print('# ' + head)
+    print('类型：小队 · {}'.format(data.get('platform') or '未注明'))
+    print('一句话：' + data.get('tagline', ''))
+    print('详情页：' + data.get('detailUrl', ''))
+    facts = []
+    if data.get('origin'):
+        facts.append('来源：' + data['origin'])
+    if data.get('addedAt'):
+        facts.append('上架：' + data['addedAt'])
+    if facts:
+        print(' · '.join(facts))
+    author = data.get('author') or {}
+    if author.get('name'):
+        print('作者：' + author['name'])
+    members = data.get('members') or []
+    if members:
+        lines = []
+        for member in members:
+            row = [member.get('name') or member.get('bot') or '', member.get('title') or '']
+            if member.get('engine'):
+                row.append(member['engine'])
+            skill_name = member.get('skillName')
+            skill_url = member.get('skillUrl')
+            if skill_name or skill_url:
+                row.append('{}：{}'.format(skill_name or '技能', skill_url or ''))
+            lines.append('- ' + '｜'.join(x for x in row if x))
+        section('成员与技能', '\n'.join(lines))
+    section('组队提示词', data.get('kickoff'))
+    section('第一句话', data.get('tryout'))
+    section('署名', data.get('credit'))
+
 def get(args):
     kind, slug = parse_target(args.get)
     try:
@@ -399,17 +440,19 @@ def get(args):
         show_prompt(data, args.original)
     elif kind == 'skill':
         show_skill(data)
+    elif kind == 'squad':
+        show_squad(data)
     else:
         show_bot(data)
 
 
 def main():
-    parser = argparse.ArgumentParser(description='在 Bot 直聘的收录库里找 Prompt、Skill 和 Grok Bot')
+    parser = argparse.ArgumentParser(description='在 Bot 直聘的收录库里找 Prompt、Skill、Grok Bot 和小队')
     parser.add_argument('words', nargs='*', help='关键词，多个用空格分开')
     parser.add_argument('--kind', choices=sorted(KIND_LABEL), help='只搜一种')
     parser.add_argument('--limit', type=int, default=8, help='最多列几条（默认 8）')
     parser.add_argument('--refresh', action='store_true', help='不用缓存，重新拉索引')
-    parser.add_argument('--get', metavar='类型/slug', help='看一条的详情，如 prompt/<slug>')
+    parser.add_argument('--get', metavar='类型/slug', help='看一条的详情，如 prompt/<slug>、squad/dev-team')
     parser.add_argument('--original', action='store_true', help='配合 --get：英文 Prompt 打印英文原文')
     parser.add_argument('--json', action='store_true', help='配合 --get：原样打印详情 JSON')
     args = parser.parse_intermixed_args()

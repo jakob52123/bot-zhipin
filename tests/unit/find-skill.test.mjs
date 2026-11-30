@@ -1,6 +1,6 @@
 // bot-zhipin skill 的搜索打分（integrations/bot-zhipin/skills/bot-zhipin/scripts/find.py）：
 // 用合成条目调它的 score()，把审查里踩过的排序坑固定下来。不联网、不写缓存，也不留 __pycache__。
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { ROOT } from '../../scripts/lib/load-bots.mjs'
@@ -81,4 +81,112 @@ it('全角标点也能分词', () => {
   const [[both]] = scores([{ query: '小红书，标题', items: [item({ title: '小红书封面', purpose: '提炼大字标题' })] }])
   const [[onlyOne]] = scores([{ query: '小红书，标题', items: [item({ title: '小红书封面' })] }])
   expect(both).toBeGreaterThan(onlyOne)
+})
+
+// ---- 小队：本地假服务、旧缓存和下架 404 ----
+import { createServer } from 'node:http'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { createHash } from 'node:crypto'
+
+const teamPrompt = readFileSync('/Users/Admin/OpenBot/Shared/Coding/2026-11-30-开发专业团队/验收/组队提示词.md', 'utf8').trimEnd()
+const origin = 'https://bot.jiachengbo.com'
+const squadRow = {
+  kind: 'squad', slug: 'dev-team', title: '开发专业团队', category: 'OpenBot', platform: 'OpenBot',
+  purpose: '软件外包组：一句需求进去，验收过的 PR 出来', scenarios: [], tags: ['OpenBot'],
+  author: '贾程博', detailUrl: `${origin}/squads/dev-team`, dataUrl: `${origin}/data/squads/dev-team.json`,
+}
+const squadDetail = {
+  ...squadRow, tagline: squadRow.purpose, origin: '原作者成套', addedAt: '2026-11-30',
+  author: { name: '贾程博', github: 'jakob52123' },
+  members: ['dev-lead', 'dev-architect', 'dev-coder', 'dev-review', 'dev-front'].map((role, i) => ({
+    bot: role, name: role, title: i ? role : '队长', engine: 'GPT', skillName: `${role} 岗位`, skillUrl: `${origin}/squad-skills/dev-team/${role}/SKILL.md`,
+  })),
+  kickoff: teamPrompt, tryout: '做一个留言板：能发、能看，刷新还在。',
+  credit: `作者：贾程博 · 经 Bot 直聘收录：${origin}/squads/dev-team`,
+}
+const json = (res, data, status = 200) => {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
+  res.end(JSON.stringify(data))
+}
+async function withServer(handler, run) {
+  const server = createServer(handler)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${server.address().port}`
+  try { return await run(base) } finally { await new Promise((resolve) => server.close(resolve)) }
+}
+function find(base, home, args) {
+  // 假服务和 Python 在同一个 Node 进程里，必须用异步 spawn，别用 spawnSync 堵住事件循环。
+  return new Promise((resolve, reject) => {
+    const child = spawn('python3', [FIND, ...args], {
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', HOME: home, BOT_ZHIPIN_URL: base, NO_PROXY: '127.0.0.1,localhost' },
+    })
+    let stdout = '', stderr = ''
+    child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (chunk) => { stdout += chunk })
+    child.stderr.on('data', (chunk) => { stderr += chunk })
+    child.on('error', reject)
+    child.on('close', (status) => resolve({ status, stdout, stderr }))
+  })
+}
+const indexHandler = (req, res) => req.url === '/data/index.json' ? json(res, { items: [squadRow] }) : json(res, { error: 'not_found' }, 404)
+
+it('本地假服务：搜「开发专业团队」能找到 squad 标签和小队', async () => {
+  await withServer(indexHandler, async (base) => {
+    const home = mkdtempSync(join(tmpdir(), 'find-squad-home-'))
+    try {
+      const run = await find(base, home, ['开发专业团队', '--kind', 'squad'])
+      expect(run.status, run.stderr).toBe(0)
+      expect(run.stdout).toContain('找到')
+      expect(run.stdout).toContain('开发专业团队')
+      expect(run.stdout).toContain('小队（OpenBot）')
+      expect(run.stdout).toContain('squad/dev-team')
+    } finally { rmSync(home, { recursive: true, force: true }) }
+  })
+})
+
+it('本地假服务：--get squad/dev-team 取回的组队口令与数据一字不差', async () => {
+  await withServer((req, res) => {
+    if (req.url === '/data/index.json') return json(res, { items: [squadRow] })
+    if (req.url === '/data/squads/dev-team.json') return json(res, squadDetail)
+    return json(res, { error: 'not_found' }, 404)
+  }, async (base) => {
+    const home = mkdtempSync(join(tmpdir(), 'find-squad-home-'))
+    try {
+      const run = await find(base, home, ['--get', 'squad/dev-team'])
+      expect(run.status, run.stderr).toBe(0)
+      expect(run.stdout).toContain(teamPrompt)
+      expect(run.stdout).toContain('作者：贾程博')
+      expect(run.stdout).toContain(`${origin}/squad-skills/dev-team/dev-lead/SKILL.md`)
+      expect(run.stdout).not.toContain('undefined')
+    } finally { rmSync(home, { recursive: true, force: true }) }
+  })
+})
+
+it('旧缓存里没有 squad 时不报错，只是搜不到', async () => {
+  await withServer(indexHandler, async (base) => {
+    const home = mkdtempSync(join(tmpdir(), 'find-squad-home-'))
+    try {
+      const hash = createHash('sha1').update(base).digest('hex').slice(0, 10)
+      const cache = join(home, '.cache', 'bot-zhipin', `index-${hash}.json`)
+      mkdirSync(join(home, '.cache', 'bot-zhipin'), { recursive: true })
+      writeFileSync(cache, JSON.stringify({ items: [{ ...squadRow, kind: 'prompt', slug: 'old-item', title: '旧条目' }] }))
+      const run = await find(base, home, ['开发专业团队'])
+      expect(run.status, run.stderr).toBe(0)
+      expect(run.stdout).toContain('没找到')
+      expect(run.stdout).not.toContain('dev-team')
+    } finally { rmSync(home, { recursive: true, force: true }) }
+  })
+})
+
+it('--get squad/已下架 不把 404 当成功', async () => {
+  await withServer(indexHandler, async (base) => {
+    const home = mkdtempSync(join(tmpdir(), 'find-squad-home-'))
+    try {
+      const run = await find(base, home, ['--get', 'squad/removed'])
+      expect(run.status).toBe(2)
+      expect(run.stderr).toContain('没有这条（404）')
+      expect(run.stdout).toBe('')
+    } finally { rmSync(home, { recursive: true, force: true }) }
+  })
 })

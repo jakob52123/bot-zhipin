@@ -34,3 +34,12 @@ it('没有小队时省略小队节，末尾只有一个换行', () => {
   expect(text).not.toContain('## 小队')
   expect(text.endsWith('## Bot\n')).toBe(true)
 })
+
+it('llms.txt 列出开发专业团队和小队查询入口', () => {
+  const text = renderLlms({ bots: [], squads: [{ name: '开发专业团队', tagline: '软件外包组', detailUrl: '/squads/dev-team' }] }, [])
+  expect(text).toContain(`- [开发专业团队](${SITE.url}/squads/dev-team)：软件外包组`)
+  expect(text).toContain('`--kind squad`')
+  expect(text).toContain('`--get squad/<slug>`')
+  expect(text).toContain('`kind=squad`')
+  expect(text).toContain('`/data/squads/<slug>.json`')
+})

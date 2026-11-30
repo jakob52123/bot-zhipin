@@ -1,7 +1,7 @@
 import { SITE, installPrompt } from '../../site/.vitepress/meta.mjs'
 import { absoluteUrl } from './share.mjs'
 
-export function buildCatalog({ bots }) {
+export function buildCatalog({ bots, squads = [] }) {
   const url = absoluteUrl('/')
   return {
     name: SITE.name,
@@ -33,6 +33,10 @@ export function buildCatalog({ bots }) {
       author: { name: bot.author.name, url: bot.author.link ?? null },
       external: bot.external,
       addedAt: bot.addedAt,
+    })).sort((a, b) => a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0),
+    // 小队另算一类：count 继续只数 Bot，成员也不另算作 Bot。地址在机读数据里统一给绝对地址。
+    squads: squads.map((squad) => ({
+      ...squad, detailUrl: absoluteUrl(squad.detailUrl),
     })).sort((a, b) => a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0),
   }
 }
