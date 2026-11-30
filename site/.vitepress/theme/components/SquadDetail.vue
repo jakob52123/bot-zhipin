@@ -27,6 +27,7 @@ import { parseImported, squadStorageKey } from '../squad'
 // 读屏文本和悬停提示里怎么称呼成员：有中文叫法用中文叫法。
 import { displayName } from '../../../../scripts/lib/bot-name.mjs'
 import { OPENBOT } from '../../../../scripts/lib/platform.mjs'
+import { wearsShades } from '../wear'
 
 interface Member extends PortraitMember {
   title: string | null; does: string | null; lead: boolean; optional: boolean
@@ -118,7 +119,9 @@ async function copyText(key: 'kickoff' | 'tryout') {
     await navigator.clipboard.writeText(text)
     track('squad_copy', { which: key, ok: true })
     copied.value = key
-    if (leader.value) photo.value?.play(leader.value.bot, { state: 'wink' })
+    // 有人戴墨镜的队：复制组队那一句，全队墨镜再掉一遍；其余照旧是队长眨个眼。
+    if (key === 'kickoff' && props.squad.members.some(wearsShades)) photo.value?.drop()
+    else if (leader.value) photo.value?.play(leader.value.bot, { state: 'wink' })
     void announce(SQUAD_COPY.copied)
     clearTimeout(timer)
     timer = setTimeout(() => { copied.value = null }, 1800)

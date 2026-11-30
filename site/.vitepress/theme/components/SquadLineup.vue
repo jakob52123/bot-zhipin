@@ -12,6 +12,7 @@ import { nextPoke } from '../pitch'
 import { isReducedMotion } from '../live/clock'
 import { lineup, type LineupVariant } from '../squad'
 import type { Play } from '../live/playback'
+import { createDropGroup } from '../wear-motion'
 
 interface Member extends PortraitMember { title?: string | null; lead: boolean }
 const props = withDefaults(defineProps<{
@@ -24,11 +25,13 @@ const props = withDefaults(defineProps<{
   active?: boolean
 }>(), { variant: 'card', active: false })
 
+// 戴墨镜的成员一起掉，次序是布局里从左到右；各自怎么掉由头像自己管。
+const group = createDropGroup()
 const layout = computed(() => lineup(props.members, props.formation, props.variant))
 const cast = computed(() => layout.value.slots.map((slot) => {
   const member = props.members.find((item) => item.bot === slot.bot)!
   const portrait = memberPortrait(member, props.squad)
-  return { slot, member, portrait, palette: botPalette(portraitColor(portrait)) }
+  return { slot, member, portrait, palette: botPalette(portraitColor(portrait)), drop: { group, order: slot.order } }
 }))
 const stage = computed(() => props.variant === 'stage')
 const hovered = ref<string | null>(null)
@@ -55,7 +58,9 @@ function enter(event: PointerEvent, slug: string) {
 }
 function leave(event: PointerEvent) { if (event.pointerType === 'mouse') hovered.value = null }
 function poke(slug: string) { if (stage.value) play(slug, { state: nextPoke(memberPortrait(props.members.find((item) => item.bot === slug)!, props.squad).slug).state }) }
-defineExpose({ wave, play })
+/** 全队的墨镜再掉一遍；不在屏幕里就等下次进屏。 */
+function drop() { portraits.forEach((item) => item.drop()) }
+defineExpose({ wave, play, drop })
 </script>
 
 <template>
@@ -66,14 +71,14 @@ defineExpose({ wave, play })
     </div>
     <div class="photo-cast">
       <div
-        v-for="{ slot, member, portrait, palette } in cast" :key="slot.bot"
+        v-for="{ slot, member, portrait, palette, drop: dropIn } in cast" :key="slot.bot"
         class="photo-member bz-bot-scope" :class="{ lead: slot.lead }" :data-slug="slot.bot"
         :style="[palette, { '--x': slot.x, '--lift': slot.lift, '--s': slot.size, zIndex: slot.z }]"
         @pointerenter="enter($event, slot.bot)" @pointerleave="leave" @click="poke(slot.bot)"
       >
         <i class="photo-shadow" />
         <span :ref="keep(hops, slot.bot)" class="photo-hop" @animationend="($event.currentTarget as HTMLElement).classList.remove('is-hopping')">
-          <BotPortrait :ref="keep(portraits, slot.bot)" :bot="portrait" :rest="active || hovered === slot.bot ? 'wide' : 'idle'" :look="slot.look" />
+          <BotPortrait :ref="keep(portraits, slot.bot)" :bot="portrait" :rest="active || hovered === slot.bot ? 'wide' : 'idle'" :look="slot.look" :drop="dropIn" />
         </span>
         <span v-if="stage && member.title" class="photo-plate">{{ member.title }}</span>
       </div>

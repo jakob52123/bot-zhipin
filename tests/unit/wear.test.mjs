@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GLINTS, LENS, shadePose, wearsShades } from '../../site/.vitepress/theme/wear'
+import { DROP_FROM, PEEK, createDropGroup, createShades, dropTimes } from '../../site/.vitepress/theme/wear-motion'
 import { avatarColor, faceOf, memberPortrait, portraitColor, usesImage } from '../../site/.vitepress/theme/avatar'
 import { XAI_SHAPE_IDS, botFace, shapeRadii } from '../../site/.vitepress/theme/face'
 import { BotEngine } from '../../site/.vitepress/theme/vendor/bloub/engine'
@@ -102,5 +103,70 @@ describe('跟着 Bot 走', () => {
     ])
     expect(botOgInput({ slug: 'x', name: 'X', tagline: '一句', wear: null }, faces)).not.toHaveProperty('wear')
     expect(botOgInput({ slug: 'x', name: 'X', tagline: '一句', wear: '墨镜' }, faces).wear).toBe('墨镜')
+  })
+})
+
+describe('墨镜的动作', () => {
+  const play = (shades, from, seconds, peek = false) => { for (let t = from; t <= from + seconds; t += 1 / 60) shades.tick(t, peek); return from + seconds }
+  it('默认戴好；到点才掉，落稳反光一次', () => {
+    let glints = 0
+    const shades = createShades(() => { glints++ })
+    expect([shades.y, shades.phase]).toEqual([0, 'worn'])
+    shades.begin(1)
+    expect([shades.y, shades.phase]).toEqual([DROP_FROM, 'queued'])
+    shades.tick(.9, false)
+    expect([shades.y, shades.phase]).toEqual([DROP_FROM, 'queued'])
+    play(shades, 1, 2)
+    expect([shades.y, shades.phase, glints]).toEqual([0, 'worn', 1])
+  })
+  it('悬停滑下来停住，移开推回去', () => {
+    const shades = createShades()
+    const t = play(shades, 0, 2, true)
+    expect(shades.y).toBe(PEEK)
+    play(shades, t, 2)
+    expect(shades.y).toBe(0)
+  })
+  it('连着触发：作废没掉完的那次，从头再掉，只反光一次', () => {
+    let glints = 0
+    const shades = createShades(() => { glints++ })
+    shades.begin(0); play(shades, 0, .1)
+    expect(shades.phase).toBe('falling')
+    shades.begin(.5)
+    expect([shades.y, shades.phase]).toEqual([DROP_FROM, 'queued'])
+    play(shades, .5, 2)
+    expect(glints).toBe(1)
+  })
+  it('减少动效：立刻戴稳，到点也不掉', () => {
+    const shades = createShades(() => { throw new Error('不该反光') })
+    shades.begin(1); shades.settle()
+    play(shades, 1, 1)
+    expect([shades.y, shades.phase]).toEqual([0, 'worn'])
+  })
+  it('一只接一只；人多时收紧', () => {
+    expect(dropTimes(3, 0)).toEqual([.25, .38, .51].map((value) => expect.closeTo(value)))
+    const many = dropTimes(40, 0)
+    expect(many.at(-1) - many[0]).toBeLessThan(1.4)
+  })
+  it('合影：到齐（都在屏幕里）才一起开始，按布局次序；取消的、卸载的不算', () => {
+    const log = []
+    const seat = (name, order, on = true) => ({ order, on, el: { getAttribute: () => String(seats[name].on) }, begin: (time) => log.push([name, time]) })
+    const seats = {}
+    Object.assign(seats, { c: seat('c', 2), a: seat('a', 0), b: seat('b', 1, false) })
+    const group = createDropGroup()
+    for (const item of Object.values(seats)) group.join(item)
+    for (const item of Object.values(seats)) group.request(item)
+    group.poll()
+    expect(log).toEqual([])
+    seats.b.on = true
+    group.poll(); group.poll()
+    expect(log.map(([name]) => name)).toEqual(['a', 'b', 'c'])
+    expect(log[0][1]).toBeLessThan(log[1][1])
+    log.length = 0
+    group.request(seats.a); group.request(seats.c); group.cancel(seats.a); group.leave(seats.b)
+    group.poll()
+    expect(log).toEqual([])
+    group.request(seats.a)
+    group.poll()
+    expect(log.map(([name]) => name)).toEqual(['a', 'c'])
   })
 })

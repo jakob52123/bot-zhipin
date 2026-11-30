@@ -349,3 +349,212 @@ test.describe('T05 谁戴、戴在哪', () => {
     await expect.poll(opacity, { timeout: 5000 }).toBe(1)
   })
 })
+
+// 记下每副墨镜每次换阶段、每次反光：[谁, 'queued' | 'falling' | 'worn' | 'glint']，按发生的次序。
+const record = (page) => page.addInitScript(() => {
+  window.__wear = []
+  const who = (el) => {
+    const svg = el.closest('svg'), spot = svg.closest('.photo-member, [data-testid="squad-member"], .flow-node, [data-testid="bot-card"], [data-testid="featured-card"], .pit-body')
+    const zone = svg.closest('.squad-stage, .squad-card-photo, .roster, .squad-flow, [data-testid="bot-card"], [data-testid="featured-card"], .pit-body')
+    const name = zone?.matches('.squad-stage') ? 'squad-stage' : zone?.matches('.squad-card-photo') ? 'squad-card' : zone?.classList[0] ?? '?'
+    return `${name}:${svg.closest('[data-testid="squad-card"]')?.dataset.slug ?? ''}:${spot?.dataset.slug ?? spot?.dataset.node ?? '?'}`
+  }
+  new MutationObserver((records) => {
+    for (const { target, attributeName, oldValue } of records) {
+      if (target.dataset?.part !== 'shades') continue
+      if (attributeName === 'data-phase' && target.dataset.phase !== oldValue) window.__wear.push([who(target), target.dataset.phase])
+      if (attributeName === 'class' && target.classList.contains('shine') && !/\bshine\b/.test(oldValue ?? '')) window.__wear.push([who(target), 'glint'])
+    }
+  }).observe(document, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['data-phase', 'class'] })
+})
+const log = async (page, zone, kind) => (await page.evaluate(() => window.__wear)).filter(([who, what]) => who.startsWith(zone) && (!kind || what === kind)).map(([who, what]) => kind ? who.split(':').at(-1) : [who.split(':').at(-1), what])
+const forget = (page) => page.evaluate(() => { window.__wear.length = 0 })
+// 合影从左到右（布局：数据里前两个专员在左，队长居中）。
+const leftToRight = ['dev-architect', 'dev-coder', 'dev-lead', 'dev-review', 'dev-front']
+const allWorn = (root) => expect.poll(() => shades(root).evaluateAll((nodes) => nodes.every((node) => node.dataset.phase === 'worn')), { timeout: 10_000 }).toBe(true)
+const slideOf = (root) => root.locator('.shade-slide').evaluate((el) => Number(el.getAttribute('transform')?.match(/([-\d.]+)\)$/)?.[1] ?? 0))
+
+test.describe('T06 墨镜的动作', () => {
+  test.beforeEach(async ({ page }) => { await record(page); await page.setViewportSize({ width: 1280, height: 800 }) })
+
+  test('进场：从左到右依次掉下来，各反光一次；滚走再回来不重演', async ({ page }) => {
+    await page.goto(`/squads/${five}`)
+    const stage = page.getByTestId('squad-stage')
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(5)
+    expect(await log(page, 'squad-stage', 'queued')).toHaveLength(5)
+    expect(await log(page, 'squad-stage', 'falling')).toEqual(leftToRight)
+    expect(await log(page, 'squad-stage', 'glint')).toEqual(leftToRight)
+    const xs = await stage.locator('.photo-member').evaluateAll((nodes) => nodes.map((node) => [node.dataset.slug, node.getBoundingClientRect().x]).sort((a, b) => a[1] - b[1]).map(([slug]) => slug))
+    expect(xs).toEqual(leftToRight)
+    await allWorn(stage)
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect(stage.locator('svg.bz-live').first()).toHaveAttribute('data-running', 'false')
+    await forget(page)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(stage.locator('svg.bz-live').first()).toHaveAttribute('data-running', 'true')
+    await page.waitForTimeout(1200)
+    expect(await log(page, 'squad-stage')).toEqual([])
+  })
+
+  test('一开始在视窗外的：先戴着等，滚进来才掉；同队不戴的没有墨镜', async ({ page }) => {
+    await page.goto('/')
+    const item = card(page, five), photo = item.locator('.squad-photo')
+    await expect(photo.locator('svg.bz-live').first()).toHaveAttribute('data-running', 'false')
+    await page.waitForTimeout(800)
+    expect(await log(page, `squad-card:${five}:`)).toEqual([])
+    await allWorn(photo)
+    // 一点一点滚：合影露出一部分时谁都不动，全队进来了才一起开始。
+    const top = await photo.evaluate((el) => el.getBoundingClientRect().top)
+    for (let y = top - 820; y <= top - 300; y += 40) { await page.evaluate((to) => window.scrollTo(0, to), y); await page.waitForTimeout(40) }
+    await expect.poll(() => log(page, `squad-card:${five}:`, 'glint'), { timeout: 10_000 }).toHaveLength(5)
+    expect(await log(page, `squad-card:${five}:`, 'falling')).toEqual(leftToRight)
+    await allWorn(photo)
+    const mixed = card(page).locator('.squad-photo')
+    await mixed.scrollIntoViewIfNeeded()
+    await expect.poll(() => log(page, `squad-card:${squad}:`, 'glint'), { timeout: 10_000 }).toHaveLength(4)
+    expect(await log(page, `squad-card:${squad}:`, 'falling')).toEqual(leftToRight.filter((role) => role !== bare))
+    await expect(shades(actor(mixed, bare))).toHaveCount(0)
+    // 货架卡、阵容也各自进屏才演。
+    const botCard = page.locator(`[data-testid="bot-card"][data-slug="${geometric}"]`)
+    await botCard.scrollIntoViewIfNeeded()
+    await expect.poll(() => log(page, 'bot-card', 'glint'), { timeout: 10_000 }).toContain(geometric)
+    expect((await log(page, 'bot-card', 'falling')).filter((slug) => slug === geometric)).toHaveLength(1)
+  })
+
+  test('阵容：滚进来才掉，每只一次', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 560 })
+    await page.goto(`/squads/${five}`)
+    await page.waitForTimeout(1200)
+    expect(await log(page, 'roster', 'falling')).toEqual([])
+    await page.getByTestId('squad-roster').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await expect.poll(async () => (await log(page, 'roster', 'glint')).sort(), { timeout: 10_000 }).toEqual([...roles].sort())
+  })
+
+  test('鼠标放上去滑下来露出眼睛，移开推回去；戳照旧', async ({ page }) => {
+    await page.goto(`/squads/${five}`)
+    const stage = page.getByTestId('squad-stage'), lead = actor(stage, 'dev-lead')
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(5)
+    await lead.hover()
+    await expect(shades(lead)).toHaveAttribute('data-peek', 'true')
+    await expect.poll(() => slideOf(lead), { timeout: 5000 }).toBeGreaterThan(40)
+    await expect(shades(actor(stage, 'dev-coder'))).not.toHaveAttribute('data-peek', 'true')
+    // 眼睛露在镜片上面。
+    const gap = await lead.locator('svg').evaluate((svg) => {
+      const eye = svg.querySelector('[data-part="eye"]').transform.baseVal.consolidate().matrix.f
+      const lens = svg.querySelector('[data-part="lens"]').getBoundingClientRect(), box = svg.getBoundingClientRect()
+      return (lens.top - box.top) / box.height * 224 - 112 - eye
+    })
+    expect(gap).toBeGreaterThan(0)
+    await page.mouse.move(5, 5)
+    await expect(shades(lead)).not.toHaveAttribute('data-peek', 'true')
+    await expect.poll(() => slideOf(lead), { timeout: 5000 }).toBe(0)
+    await lead.click()
+    await expect(lead.locator('svg.bz-live')).not.toHaveAttribute('data-state', /^(idle|wide)$/)
+    // 列表卡整张悬停也是滑下来。
+    await page.goto('/')
+    const botCard = page.locator(`[data-testid="bot-card"][data-slug="${geometric}"]`)
+    await botCard.scrollIntoViewIfNeeded()
+    await expect.poll(() => log(page, 'bot-card', 'glint'), { timeout: 10_000 }).toContain(geometric)
+    await botCard.locator('.bot-tagline').hover({ force: true })
+    await expect.poll(() => slideOf(botCard), { timeout: 5000 }).toBeGreaterThan(40)
+    await page.mouse.move(2, 2)
+    await expect.poll(() => slideOf(botCard), { timeout: 5000 }).toBe(0)
+  })
+
+  test('复制组队提示词全队再掉一遍；复制第二条不掉；连点只演最后一遍', async ({ page }) => {
+    await clipboard(page)
+    await page.goto(`/squads/${five}`)
+    const stage = page.getByTestId('squad-stage')
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(5)
+    await allWorn(stage)
+    await forget(page)
+    const head = page.getByTestId('squad-copy')
+    await head.click()
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toEqual(leftToRight)
+    expect(await log(page, 'squad-stage', 'falling')).toEqual(leftToRight)
+    // 阵容里的小头像不跟着掉。
+    expect(await log(page, 'roster', 'falling')).toEqual([])
+    await allWorn(stage)
+    await forget(page)
+    // 一口气点三下（同一拍里）：排一次队，从左到右演一遍。
+    await head.evaluate((el) => { el.click(); el.click(); el.click() })
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toEqual(leftToRight)
+    await page.waitForTimeout(600)
+    expect(await log(page, 'squad-stage', 'glint')).toEqual(leftToRight)
+    // 演到一半再点：没演完的作废，从头排，最后都戴稳。
+    await forget(page)
+    await head.click()
+    await expect.poll(async () => (await log(page, 'squad-stage', 'falling')).length, { intervals: [20] }).toBeGreaterThanOrEqual(1)
+    await head.evaluate((el) => el.click())
+    await expect.poll(async () => (await log(page, 'squad-stage', 'falling')).slice(-5), { timeout: 10_000 }).toEqual(leftToRight)
+    await allWorn(stage)
+    await forget(page)
+    await page.evaluate(() => document.querySelector('[data-testid="copy-tryout"]').click())
+    await expect.poll(() => copied(page).then((list) => list.at(-1))).toBe(tryout)
+    await page.waitForTimeout(800)
+    expect(await log(page, 'squad-stage')).toEqual([])
+  })
+
+  test('合影不在屏幕里时复制：先不演，滚回来演一遍', async ({ page }) => {
+    await clipboard(page)
+    await page.goto(`/squads/${five}`)
+    const stage = page.getByTestId('squad-stage')
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(5)
+    await page.getByTestId('copy-kickoff').scrollIntoViewIfNeeded()
+    await expect(stage).not.toBeInViewport()
+    await expect(stage.locator('svg.bz-live').first()).toHaveAttribute('data-running', 'false')
+    await forget(page)
+    await page.getByTestId('copy-kickoff').click()
+    await expect.poll(() => copied(page)).toHaveLength(1)
+    await page.waitForTimeout(600)
+    expect(await log(page, 'squad-stage')).toEqual([])
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toEqual(leftToRight)
+  })
+
+  test('剪贴板被拒：不重播', async ({ page }) => {
+    await clipboard(page, false)
+    await page.goto(`/squads/${five}`)
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(5)
+    await forget(page)
+    await page.getByTestId('squad-copy').click()
+    await expect(page.getByTestId('squad-kickoff')).toBeInViewport()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.waitForTimeout(1200)
+    expect(await log(page, 'squad-stage')).toEqual([])
+  })
+
+  test('减少动效：首屏、滚入、悬停、复制都戴稳，一帧不动', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await clipboard(page)
+    await page.goto(`/squads/${five}`)
+    const stage = page.getByTestId('squad-stage'), lead = actor(stage, 'dev-lead')
+    await lead.hover()
+    await page.getByTestId('squad-copy').click()
+    await expect(page.getByTestId('squad-copy')).toHaveText(SQUAD_COPY.copied)
+    await lead.hover()
+    await page.waitForTimeout(600)
+    expect(await slideOf(lead)).toBe(0)
+    await page.getByTestId('squad-cost').scrollIntoViewIfNeeded()
+    await page.waitForTimeout(400)
+    expect(await log(page, '')).toEqual([])
+    for (const role of roles) await expectWorn(actor(stage, role), role)
+    // 样式也守着：就算属性写了位移，也不动。
+    expect(await lead.locator('.shade-slide').evaluate((el) => { el.setAttribute('transform', 'translate(0 -190)'); el.setAttribute('opacity', '0'); const style = getComputedStyle(el); return [style.transform, style.opacity] })).toEqual(['none', '1'])
+  })
+
+  test('演到一半切成减少动效：立刻都戴稳、不反光；切回来不补演', async ({ page }) => {
+    await page.goto(`/squads/${five}`)
+    const stage = page.getByTestId('squad-stage')
+    await expect.poll(async () => (await log(page, 'squad-stage', 'falling')).length, { intervals: [20], timeout: 10_000 }).toBeGreaterThanOrEqual(1)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await allWorn(stage)
+    expect(await stage.locator('.shade-slide').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('transform')))).toEqual(Array(5).fill(null))
+    await expect(stage.locator('.bz-shades.shine')).toHaveCount(0)
+    await forget(page)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(stage.locator('svg.bz-live').first()).toHaveAttribute('data-running', 'true')
+    await page.waitForTimeout(1200)
+    expect(await log(page, 'squad-stage')).toEqual([])
+  })
+})

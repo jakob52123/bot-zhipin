@@ -14,6 +14,7 @@ import { isReducedMotion, now, register } from '../live/clock'
 import { createGaze } from '../live/gaze'
 import BotShades from './BotShades.vue'
 import { shadePose, wearsShades } from '../wear'
+import { createShades, soloDrops, type DropGroup, type DropSeat } from '../wear-motion'
 
 const props = withDefaults(defineProps<{
   radii: number[] | null
@@ -28,6 +29,8 @@ const props = withDefaults(defineProps<{
   follow?: boolean
   /** 戴着什么（bot.yaml、岗位的 wear）；没写就什么都不戴。 */
   wear?: string | null
+  /** 合影才传：和谁一起掉、从左到右第几个。不传就和同一帧进屏的其他头像按横坐标排队。 */
+  drop?: { group: DropGroup; order: number }
 }>(), { size: 96, rest: 'idle', look: null, follow: true })
 
 const svg = ref<SVGSVGElement>()
@@ -41,9 +44,11 @@ const fogColor = 'var(--bz-card, var(--vp-c-bg))'
 const expression = EXPRESSION_BY_ID.get('attentif')!
 // 常驻视线：mix=1 顶替状态自带的朝向，wander=1 保留自然漂移。时间戳早于 0、过渡极短，t=0 的首帧（SSR 也是）就已经看过去了。
 const homeLook = (): Look | null => props.look ? { yaw: props.look.yaw, pitch: props.look.pitch, mix: 1, spin: 0, wander: 1 } : null
+// 戴墨镜的不睁大眼：wide（有人在看它）改成把墨镜滑下来看一眼，脸还是平常的脸。
 const wearing = computed(() => wearsShades(props))
+const faceState = (id: StateId): StateId => wearing.value && id === 'wide' ? 'idle' : id
 function createEngine(rest: StateId) {
-  const next = new BotEngine(RAYON, rest, props.radii, expression)
+  const next = new BotEngine(RAYON, faceState(rest), props.radii, expression)
   const look = homeLook()
   if (look) next.setLook(look, -1, .001)
   return next
@@ -53,11 +58,39 @@ let engine = createEngine(props.rest)
 const frame = shallowRef<BotFrame>(engine.sample(0))
 const state = ref<StateId>(props.rest)
 const playback = createPlayback(props.rest, (next, t) => {
-  engine.setState(next, t)
+  engine.setState(faceState(next), t)
   state.value = next
 })
 
+// ---------- 墨镜：服务端、首帧、减少动效都是戴好的；会动的时候第一次进屏掉下来一次，之后只有 drop() 才重播 ----------
 const pose = computed(() => wearing.value ? shadePose(frame.value.eyes) : null)
+const slide = ref(0)
+const phase = ref<'worn' | 'queued' | 'falling'>('worn')
+const shine = ref(false)
+const peek = computed(() => props.rest === 'wide' || state.value === 'wide')
+const shades = createShades(() => { shine.value = true })
+let entered = false
+let seat: DropSeat | undefined
+const drops = () => props.drop?.group ?? soloDrops
+function syncShades() { slide.value = shades.y; phase.value = shades.phase }
+function drop() {
+  if (!seat || isReducedMotion()) return
+  entered = true
+  drops().request(seat)
+}
+function tickShades(t: number) {
+  // 球池里还没放出来的是 visibility: hidden：等它真的露面再掉。
+  if (!entered && svg.value && getComputedStyle(svg.value).visibility !== 'hidden') drop()
+  props.drop?.group.poll()
+  shades.tick(t, peek.value)
+  syncShades()
+}
+function settleShades() {
+  if (seat) drops().cancel(seat)
+  shades.settle()
+  shine.value = false
+  syncShades()
+}
 let unregister: (() => void) | undefined
 let releaseReactions: (() => void) | undefined
 let gaze: ReturnType<typeof createGaze> | undefined
@@ -67,6 +100,7 @@ function staticFrame() {
   playback.reset(now(), true)
   engine = createEngine('idle')
   frame.value = engine.sample(0)
+  settleShades()
 }
 
 function play(detail: Play) {
@@ -76,7 +110,7 @@ function eventPlay(event: Event) { play((event as CustomEvent<Play>).detail) }
 function dispatch(detail: Play) {
   svg.value?.dispatchEvent(new CustomEvent('bz-play', { detail }))
 }
-defineExpose({ play: dispatch })
+defineExpose({ play: dispatch, drop })
 
 const attrs = useAttrs()
 // 根属性不依赖 frame：避免每帧 fallthrough 合并 style，覆盖运行时 CSS 变量或重复写颜色。
@@ -100,6 +134,7 @@ function tick(t: number) {
   playback.tick(t)
   gaze?.tick(t)
   frame.value = engine.sample(t)
+  if (seat) tickShades(t)
 }
 
 watch(() => props.rest, (rest) => {
@@ -117,6 +152,11 @@ watch(() => props.radii, (radii) => {
 
 onMounted(() => {
   if (!svg.value) return
+  if (wearing.value) {
+    const order = props.drop?.order
+    seat = { el: svg.value, order, begin(at) { shine.value = false; shades.begin(at); syncShades() } }
+    props.drop?.group.join(seat)
+  }
   // 鼠标不再可跟时（gaze 传 null）回到常驻视线，而不是一律回正脸。
   if (props.follow) gaze = createGaze(svg.value, (look, t, morph) => engine.setLook(look ?? homeLook(), t, morph))
   unregister = register({
@@ -132,6 +172,7 @@ onMounted(() => {
   })
 })
 onBeforeUnmount(() => {
+  if (seat) { drops().cancel(seat); props.drop?.group.leave(seat) }
   unregister?.()
   releaseReactions?.()
   gaze?.dispose()
@@ -202,7 +243,7 @@ function dotAttrs(dot: BotFrame['dots'][number]) {
       </g>
       <path v-if="outline" data-part="outline" :d="frame.bodyPath" fill="none" :style="{ stroke: outline }" stroke-width="1.5" vector-effect="non-scaling-stroke" />
     </g>
-    <BotShades v-if="pose" :pose="pose" :fade="frame.bodyAlpha" />
+    <BotShades v-if="pose" :pose="pose" :fade="frame.bodyAlpha" :y="slide" :phase="phase" :peek="peek" :shine="shine" @shone="shine = false" />
     <g v-if="!frame.dotsBehind">
       <component :is="dot.d ? 'path' : 'circle'" v-for="(dot, i) in frame.dots" :key="i" data-part="dot" v-bind="dotAttrs(dot)" />
     </g>
