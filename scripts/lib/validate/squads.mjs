@@ -3,6 +3,7 @@ import { validate as checkSquad, schema as squadSchema } from './generated/squad
 import { validate as checkCuration, schema as curationSchema } from './generated/curation-schema.mjs'
 import { reportSchemaErrors } from './schema.mjs'
 import { validateDate } from './core.mjs'
+import { CLOUD_FILES, LOCAL_FILES, OPENBOT, platformOf } from '../platform.mjs'
 import { redact, scanSecrets } from './secrets.mjs'
 import { scanPersonalInfo } from './pii.mjs'
 
@@ -41,32 +42,87 @@ export function reportYaml(model, name, report, { tooLarge, missing }) {
 }
 
 // 策展和收录库也复用密钥规则；只有小队投稿启用隐私提醒。
-export function scan(name, raw, report, { personalInfo = false } = {}) {
+export function scanFiles(files, report, { personalInfo = false } = {}) {
+  for (const file of files ?? []) {
+    if (typeof file.text !== 'string' && file.text !== null) continue
+    const model = { files: [file] }
+    scanSecrets(model, report)
+    if (personalInfo) scanPersonalInfo(model, report)
+  }
+}
+
+export function scan(name, raw, report, options = {}) {
   if (typeof raw !== 'string') return
-  const model = { files: [{ path: name, size: new TextEncoder().encode(raw).length, text: raw, format: null }] }
-  scanSecrets(model, report)
-  if (personalInfo) scanPersonalInfo(model, report)
+  scanFiles([{ path: name, size: new TextEncoder().encode(raw).length, text: raw }], report, options)
 }
 
 const isMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const rows = (value) => Array.isArray(value) ? value.map((item, index) => [item, index]).filter(([item]) => isMap(item)) : []
 const nth = (index) => `第 ${index + 1} 个`
 
+/** OpenBot 岗位技能：一个 role 一份 SKILL.md，多了、少了、链到外面都拦住。 */
+function validateRoleSkills(squad, data, report) {
+  for (const link of squad.skillSymlinks ?? []) {
+    report(link, '文件类型', '技能目录的这一层不允许符号链接（文件或文件夹）', `把 ${link} 换成真实的文件夹或文件；岗位技能只放在 squads/${squad.slug}/skills/<role>/SKILL.md。`)
+  }
+  for (const extra of squad.skillExtras ?? []) {
+    report(extra.path, '多余文件', extra.problem, `skills/ 下只保留和岗位一一对应的 <role>/SKILL.md；删掉或改名 ${extra.path}。`)
+  }
+  const roles = Array.isArray(data.members)
+    ? data.members.map((member) => typeof member?.role === 'string' ? member.role : null).filter((role) => role !== null)
+    : []
+  const byRole = new Map((squad.skills ?? []).map((skill) => [skill.role, skill]))
+  for (const role of roles) {
+    const skill = byRole.get(role)
+    const path = `skills/${role}/SKILL.md`
+    const create = `创建 squads/${squad.slug}/${path}，开头写 name 和 description 的 frontmatter，后面写这个岗位的实际技能正文。`
+    if (!skill || !skill.exists) {
+      report(path, '文件', `岗位 ${role} 缺少 SKILL.md`, create)
+      continue
+    }
+    if (skill.tooLarge) {
+      report(path, '文件大小', 'SKILL.md 超过 100KB', '技能正文写到 100KB 以内；长材料拆到别处，别放进公开技能文件。')
+      continue
+    }
+    if (skill.frontmatterTooLarge) {
+      report(path, 'frontmatter', 'SKILL.md 的 frontmatter 超过 4KB', 'frontmatter 只放技能名称和简介，长内容写进 SKILL.md 正文。')
+    } else if (skill.frontmatterError) {
+      const line = Number(/at line (\d+)/.exec(skill.frontmatterError)?.[1] || 1) + 1
+      report(path, 'frontmatter', `frontmatter YAML 格式错误（第 ${line} 行），必须是合法的「键: 值」映射`, '检查 --- 之间的 YAML 缩进、冒号、引号和重复字段；name 和 description 都要有非空文字。')
+    } else if (!skill.frontmatter) {
+      report(path, 'frontmatter', '缺少 frontmatter', `在文件最开头添加（每个 \\n 表示换行）：---\\nname: ${role}\\ndescription: 说明这个岗位做什么、什么时候调用\\n---`)
+    } else {
+      for (const field of ['name', 'description']) {
+        const value = skill.frontmatter[field]
+        if (typeof value !== 'string' || !value.trim()) {
+          report(path, `frontmatter.${field}`, `frontmatter 缺少 ${field} 或值为空/不是文字`, `在开头的 --- 之间填写 ${field}: ${field === 'name' ? '这个岗位在 OpenBot 里的完整技能名' : '说明这个岗位做什么、什么时候调用'}。`)
+        }
+      }
+    }
+    if (typeof skill.body !== 'string' || !skill.body.trim()) {
+      report(path, '正文', 'SKILL.md 去掉 frontmatter 后没有正文', '在 frontmatter 下面写清这个岗位怎么接活、怎么交付、什么时候找人；不能只留标题。')
+    }
+  }
+}
+
 /** squads 是 buildSquadModel 的结果；botSlugs 是货架上全部 Bot 的 slug。 */
 export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now = new Date() } = {}) {
   const errors = [], warnings = []
   const shelf = new Set(botSlugs)
-  // 小队是一个 Grok Bot 群（导入、接线都按 Grok Bot 写），OpenBot 的 Bot 暂时编不进来。
+  // Grok 队成员必须是货架上的 Grok Bot；OpenBot 队只认自己的岗位，不能混写。
   const openbots = new Set(openbotSlugs)
   const taken = new Map()
   for (const squad of squads) {
     const report = reporter(`squads/${squad.slug}/`, errors, warnings)
     const name = 'squad.yaml'
-    for (const link of squad.symlinks) {
-      report(link, '文件类型', '不允许符号链接（文件或目录）', '删除符号链接；小队文件夹里只放一个真实的 squad.yaml。')
+    const openbot = platformOf(squad.data) === OPENBOT
+    for (const link of squad.symlinks ?? []) {
+      report(link, '文件类型', '不允许符号链接（文件或目录）', openbot
+        ? '删除符号链接；OpenBot 小队里只放真实的 squad.yaml 和 skills/<role>/SKILL.md。'
+        : '删除符号链接；小队文件夹里只放一个真实的 squad.yaml。')
     }
-    for (const extra of squad.extras) {
-      report(extra, '多余文件', '小队文件夹里只能有 squad.yaml 这一个文件', `删除 squads/${squad.slug}/${extra}；Bot 自己的文件放在 bots/<slug>/ 里。`)
+    for (const extra of squad.extras ?? []) {
+      report(extra, '多余文件', openbot ? 'OpenBot 小队文件夹里只能有 squad.yaml 和 skills/' : '小队文件夹里只能有 squad.yaml 这一个文件', `删除 squads/${squad.slug}/${extra}；Bot 自己的文件放在 bots/<slug>/ 里。`)
     }
     const parsed = reportYaml(squad, name, report, {
       tooLarge: { problem: 'squad.yaml 超过 16KB', fix: '精简 kickoff、setup、notes 的文字；长说明写进成员 Bot 自己的文件。' },
@@ -81,32 +137,53 @@ export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now =
       if (typeof data.slug === 'string') {
         if (data.slug !== squad.slug) report(name, 'slug', `slug ${data.slug} 和文件夹名不一致（文件夹是 ${squad.slug}）`, `将 slug 改为 ${squad.slug}，或把文件夹改成与 slug 一致的合法名称。`)
         const first = taken.get(data.slug)
-        if (first) report(name, 'slug', `slug 重复，与 squads/${first}/squad.yaml 相同`, '给这支小队换一个没人用过的 slug，并把文件夹改成同名。')
+        if (first) report(name, 'slug', `slug 重复，与 squads/${first}/squad.yaml 相同`, '给这支小队换一个没人用过的 slug，并把文件夹改成与 slug 一致的合法名称。')
         else taken.set(data.slug, squad.slug)
       }
       validateDate({ data, yamlPath: name }, now, report)
 
-      const members = rows(data.members).filter(([member]) => typeof member.bot === 'string')
+      const members = rows(data.members).map(([member, index]) => [member, index,
+        typeof member.role === 'string' ? member.role : typeof member.bot === 'string' ? member.bot : null,
+      ]).filter(([, , key]) => typeof key === 'string')
       const position = new Map()
-      for (const [member, index] of members) {
-        const where = `members.${index}.bot`
-        if (member.bot === YOU) {
-          report(name, where, `${nth(index)}成员写的是 ${YOU}；${YOU} 在 flow 里代表用户本人，不能当成员`, '成员只能是货架上的 Bot，把这一项删掉；用户本人不用写进 members。')
+      for (const [member, index, key] of members) {
+        const isRole = typeof member.role === 'string'
+        const where = `members.${index}.${isRole ? 'role' : 'bot'}`
+        if (isRole && typeof member.bot === 'string') {
+          report(name, `members.${index}`, `${nth(index)}成员同时写了 bot 和 role`, '同一个成员只能选一种写法：Grok 队写 bot，OpenBot 队写 role；删掉另一个。')
           continue
         }
-        if (position.has(member.bot)) {
-          report(name, where, `成员 ${member.bot} 写了两次（${nth(position.get(member.bot))}和${nth(index)}）`, '每个 Bot 在一支队里只能出现一次，删掉重复的那一项。')
+        if (isRole !== openbot) {
+          report(name, where, openbot
+            ? `${nth(index)}成员写的是 bot；OpenBot 小队只能写 role，不能引用货架 Bot`
+            : `${nth(index)}成员写的是 role；没有 platform: OpenBot 的小队只能引用货架 Bot`,
+          openbot ? '把 bot 换成 role，并补齐 name、engine 和对应的 SKILL.md。' : '加上 platform: OpenBot 并补齐岗位技能，或者把 role 改成货架上已有的 bot。')
           continue
         }
-        position.set(member.bot, index)
-        if (!shelf.has(member.bot)) {
-          report(name, where, `${nth(index)}成员 ${member.bot} 不在货架上`, '改成 bots/ 里已有的 slug；这个 Bot 还没上架的话，先把它投稿上架，再编进小队。')
-        } else if (openbots.has(member.bot)) {
-          report(name, where, `${nth(index)}成员 ${member.bot} 是 OpenBot 的 Bot，小队暂时只能编 Grok Bot`, '换成货架上的 Grok Bot，或者把这一项删掉。')
+        if (key === YOU) {
+          report(name, where, `${nth(index)}岗位写的是 ${YOU}；${YOU} 在 flow 里代表用户本人，不能当成员`, '换一个不是 you 的岗位代号；用户本人不用写进 members。')
+          continue
+        }
+        if (position.has(key)) {
+          report(name, where, `成员 ${key} 写了两次（${nth(position.get(key))}和${nth(index)}）`, '每个 Bot 或岗位在一支队里只能出现一次，删掉重复的那一项。')
+          continue
+        }
+        position.set(key, index)
+        if (!isRole && !shelf.has(key)) {
+          report(name, where, `${nth(index)}成员 ${key} 不在货架上`, '改成 bots/ 里已有的 slug；这个 Bot 还没上架的话，先把它投稿上架，再编进小队。')
+        } else if (!isRole && openbots.has(key)) {
+          report(name, where, `${nth(index)}成员 ${key} 是 OpenBot 的 Bot，Grok 小队暂时只能编 Grok Bot`, '换成货架上的 Grok Bot，或者把这一项删掉；要用本机岗位就改成 OpenBot 小队。')
+        }
+        const permissions = Array.isArray(member.permissions) ? member.permissions : []
+        if (isRole && permissions.includes(CLOUD_FILES)) {
+          report(name, `members.${index}.permissions`, `OpenBot 岗位跑在用户自己的电脑上，权限里不能有「${CLOUD_FILES}」`, `把「${CLOUD_FILES}」换成「${LOCAL_FILES}」。`)
+        }
+        if (!isRole && permissions.includes(LOCAL_FILES)) {
+          report(name, `members.${index}.permissions`, `「${LOCAL_FILES}」只给 OpenBot 的岗位用`, `把「${LOCAL_FILES}」换成「${CLOUD_FILES}」；这是 OpenBot 的话，在 squad.yaml 加 platform: OpenBot 并改写岗位。`)
         }
       }
 
-      const leads = members.filter(([member]) => member.lead === true).map(([member]) => member.bot)
+      const leads = members.filter(([member, , key]) => member.lead === true && position.get(key) !== undefined).map(([, , key]) => key)
       if (leads.length > 1) {
         report(name, 'members', `有 ${leads.length} 个成员标了 lead: true（${leads.join('、')}），一支队只能有一个队长`, '只在队长那一项保留 lead: true，其余的删掉这一行。')
       } else if (data.formation === '带队' && !leads.length && members.length) {
@@ -117,14 +194,15 @@ export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now =
         for (const side of ['from', 'to']) {
           const who = step[side]
           if (typeof who !== 'string' || who === YOU || position.has(who)) continue
-          report(name, `flow.${index}.${side}`, `flow 第 ${index + 1} 条的 ${side} 写的是 ${who}，它不是这支队的成员`, `改成 members 里某个成员的 slug；代表用户本人就写 ${YOU}。`)
+          report(name, `flow.${index}.${side}`, `flow 第 ${index + 1} 条的 ${side} 写的是 ${who}，它不是这支队的成员`, `改成 members 里某个成员的 ${openbot ? 'role' : 'bot'}；代表用户本人就写 ${YOU}。`)
         }
         if (typeof step.from === 'string' && step.from === step.to) {
           report(name, `flow.${index}`, `flow 第 ${index + 1} 条的 from 和 to 都是 ${step.from}，自己交给自己没有意义`, '改成两个不同的成员，或者删掉这一条。')
         }
       }
+      if (openbot) validateRoleSkills(squad, data, report)
     }
-    scan(name, squad.raw, report, { personalInfo: true })
+    scanFiles(squad.files, report, { personalInfo: true })
   }
   return { errors, warnings }
 }

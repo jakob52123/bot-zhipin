@@ -2,13 +2,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import YAML from 'yaml'
 import { ROOT } from '../../scripts/lib/load-bots.mjs'
 import { loadAllSquads, loadSquad, listSquadDirs } from '../../scripts/lib/load-squads.mjs'
 import { buildSquadModel, SQUAD_YAML_BYTES } from '../../scripts/lib/squad-model.mjs'
 import { validateSquads, YOU } from '../../scripts/lib/validate/squads.mjs'
 import { isPublicSquad } from '../../scripts/lib/public-bot.mjs'
+import { OPENBOT } from '../../scripts/lib/platform.mjs'
 
 const now = '2026-11-14T04:00:00Z'
 const shelf = ['lead-bot', 'second-bot', 'third-bot', 'fourth-bot', 'fifth-bot', 'sixth-bot', 'seventh-bot']
@@ -306,5 +307,143 @@ describe('读盘适配器', () => {
     expect(isPublicSquad(model(() => {}, 'other-folder'))).toBe(false)
     expect(isPublicSquad(buildSquadModel('test-squad', { raw: 'name: [坏' }))).toBe(false)
     expect(isPublicSquad(model((d) => { d.slug = 'Bad_Slug' }, 'Bad_Slug'))).toBe(false)
+  })
+})
+
+describe('OpenBot 小队与岗位技能', () => {
+  const openData = (update = () => {}) => {
+    const data = {
+      slug: 'dev-team', name: '开发专业团队', tagline: '五个人一起写代码', formation: '带队', origin: '原作者成套', platform: OPENBOT,
+      author: { name: '作者', github: 'someone' }, addedAt: '2026-11-10',
+      members: [
+        { role: 'dev-lead', name: '总管', title: '队长', does: '接需求并分工', engine: 'Claude Opus 5.5', face: { shape: 'squircle', color: '#ff6700' }, wear: '墨镜', permissions: ['本机文件'], lead: true },
+        { role: 'dev-coder', name: '程序员', title: '程序员', does: '写实现和单测', engine: 'GPT-6.2 Sol', face: { shape: 'capsule', color: '#00c972' }, wear: '墨镜', quotaCost: '中' },
+      ],
+      flow: [{ from: 'you', to: 'dev-lead', what: '一份需求' }, { from: 'dev-lead', to: 'dev-coder', what: '任务简报' }, { from: 'dev-coder', to: 'you', what: '做好的结果' }],
+      kickoff: '你是总管，程序员写代码，做完交给我。',
+      tryout: '做一个留言板：能发、能看，刷新还在。',
+    }
+    update(data)
+    return data
+  }
+  const skillText = (name, extra = '') => `---\nname: ${name}\ndescription: 说明这个岗位怎么接活和怎么交付\n---\n\n# ${name}\n\n接到任务后写出结果，再回报给用户。\n${extra}`
+  const writeTeam = (dir, data, roles = ['dev-lead', 'dev-coder'], extraFiles = {}) => {
+    const root = join(dir, data.slug)
+    mkdirSync(root, { recursive: true })
+    writeFileSync(join(root, 'squad.yaml'), YAML.stringify(data))
+    for (const role of roles) {
+      mkdirSync(join(root, 'skills', role), { recursive: true })
+      writeFileSync(join(root, 'skills', role, 'SKILL.md'), skillText(`${role} 岗位`))
+    }
+    for (const [rel, text] of Object.entries(extraFiles)) {
+      mkdirSync(join(root, dirname(rel)), { recursive: true })
+      writeFileSync(join(root, rel), text)
+    }
+    return loadSquad(data.slug, dir)
+  }
+  const checkTeam = (squad, options = {}) => validateSquads([squad], { botSlugs: [], now, ...options })
+
+  it('Grok 旧队和带技能的 OpenBot 新队都通过', () => {
+    const oldDir = temporary()
+    mkdirSync(join(oldDir, 'test-squad'), { recursive: true })
+    writeFileSync(join(oldDir, 'test-squad/squad.yaml'), YAML.stringify(base()))
+    const oldSquad = loadSquad('test-squad', oldDir)
+    expect(validateSquads([oldSquad], { botSlugs: shelf, now })).toEqual({ errors: [], warnings: [] })
+
+    const newDir = temporary()
+    expect(checkTeam(writeTeam(newDir, openData()))).toEqual({ errors: [], warnings: [] })
+  })
+  it('队级 wear、bot+role 混写、跨队混平台都拒绝', () => {
+    const dir = temporary()
+    const squad = writeTeam(dir, openData((data) => { data.wear = '墨镜'; data.members[1].bot = 'second-bot' }))
+    const errors = checkTeam(squad).errors
+    expect(errors.some((error) => error.where === 'wear')).toBe(true)
+    expect(errors.some((error) => error.problem.includes('同时写了 bot 和 role'))).toBe(true)
+
+    const mixed = temporary()
+    const mixedSquad = writeTeam(mixed, openData((data) => { delete data.platform; data.members = [data.members[0], { bot: 'second-bot', title: '帮手', does: '在本机整理文件' }] }), ['dev-lead'])
+    expect(checkTeam(mixedSquad).errors.some((error) => error.problem.includes('小队只能引用货架 Bot') || error.problem.includes('不在货架上'))).toBe(true)
+  })
+  it('岗位代号 you、重号、未知 flow 成员、缺 name/engine 都拒绝', () => {
+    const dir = temporary()
+    const squad = writeTeam(dir, openData((data) => {
+      data.members[1].role = 'dev-lead'
+      data.members[1].name = ''
+      delete data.members[0].engine
+      data.flow = [{ from: 'you', to: 'ghost', what: '一份需求' }]
+    }))
+    const errors = checkTeam(squad).errors
+    expect(errors.some((error) => error.problem.includes('写了两次'))).toBe(true)
+    expect(errors.some((error) => error.where === 'members.1.name')).toBe(true)
+    expect(errors.some((error) => error.where === 'members.0.engine')).toBe(true)
+    expect(errors.some((error) => error.where === 'flow.0.to' && error.problem.includes('不是这支队的成员'))).toBe(true)
+
+    const you = temporary()
+    const youSquad = writeTeam(you, openData((data) => { data.members[1].role = 'you' }))
+    expect(checkTeam(youSquad).errors.some((error) => error.problem.includes('不能当成员'))).toBe(true)
+  })
+  it('错误 wear、face 形状和颜色按字段报错', () => {
+    const dir = temporary()
+    const squad = writeTeam(dir, openData((data) => {
+      data.members[0].wear = '围巾'
+      data.members[1].face = { shape: 'not-a-shape', color: '#fff' }
+    }))
+    const errors = checkTeam(squad).errors
+    expect(errors.some((error) => error.where === 'members.0.wear')).toBe(true)
+    expect(errors.some((error) => error.where === 'members.1.face.shape')).toBe(true)
+    expect(errors.some((error) => error.where === 'members.1.face.color')).toBe(true)
+  })
+  it('OpenBot 岗位权限沿用平台语义：不收云电脑文件', () => {
+    const dir = temporary()
+    const squad = writeTeam(dir, openData((data) => { data.members[0].permissions = ['云电脑文件'] }))
+    expect(checkTeam(squad).errors.some((error) => error.where === 'members.0.permissions' && error.problem.includes('云电脑文件'))).toBe(true)
+  })
+  it('缺技能、多余文件、孤立目录和嵌套符号链接都按具体路径报错', () => {
+    const missingDir = temporary()
+    const missing = checkTeam(writeTeam(missingDir, openData(), ['dev-lead'])).errors
+    expect(missing.some((error) => error.file.endsWith('/skills/dev-coder/SKILL.md') && error.problem.includes('缺少 SKILL.md'))).toBe(true)
+
+    const extraDir = temporary()
+    const extra = checkTeam(writeTeam(extraDir, openData(), ['dev-lead', 'dev-coder'], {
+      'skills/dev-lead/notes.md': '多余文件',
+      'skills/orphan/SKILL.md': skillText('孤立岗位'),
+    })).errors
+    expect(extra.some((error) => error.file.endsWith('/skills/dev-lead/notes.md') && error.where === '多余文件')).toBe(true)
+    expect(extra.some((error) => error.file.endsWith('/skills/orphan') && error.problem.includes('孤立'))).toBe(true)
+
+    const linkDir = temporary()
+    const outside = join(temporary(), 'outside.md')
+    writeFileSync(outside, '外部文件')
+    writeTeam(linkDir, openData())
+    symlinkSync(outside, join(linkDir, 'dev-team/skills/dev-lead/link.md'))
+    const squad = loadSquad('dev-team', linkDir)
+    expect(squad.skillSymlinks).toEqual(['skills/dev-lead/link.md'])
+    expect(checkTeam(squad).errors.some((error) => error.file.endsWith('/skills/dev-lead/link.md') && error.where === '文件类型')).toBe(true)
+  })
+  it('frontmatter 名称只认 name，description 和正文都要非空', () => {
+    const dir = temporary()
+    writeTeam(dir, openData())
+    writeFileSync(join(dir, 'dev-team/skills/dev-lead/SKILL.md'), '---\nname: 总管\ndescription: \n---\n\n# 总管\n')
+    const squad = loadSquad('dev-team', dir)
+    const errors = checkTeam(squad).errors
+    expect(errors.some((error) => error.file.endsWith('/skills/dev-lead/SKILL.md') && error.where === 'frontmatter.description')).toBe(true)
+    expect(errors.some((error) => error.file.endsWith('/skills/dev-coder/SKILL.md'))).toBe(false)
+  })
+  it('技能里的假凭据报错、测试邮箱提醒，消息定位技能文件且脱敏', () => {
+    const dir = temporary()
+    const token = 'gh' + 'p_' + 'q'.repeat(36)
+    const email = 'tester' + '@' + 'company-domain.com'
+    writeTeam(dir, openData())
+    writeFileSync(join(dir, 'dev-team/skills/dev-lead/SKILL.md'), skillText('dev-lead 总管', `token: ${token}\n联系邮箱：${email}\n`))
+    const { errors, warnings } = checkTeam(loadSquad('dev-team', dir))
+    const secret = errors.find((error) => error.problem.includes('疑似密钥'))
+    const pii = warnings.find((warning) => warning.problem.includes('疑似邮箱'))
+    expect(secret).toBeTruthy()
+    expect(secret.file).toBe('squads/dev-team/skills/dev-lead/SKILL.md')
+    expect(pii).toBeTruthy()
+    expect(pii.file).toBe('squads/dev-team/skills/dev-lead/SKILL.md')
+    const printed = JSON.stringify([errors, warnings])
+    expect(printed).not.toContain(token)
+    expect(printed).not.toContain(email)
   })
 })

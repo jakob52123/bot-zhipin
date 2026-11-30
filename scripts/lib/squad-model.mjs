@@ -1,9 +1,12 @@
 // 与存储无关的小队和策展模型：只解析 YAML，不读盘。读盘在 load-squads.mjs、load-curation.mjs。
 import YAML from 'yaml'
 import { utf8Bytes } from './yaml-limits.mjs'
+import { parseFrontmatter } from './bot-model.mjs'
 
 export const SQUAD_YAML_BYTES = 16 * 1024
 export const CURATION_YAML_BYTES = 64 * 1024
+// SKILL.md 按密钥扫描的同一条文本上限处理：超限不读进内存，交给校验器报错。
+export const SQUAD_SKILL_BYTES = 100 * 1024
 
 /** raw 为 null 表示文件不存在。allowEmpty：只有注释或空白的文件当成空映射。 */
 export function parseMapping(raw, limit, { allowEmpty = false } = {}) {
@@ -21,9 +24,29 @@ export function parseMapping(raw, limit, { allowEmpty = false } = {}) {
   return { data, yamlError: null, yamlTooLarge: false }
 }
 
-/** extras：文件夹里除 squad.yaml 以外的东西；symlinks：符号链接。两者都只用来报错。 */
-export function buildSquadModel(slug, { raw, extras = [], symlinks = [] }) {
-  return { slug, raw, ...parseMapping(raw, SQUAD_YAML_BYTES), extras: [...extras], symlinks: [...symlinks] }
+/**
+ * extras 是顶层多余文件，symlinks 是全部层级里的符号链接；skills 是 OpenBot 岗位逐一对应的技能模型。
+ * files 供密钥、隐私扫描复用；不传时只放 squad.yaml，保持纯内核的用法不变。
+ */
+export function buildSquadModel(slug, { raw, extras = [], symlinks = [], files, skills = [], skillExtras = [], skillSymlinks = [] }) {
+  const scanned = files ?? (raw === null ? [] : [{ path: 'squad.yaml', size: utf8Bytes(raw), text: raw }])
+  return {
+    slug, raw, ...parseMapping(raw, SQUAD_YAML_BYTES),
+    extras: [...extras], symlinks: [...symlinks],
+    skills: [...skills], skillExtras: [...skillExtras], skillSymlinks: [...skillSymlinks],
+    files: scanned.map((file) => ({ ...file })),
+  }
+}
+
+/** 岗位技能的纯模型：raw 为 null 表示缺文件或文件太大，frontmatter 用和 Bot 技能相同的解析器。 */
+export function buildSquadSkill(role, { raw = null, size = 0, tooLarge = false } = {}) {
+  const path = `skills/${role}/SKILL.md`
+  const parsed = raw === null ? { data: null, body: '', error: null } : parseFrontmatter(raw)
+  return {
+    role, path, exists: raw !== null, raw, size, tooLarge,
+    frontmatter: parsed.data, frontmatterError: parsed.error,
+    frontmatterTooLarge: parsed.tooLarge === true, body: parsed.body,
+  }
 }
 
 /** 策展文件不存在是正常情况（当空）：exists 为 false，data 是空映射。 */
