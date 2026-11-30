@@ -7,3 +7,10 @@
 .shade-glint + .shade-glint { opacity: .13; }
 /* 近乎纯黑的身体上：镜框描一圈亮边，看得出戴着 */
 :root:not(.dark) .bz-live-ink .shade-lens { stroke: rgba(255, 255, 255, .6); stroke-width: 3; }
+.bz-shades.shine .shade-glint { animation: bz-shine 620ms ease-out; }
+/* 扫的这一段全在镜片里面，不会画到脸上 */
+@keyframes bz-shine { 0% { opacity: 0; transform: translateX(-3px); } 30% { opacity: .95; } 65% { opacity: .6; transform: translateX(9px); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bz-shades.shine .shade-glint { animation: none; }
+  .shade-slide { opacity: 1; transform: none; }
+}
