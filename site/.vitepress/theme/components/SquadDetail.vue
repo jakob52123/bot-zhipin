@@ -1,5 +1,5 @@
 <!--
-  小队详情页：合影舞台 → 阵容 → 怎么配合 → 组队步骤 → 整队的代价 → 要知道的事。
+  小队详情页：合影舞台 → 参考片（写了才有）→ 阵容 → 怎么配合 → 组队步骤 → 整队的代价 → 要知道的事。
   squad 的字段见 scripts/lib/squad-summary.mjs；copy 是权限和额度的说明（和 Bot 详情页同一份），只放在 title 和读屏文本里。
   Grok Bot 没有批量导入：成员逐个导入，页面记住哪些已经点过（localStorage，键 bz-squad-<slug>）。
   OpenBot 的队没有导入：主按钮复制组队提示词，组队步骤就是两条消息（发给 OpenBot 的、发给队长的）。
@@ -8,6 +8,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import SquadLineup from './SquadLineup.vue'
 import SquadFlow from './SquadFlow.vue'
+import SquadReference from './SquadReference.vue'
 import BotName from './BotName.vue'
 import BotPortrait from './BotPortrait.vue'
 import SquadStill from './SquadStill.vue'
@@ -45,6 +46,8 @@ interface Squad {
   quota: { max: string | null; perMember: { bot: string; quotaCost: string }[] }
   permissions: { permission: string; bots: string[] }[]
   prerequisites: { bot: string; items: string[] }[]
+  /** 参考片：只有写了的 OpenBot 小队才有这个键 */
+  reference?: { video: string; poster: string; tags: string[]; lines: { at: number; time: string; en: string; zh: string }[] }
 }
 const props = withDefaults(defineProps<{ squad: Squad; copy?: { permissions: Record<string, string>; quota: Record<string, string> } }>(), {
   copy: () => ({ permissions: {}, quota: {} }),
@@ -198,6 +201,8 @@ onBeforeUnmount(() => {
         <a v-else class="bz-btn primary squad-start" data-testid="squad-start" href="#setup" @click.prevent="start"><BzIcon name="arrow-down" />{{ SQUAD_COPY.start }}</a>
       </div>
     </header>
+
+    <SquadReference v-if="squad.reference" :reference="squad.reference" />
 
     <!-- 阵容：一张编制表，一行一个成员。整行点进它自己的详情页；每行一个「导入」。OpenBot 的岗位没有详情页，右边是它用的模型。 -->
     <section class="squad-section" data-testid="squad-roster" aria-labelledby="squad-roster-title">

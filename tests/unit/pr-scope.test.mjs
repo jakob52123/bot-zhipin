@@ -163,6 +163,8 @@ it('小队和 Bot 可以放在同一个 PR 里', () => {
 it.each([
   'squads/my-squad/README.md',
   'squads/my-squad/assets/cover.png',
+  'squads/my-squad/media/ref.mp4',
+  'squads/my-squad/media/poster.jpg',
   'squads/my-squad/squad.yml',
   'squads/my-squad/nested/squad.yaml',
   'squads/squad.yaml',
@@ -180,6 +182,31 @@ it.each([
   expect(result.stderr).toContain(JSON.stringify(file))
   expect(result.stderr).toContain('投稿小队只能新增或修改 squads/<slug>/squad.yaml 这一个文件')
   expect(result.stderr).not.toContain('"squads/my-squad/squad.yaml"')
+})
+
+it.each(['A', 'M', 'D'])('外部 PR 只靠 squad.yaml 也不能增改删参考片：%s', (status) => {
+  const file = 'squads/my-squad/squad.yaml'
+  const reference = 'platform: OpenBot\nreference: {video: ref.mp4, poster: poster.jpg}\n'
+  if (status !== 'A') {
+    put(file, squadYaml(reference))
+    commit()
+  }
+  if (status === 'D') rmSync(join(directory, file))
+  else put(file, squadYaml(status === 'M' ? '' : reference))
+  commit()
+  const result = check()
+  expect(result.status).toBe(1)
+  expect(result.stderr).toContain('reference 参考片只由维护者收录或修改')
+  expect(check('OWNER').status).toBe(0)
+})
+
+it('外部 PR 给已上架小队新增 reference 也失败', () => {
+  const file = 'squads/my-squad/squad.yaml'
+  put(file, squadYaml())
+  commit()
+  put(file, squadYaml('reference: null\n'))
+  commit()
+  expect(check().stderr).toContain('reference 参考片只由维护者收录或修改')
 })
 
 it('策展文件只有维护者能动：贡献者新增、修改、删除都被拦下，维护者放行', () => {
