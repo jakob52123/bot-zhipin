@@ -1,10 +1,12 @@
-// Node 读取适配器：读 squads/<slug>/squad.yaml 和 OpenBot 岗位技能，不跟随任何一层符号链接。
+// Node 读取适配器：读小队 YAML、OpenBot 岗位技能和参考片文件头，不跟随符号链接。
 // 解析和校验由纯内核完成。
-import { lstatSync, readdirSync, readFileSync } from 'node:fs'
+import { closeSync, constants, lstatSync, openSync, readSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { BOTS_DIR, ROOT } from './load-bots.mjs'
 import { OPENBOT, platformOf } from './platform.mjs'
 import { buildSquadModel, buildSquadSkill, parseMapping, SQUAD_SKILL_BYTES, SQUAD_YAML_BYTES } from './squad-model.mjs'
+import { SQUAD_MEDIA_LIMIT } from './squad-reference.mjs'
+import { imageFormat } from './validate/images.mjs'
 
 /**
  * 小队目录：SQUADS_DIR 指定了就用它；否则取 Bot 目录的兄弟目录 <上级>/squads。
@@ -23,7 +25,6 @@ export function listSquadDirs(squadsDir = SQUADS_DIR) {
 }
 
 const byName = (a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0
-const unreadable = (stat) => !stat || stat.isSymbolicLink()
 
 /**
  * 多余层级里的符号链接也要逐层记下来，不能因为已经判成多余文件就漏掉。
@@ -97,6 +98,36 @@ export function scanSquadSkills(dir, roles) {
   return result
 }
 
+function mediaFormat(path, size) {
+  const head = Buffer.alloc(64)
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+  let bytes
+  try { bytes = head.subarray(0, readSync(fd, head, 0, head.length, 0)) } finally { closeSync(fd) }
+  if (imageFormat(bytes) === 'jpeg') return 'jpeg'
+  if (bytes.length < 16 || bytes.toString('latin1', 4, 8) !== 'ftyp') return null
+  const boxSize = bytes.readUInt32BE(0)
+  if (boxSize < 16 || boxSize > size || boxSize % 4 !== 0) return null
+  // ISO BMFF 同时装 MP4、AVIF、QuickTime 等；只认常用的 MP4 品牌，不只看 ftyp 四字节。
+  const mp4Brand = /^(?:isom|iso[0-9]|mp4[12]|avc1|dash|M4V |MSNV)$/
+  if (mp4Brand.test(bytes.toString('latin1', 8, 12))) return 'mp4'
+  for (let at = 16; at + 4 <= Math.min(boxSize, bytes.length); at += 4) {
+    if (mp4Brand.test(bytes.toString('latin1', at, at + 4))) return 'mp4'
+  }
+  return null
+}
+
+function scanSquadMedia(dir, reference) {
+  return readdirSync(dir).sort().map((name) => {
+    const path = join(dir, name)
+    const stat = lstatSync(path, { throwIfNoEntry: false })
+    const isFile = stat?.isFile() === true
+    const size = stat?.size ?? 0
+    const field = ['video', 'poster'].find((key) => reference?.[key] === name)
+    const format = isFile && field && size <= SQUAD_MEDIA_LIMIT[field] ? mediaFormat(path, size) : null
+    return { name, isFile, size, format, symlink: stat?.isSymbolicLink() === true }
+  })
+}
+
 export function loadSquad(slug, squadsDir = SQUADS_DIR) {
   const dir = join(squadsDir, slug), yamlPath = join(dir, 'squad.yaml')
   const base = { dir, yamlPath, rel: `squads/${slug}`, yamlRel: `squads/${slug}/squad.yaml` }
@@ -111,7 +142,7 @@ export function loadSquad(slug, squadsDir = SQUADS_DIR) {
   // 超限文件不读进内存：给一个刚好超限的占位，让内核报「文件太大」。
   else if (yamlStat?.isFile()) raw = yamlStat.size > SQUAD_YAML_BYTES ? ' '.repeat(SQUAD_YAML_BYTES + 1) : readFileSync(yamlPath, 'utf8')
 
-  let skillsDir = false, roles = []
+  let skillsDir = false, roles = [], media = null
   const parsed = parseMapping(raw, SQUAD_YAML_BYTES)
   if (platformOf(parsed.data) === OPENBOT && Array.isArray(parsed.data?.members)) {
     roles = parsed.data.members.map((member) => member?.role).filter((role) => typeof role === 'string')
@@ -123,11 +154,13 @@ export function loadSquad(slug, squadsDir = SQUADS_DIR) {
     else if (name === 'squad.yaml' && stat.isFile()) {
       if (raw !== null) files.push({ path: 'squad.yaml', size: stat.size, text: raw })
     } else if (name === 'skills' && stat.isDirectory() && platformOf(parsed.data) === OPENBOT) skillsDir = true
-    else extras.push(name)
+    else if (name === 'media' && stat.isDirectory()) {
+      media = scanSquadMedia(join(dir, name), platformOf(parsed.data) === OPENBOT ? parsed.data.reference : null)
+    } else extras.push(name)
   }
   const scanned = skillsDir ? scanSquadSkills(dir, roles) : { skills: [], extras: [], symlinks: [], files: [] }
   const model = buildSquadModel(slug, {
-    raw, extras, symlinks,
+    raw, extras, symlinks, media,
     skills: scanned.skills, skillExtras: scanned.extras, skillSymlinks: scanned.symlinks,
     files: [...files, ...scanned.files],
   })

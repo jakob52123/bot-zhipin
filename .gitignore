@@ -4,6 +4,7 @@ site/.vitepress/cache/
 site/public/bot-assets/
 site/public/media/
 site/public/squad-skills/
+site/public/squad-media/
 .wrangler/
 .dev.vars
 .env
