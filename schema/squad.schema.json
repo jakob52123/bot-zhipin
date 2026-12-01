@@ -153,6 +153,38 @@
       "maxItems": 6,
       "items": { "type": "string", "minLength": 4, "maxLength": 120 }
     },
+    "reference": {
+      "description": "可选参考片；只由维护者给 OpenBot 小队收录。视频和封面放 media/，台词按秒严格递增。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["video", "poster", "tags", "lines"],
+      "properties": {
+        "video": { "description": "以 .mp4 结尾的文件名，不写目录或链接", "type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*\\.mp4$" },
+        "poster": { "description": "以 .jpg 结尾的文件名，不写目录或链接", "type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*\\.jpg$" },
+        "tags": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 24, "pattern": "\\S" }
+        },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "en", "zh"],
+            "properties": {
+              "at": { "description": "台词起点，单位秒，允许 0 到 600", "type": "number", "minimum": 0, "maximum": 600 },
+              "en": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "\\S" },
+              "zh": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "\\S" }
+            }
+          }
+        }
+      }
+    },
     "missing": {
       "description": "原套装里有、本站没收的成员（可选）",
       "type": "array",
@@ -175,7 +207,7 @@
         "required": ["platform"]
       },
       "then": { "properties": { "members": { "items": { "required": ["role"], "properties": { "bot": { "not": { "type": "string" } } } } } } },
-      "else": { "properties": { "members": { "items": { "required": ["bot"], "properties": { "role": { "not": { "type": "string" } } } } } } }
+      "else": { "properties": { "reference": false, "members": { "items": { "required": ["bot"], "properties": { "role": { "not": { "type": "string" } } } } } } }
     }
   ]
 }

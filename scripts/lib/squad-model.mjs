@@ -26,13 +26,13 @@ export function parseMapping(raw, limit, { allowEmpty = false } = {}) {
 
 /**
  * extras 是顶层多余文件，symlinks 是全部层级里的符号链接；skills 是 OpenBot 岗位逐一对应的技能模型。
- * files 供密钥、隐私扫描复用；不传时只放 squad.yaml，保持纯内核的用法不变。
+ * files 供密钥、隐私扫描复用；不传时只放 squad.yaml。media 为 null 表示无目录，否则是该目录的条目。
  */
-export function buildSquadModel(slug, { raw, extras = [], symlinks = [], files, skills = [], skillExtras = [], skillSymlinks = [] }) {
+export function buildSquadModel(slug, { raw, extras = [], symlinks = [], files, skills = [], skillExtras = [], skillSymlinks = [], media = null }) {
   const scanned = files ?? (raw === null ? [] : [{ path: 'squad.yaml', size: utf8Bytes(raw), text: raw }])
   return {
     slug, raw, ...parseMapping(raw, SQUAD_YAML_BYTES),
-    extras: [...extras], symlinks: [...symlinks],
+    extras: [...extras], symlinks: [...symlinks], media: media?.map((file) => ({ ...file })) ?? null,
     skills: [...skills], skillExtras: [...skillExtras], skillSymlinks: [...skillSymlinks],
     files: scanned.map((file) => ({ ...file })),
   }

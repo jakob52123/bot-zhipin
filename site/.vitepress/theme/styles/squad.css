@@ -9,6 +9,13 @@
   --bz-photo-shadow: rgba(20, 20, 24, .26);
   --bz-photo-ring: #f7f6f3;
   --bz-flow-line: color-mix(in srgb, var(--bz-text-3) 62%, transparent);
+  /* 参考片：叠在画面上的东西，两种主题一样 */
+  --bz-ref-screen: #000;
+  --bz-ref-play: rgba(255, 255, 255, .92);
+  --bz-ref-play-fg: #141418;
+  --bz-ref-play-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+  --bz-ref-track: rgba(255, 255, 255, .28);
+  --bz-ref-bar: #fff;
 }
 .dark {
   --bz-photo-bg: rgba(255, 255, 255, .025);
@@ -142,6 +149,43 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 .squad-section:focus, .shelf-page .squad-section:focus-visible { outline: none; }
 .squad-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--bz-sp-4); margin-bottom: var(--bz-sp-5); }
 .squad-section-head h2 { font-family: var(--bz-font-display); font-size: var(--bz-fs-h3); line-height: var(--bz-lh-h3); font-weight: 600; letter-spacing: -.01em; }
+
+/* ---------- 4a. 参考片（SquadReference）：左边竖屏视频，右边按秒的台词 ---------- */
+.ref-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.ref-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--bz-sp-6); align-items: stretch; }
+.ref-video { position: relative; aspect-ratio: 480 / 854; border-radius: var(--bz-r-panel); box-shadow: var(--bz-shadow-card); }
+/* 裁圆角的是画面这一层，按钮的焦点框在外面，不会被裁掉 */
+.ref-screen { position: absolute; inset: 0; overflow: hidden; border: 1px solid var(--bz-hairline); border-radius: inherit; background: var(--bz-ref-screen); }
+.ref-screen video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ref-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--bz-ref-track); }
+.ref-bar i { display: block; height: 100%; background: var(--bz-ref-bar); transform-origin: left; }
+.ref-toggle { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ref-play {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--bz-ref-play); color: var(--bz-ref-play-fg); box-shadow: var(--bz-ref-play-shadow);
+  transition: opacity var(--bz-dur) var(--bz-ease), transform var(--bz-dur) var(--bz-ease);
+}
+.ref-play svg { margin-left: 2px; fill: currentColor; stroke: none; }
+.ref-video.is-playing .ref-play { opacity: 0; transform: scale(.8); }
+.ref-lines { display: flex; flex-direction: column; justify-content: space-between; margin: 0; padding: 0; border-left: 1px solid var(--bz-border); list-style: none; }
+.ref-lines > li { display: flex; flex: 1; }
+.ref-line {
+  position: relative; display: flex; gap: var(--bz-sp-4); align-items: center; width: 100%; padding: var(--bz-sp-3) var(--bz-sp-5); border: 0; background: none;
+  color: var(--bz-text-3); font: inherit; text-align: left; cursor: pointer; transition: color var(--bz-dur) var(--bz-ease);
+}
+/* 正播到的那句：压在竖线上的一截点亮 */
+.ref-line::before {
+  content: ''; position: absolute; left: -1px; top: 14%; bottom: 14%; width: 2px; border-radius: 2px; background: var(--bz-ink);
+  transform: scaleY(0); transition: transform var(--bz-dur-slow) var(--bz-ease);
+}
+.ref-line.on { color: var(--bz-ink); }
+.ref-line.on::before { transform: scaleY(1); }
+.ref-time { flex: none; min-width: 34px; font-size: var(--bz-fs-sm); font-variant-numeric: tabular-nums; }
+.ref-words { min-width: 0; }
+.ref-en { display: block; font-size: var(--bz-fs-title); line-height: 1.5; font-weight: 500; overflow-wrap: break-word; }
+.ref-zh { display: block; margin-top: 4px; font-size: var(--bz-fs-sm); line-height: 1.6; color: var(--bz-text-3); }
+@media (hover: hover) {
+  .ref-line:hover { color: var(--bz-ink); }
+}
 
 /* ---------- 5. 阵容：一张编制表 ---------- */
 .roster { margin: 0; padding: 0; list-style: none; border: 1px solid var(--bz-hairline); border-radius: var(--bz-r-card); background: var(--bz-surface-1); box-shadow: var(--bz-highlight); }
@@ -356,6 +400,10 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
   .squad-intro { flex-direction: column; align-items: stretch; gap: var(--bz-sp-5); margin-top: var(--bz-sp-5); }
   .squad-byline { flex-basis: 100%; margin-left: 0; }
   .squad-section { margin-top: var(--bz-sp-5); padding-top: var(--bz-sp-5); }
+  .ref-grid { grid-template-columns: minmax(0, 1fr); gap: var(--bz-sp-4); }
+  .ref-video { width: min(280px, 72vw); margin: 0 auto; }
+  .ref-line { padding: var(--bz-sp-3) var(--bz-sp-4); }
+  .ref-en { font-size: var(--bz-fs-body); }
   .roster-row { grid-template-areas: "tile who" "tile does" ". import"; grid-template-columns: 48px minmax(0, 1fr); column-gap: var(--bz-sp-3); padding: var(--bz-sp-4) var(--bz-sp-3); }
   .roster-import, .roster-engine { justify-self: start; margin-top: var(--bz-sp-3); }
   .roster-engine { margin-top: var(--bz-sp-2); }
@@ -371,6 +419,7 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 @media (prefers-reduced-motion: reduce) {
   .photo-hop.is-hopping { animation: none !important; }
   .flow-dot { animation: none !important; visibility: hidden; }
+  .ref-play, .ref-line, .ref-line::before { transition: none !important; }
 }
 
 /* 小队页作者行：有 GitHub 的作者名前面一颗小头像（决策 77） */

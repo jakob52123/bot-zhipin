@@ -89,6 +89,17 @@ export function checkPrScope({ base, head, association, prAuthor = '', appBots =
       continue
     }
     if (file !== `bots/${slug}/bot.yaml` && file !== `squads/${slug}/squad.yaml`) continue
+    if (file.startsWith('squads/')) {
+      try {
+        // 即使提交里只有 YAML，也不能加参考片或替换现有参考片的台词/文件。
+        const revisions = [status === 'A' ? null : baseCommit, status === 'D' ? null : headCommit]
+        if (revisions.some((commit) => commit && Object.hasOwn(readEntry(commit, file), 'reference'))) {
+          errors.push(`${file}：reference 参考片只由维护者收录或修改，外部投稿不能改含 reference 的小队。`)
+        }
+      } catch {
+        errors.push(`${file}：无法检查 reference；请使用合法的 YAML 映射。`)
+      }
+    }
     if (status === 'A' && verifyNewAuthor) checkNewAuthor(headCommit, file, prAuthor, errors)
     // 已上架的 Bot 和小队：上架日期和投稿人账号都不能改。
     if (status !== 'A' && status !== 'D') {

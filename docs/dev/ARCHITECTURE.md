@@ -32,6 +32,7 @@
 | `site/.vitepress/data/` | 数据加载器：`bots.data`（列表数据：Bot 摘要 + 装饰，不带 `about` 全文）、`squads.data`（小队摘要）、`curation.data`（策展）；三份都由 `bots.mjs` 的 `shelfData()` 一次算出，保证对得上 | 维护者 |
 | `site/squads/[slug].md` + `[slug].paths.mjs` | 小队页的动态路由 `/squads/<slug>` | 维护者 |
 | `site/authors/[login].md` + `[login].paths.mjs` | 作者主页的动态路由 `/authors/<login>`，按小写 GitHub 登录名汇集 Bot 和小队 | 维护者 |
+| `site/.vitepress/theme/components/SquadReference.vue` | 小队页的「参考片」：竖屏视频和按秒跳播的台词；小队写了 `reference` 才有 | 维护者 |
 | `site/.vitepress/theme/components/SquadDetail.vue` | 展示成员、分工和交接；支持逐个导入并在本机记录点过哪些成员，展示接线步骤、可复制的组队口令和组队后的第一句话 | 维护者 |
 | `site/.vitepress/theme/vendor/bloub/` | 第三方 MIT 头像引擎，**不要改** | 只能整体升级 |
 | `site/.vitepress/theme/live/` | 单 rAF 时钟 clock.ts、视线 gaze.ts、帧与反应接线；离屏/隐藏/减少动效暂停 | 维护者 |

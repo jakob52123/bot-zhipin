@@ -13,6 +13,8 @@
 
 `tests/fixtures/dev-team/` 是另一支示例小队：OpenBot 的，五个岗位各带一份示例技能，其中验收员不戴墨镜。它不在 `squads/` 里，上面几条测试数到的队数不变；只有 `tests/e2e/dev-team.spec.mjs` 用它：把示例数据复制到临时目录，加上这支队，再给两只示例 Bot 戴上墨镜，单独构建一份网站来测。
 
+`tests/fixtures/squad-reference/tiny.webm` 是 20 秒的测试图样，没有声音内容：`tests/e2e/squad-reference.spec.mjs` 用它顶替 H.264 的参考片，因为 Playwright 自带的 Chromium 放不了 H.264。
+
 用法：设置环境变量 `BOTS_DIR=tests/fixtures/bots`，校验器、构建和本地预览就会读这里而不是 `bots/`；
 小队和策展会自动跟着取它的兄弟目录（`tests/fixtures/squads`、`tests/fixtures/curation/shelf.yaml`），不用另外设。
 要单独指定，用 `SQUADS_DIR`、`CURATION_FILE`。例如 `BOTS_DIR=tests/fixtures/bots npm run dev:full`。
