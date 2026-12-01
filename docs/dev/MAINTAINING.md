@@ -73,15 +73,18 @@ fork PR 只要改了 `bots/<slug>/`、`squads/<slug>/squad.yaml` 以外的任何
 ```text
 squads/<slug>/squad.yaml
 squads/<slug>/skills/<岗位>/SKILL.md     # 一个岗位一份，不多不少
+squads/<slug>/media/<文件名>.mp4         # 可选参考片，和 YAML 的 reference 对应
+squads/<slug>/media/<文件名>.jpg         # 参考片封面
 ```
 
 1. `squad.yaml` 写 `platform: OpenBot`。成员写 `role`（队内短名，`flow` 用它），不写 `bot`；必填 `name`、`title`、`does`、`engine`（模型名），可选 `face`（形状和颜色）、`wear: 墨镜`、`quotaCost`、`permissions`、`prerequisites`、`lead`。不写 `kickoff`：组队提示词构建时按成员生成。文件权限用「本机文件」。
 2. 岗位的脸写在这里，**不要**写进 `site/.vitepress/data/faces.json`（那里只放官方脸）。
 3. 技能是公开的，逐份读一遍正文：不能有密钥、账号和别名、本机路径、内部链接、Agent 编号、别人的隐私。机器会扫密钥（报错）和疑似隐私（提醒），扫不出的靠人。`SKILL.md` 的 `name` 会出现在组队提示词里，和提示词对得上。
-4. `npm run check` 通过后看一遍 `/squads/<slug>`：没有「导入」和模板链接，模型逐行对得上，「复制组队提示词」和第一步是同一段，五个地址在构建产物的 `squad-skills/` 里都有、和源文件一字不差。
-5. 合并上线后打开每个 `https://bot.jiachengbo.com/squad-skills/<slug>/<岗位>/SKILL.md` 核对全文；有条件的话在一台 OpenBot 上照提示词真建一遍。
-6. 组队提示词的写法（`scripts/lib/squad-prompt.mjs`）改动前先问用户。
-7. 首页球池只给 `dev-team` 留名额（`HeroBallpit.vue` 的 `ROLE_SQUAD`）；这支队改名或下架，五个名额自动还给货架。
+4. 有权公开的参考片才写 `reference: { video, poster, tags, lines }`（决策 81）。`video`、`poster` 只填文件名：小写字母、数字、短横线，分别以 `.mp4`、`.jpg` 结尾；`media/` 只放这两个真实文件（最多 5,000,000 / 512,000 字节）。`lines` 各条写 `at`（秒，0–600 且严格递增）、`en`、`zh`，页面上的秒数向下取整。没写 `reference` 就不要建 `media/`；外部投稿不能加这个字段或改含参考片的小队。
+5. `npm run check` 通过后看一遍 `/squads/<slug>`：没有「导入」和模板链接，模型逐行对得上，「复制组队提示词」和第一步是同一段，每个岗位的地址在构建产物的 `squad-skills/` 里都有、和源文件一字不差。参考片发布到 `/squad-media/<slug>/<文件名>`，原字节复制，不转码；在 `wrangler pages dev` 核对 MP4 的 `Range: bytes=0-99` 返回 `206`，并用真浏览器检查播放、点台词跳转。
+6. 合并上线后打开每个 `https://bot.jiachengbo.com/squad-skills/<slug>/<岗位>/SKILL.md` 核对全文；有条件的话在一台 OpenBot 上照提示词真建一遍。
+7. 组队提示词的写法（`scripts/lib/squad-prompt.mjs`）改动前先问用户。
+8. 首页球池只给 `dev-team` 留名额（`HeroBallpit.vue` 的 `ROLE_SQUAD`）；这支队改名或下架，五个名额自动还给货架。
 
 货架上的 Bot 也能戴墨镜：`bot.yaml` 写 `wear: 墨镜`。只有写了的那只戴，它走到哪都戴；有自定义头像图片的会改成画脸。别给别人的 Bot 加，先问作者。
 

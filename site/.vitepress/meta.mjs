@@ -150,6 +150,10 @@ export const SQUAD_COPY = {
   count: (n) => `${n} 个 Bot`,
   recruit: '投稿小队',
   start: '开始组队',
+  reference: '参考片',
+  // 只给读屏：参考片画面上那颗按钮的名字
+  referencePlay: '播放参考片',
+  referencePause: '暂停参考片',
   roster: '阵容',
   flow: '怎么配合',
   setup: '组队步骤',

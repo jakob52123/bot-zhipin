@@ -5,6 +5,7 @@ import { ACCOUNT_PERMISSIONS, SELF_RUNNING_PERMISSION } from './bot-summary.mjs'
 import { OPENBOT, platformOf } from './platform.mjs'
 import { squadSkillUrl } from './squad-skill-path.mjs'
 import { buildSquadPrompt } from './squad-prompt.mjs'
+import { referenceSummary } from './squad-reference.mjs'
 
 const text = (value) => typeof value === 'string' && value ? value : null
 const texts = (value) => Array.isArray(value) ? value.filter((item) => typeof item === 'string' && item) : []
@@ -98,6 +99,9 @@ export function summarizeSquad(squad, { bots, enums }) {
     detailUrl: `/squads/${squad.slug}`,
   }
   // OpenBot 的完整组队口令比 squad.yaml 的 500 字上限长，按摘要现场生成。
-  if (openbot) result.kickoff = buildSquadPrompt(result)
+  if (openbot) {
+    result.kickoff = buildSquadPrompt(result)
+    if (data.reference) result.reference = referenceSummary(squad.slug, data.reference)
+  }
   return result
 }

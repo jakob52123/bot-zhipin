@@ -3,7 +3,8 @@
 // 以及 squad-slugs.json（全部小队 slug），小队页的下架兜底（functions/squads/[slug].ts）靠它；
 // prompt-slugs.json、skill-slugs.json 同理，给 functions/prompts/[slug].ts、functions/skills/[slug].ts 用。
 // authors.json 是头像转发接口和作者页下架兜底共用的作者白名单。
-// bot-assets、api-data 和 media 都是生成物，已 gitignore；每次 dev / build 前重建。
+// squad-media 清单给 Pages Function，参考片文件用 /squad-media/<slug>/<文件名> 引用。
+// bot-assets、api-data 和各媒体目录都是生成物，已 gitignore；每次 dev / build 前重建。
 import { copyFileSync, lstatSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -17,6 +18,7 @@ import { buildAuthors } from './lib/authors.mjs'
 import { isPublicBot, isPublicSquad } from './lib/public-bot.mjs'
 import { OPENBOT, platformOf } from './lib/platform.mjs'
 import { publishSquadSkills, SQUAD_SKILLS_DIR } from './lib/squad-skills.mjs'
+import { publishSquadMedia } from './lib/squad-media.mjs'
 import { loadAllSquads, squadsDirFor } from './lib/load-squads.mjs'
 import { promptsDirFor, skillsDirFor, loadEntries } from './lib/load-prompts-skills.mjs'
 import { syncMedia } from './lib/media-assets.mjs'
@@ -37,17 +39,19 @@ function safeFile(root, file) {
 
 export function syncAssets({
   botsDir = BOTS_DIR, squadsDir = squadsDirFor(botsDir), promptsDir = promptsDirFor(botsDir), skillsDir = skillsDirFor(botsDir),
-  out = OUT, apiData = API_DATA,
+  out = OUT, apiData = API_DATA, squadMediaOut = resolve(out, '../squad-media'),
 } = {}) {
   const bots = loadAllBots(botsDir).filter(isPublicBot)
-  // 先校验小队、发布岗位技能：YAML 写坏时在这里直接抛，公开产物（bot-assets、api-data、squad-skills）一个字都不写。
-  const published = publishSquadSkills({
-    botsDir, squadsDir, out: join(ROOT, SQUAD_SKILLS_DIR),
-    botSlugs: bots.map((bot) => bot.data.slug),
+  // 小队校验失败就抛，不更新任何公开产物。
+  const squadOptions = {
+    squadsDir, botSlugs: bots.map((bot) => bot.data.slug),
     openbotSlugs: bots.filter((bot) => platformOf(bot.data) === OPENBOT).map((bot) => bot.data.slug),
-  })
+  }
+  const published = publishSquadSkills({ ...squadOptions, botsDir, out: join(ROOT, SQUAD_SKILLS_DIR) })
+  const mediaManifest = publishSquadMedia({ ...squadOptions, out: squadMediaOut })
   rmSync(out, { recursive: true, force: true })
   mkdirSync(apiData, { recursive: true })
+  writeFileSync(join(apiData, 'squad-media.json'), JSON.stringify(mediaManifest) + '\n')
   writeFileSync(join(apiData, 'slugs.json'), JSON.stringify(bots.map((b) => b.slug)) + '\n')
   // 和网站生成页面用同一个口径（shelfData），清单里有的小队才有页面。
   const models = loadAllSquads(squadsDir)
@@ -96,10 +100,10 @@ export function syncAssets({
       n++
     }
   }
-  return { bots: bots.length, squads: squads.length, prompts: slugsByKind.prompt.length, skills: slugsByKind.skill.length, images: n, squadSkillFiles: published.files }
+  return { bots: bots.length, squads: squads.length, prompts: slugsByKind.prompt.length, skills: slugsByKind.skill.length, images: n, squadSkillFiles: published.files, squadMediaFiles: Object.keys(mediaManifest).length }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const { bots, squads, prompts, skills, images, squadSkillFiles } = syncAssets()
-  console.log(`[sync-assets] ${bots} 个 Bot、${squads} 支小队、${prompts} 条 Prompt、${skills} 个 Skill；已复制 ${images} 个图片文件到 site/public/bot-assets/、${squadSkillFiles} 份岗位技能到 site/public/squad-skills/，已写 site/public/api-data/ 下的 slugs.json、squad-slugs.json、prompt-slugs.json、skill-slugs.json、authors.json`)
+  const { bots, squads, prompts, skills, images, squadSkillFiles, squadMediaFiles } = syncAssets()
+  console.log(`[sync-assets] ${bots} 个 Bot、${squads} 支小队、${prompts} 条 Prompt、${skills} 个 Skill；已复制 ${images} 个图片文件到 site/public/bot-assets/、${squadSkillFiles} 份岗位技能到 site/public/squad-skills/、${squadMediaFiles} 个参考片文件到 site/public/squad-media/，已写 site/public/api-data/ 清单`)
 }

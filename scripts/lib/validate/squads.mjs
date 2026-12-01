@@ -6,6 +6,7 @@ import { validateDate } from './core.mjs'
 import { CLOUD_FILES, LOCAL_FILES, OPENBOT, platformOf } from '../platform.mjs'
 import { redact, scanSecrets } from './secrets.mjs'
 import { scanPersonalInfo } from './pii.mjs'
+import { SQUAD_MEDIA_LIMIT } from '../squad-reference.mjs'
 
 /** flow 里代表用户本人的写法；它不是成员，所以也不能拿来当成员的 slug。 */
 export const YOU = 'you'
@@ -105,6 +106,40 @@ function validateRoleSkills(squad, data, report) {
   }
 }
 
+function validateReference(squad, reference, openbot, report) {
+  const entries = squad.media
+  if (!isMap(reference) || !openbot) {
+    if (!openbot && reference !== undefined) report('squad.yaml', 'reference', '只允许维护者给 OpenBot 小队收录参考片', '从这个小队的 squad.yaml 移除 reference。')
+    if (entries != null) report('media', '多余目录', '只有写了 reference 的 OpenBot 小队可以放 media/', '删掉 media/；维护者收录参考片时在 squad.yaml 填写 reference。')
+    return
+  }
+  if (Array.isArray(reference.lines)) {
+    let previous = -Infinity
+    for (const [line, index] of rows(reference.lines)) {
+      if (!Number.isFinite(line.at)) continue // 类型和上下限由 schema 检查。
+      if (line.at <= previous) report('squad.yaml', `reference.lines.${index}.at`, '台词起点必须按秒严格递增', '按起点升序排列台词，且不要使用重复秒数。')
+      previous = line.at
+    }
+  }
+  const expected = new Set([reference.video, reference.poster])
+  const byName = new Map((entries ?? []).map((entry) => [entry.name, entry]))
+  for (const entry of byName.values()) {
+    const path = `media/${entry.name}`
+    if (entry.symlink) report(path, '文件类型', '参考片不允许符号链接', '换成真实的文件，或删除多余的链接。')
+    if (!expected.has(entry.name)) report(path, '多余文件', 'media/ 只允许 reference 指定的两份文件', '从 media/ 移除这个条目。')
+  }
+  for (const [field, format] of [['video', 'mp4'], ['poster', 'jpeg']]) {
+    const filename = reference[field]
+    const entry = byName.get(filename)
+    if (typeof filename !== 'string') continue // 白名单、扩展名和必填由 schema 检查。
+    if (!entry) report('squad.yaml', `reference.${field}`, 'media/ 中找不到声明的文件', '把对应文件放进这支小队的 media/，并核对文件名。')
+    else if (entry.symlink) continue // 已报链接。
+    else if (!entry.isFile) report(`media/${entry.name}`, '文件类型', '参考片和封面必须是真实文件', '换成真实文件，不能放目录或其他类型的条目。')
+    else if (entry.size > SQUAD_MEDIA_LIMIT[field]) report(`media/${entry.name}`, '文件大小', `超过 ${SQUAD_MEDIA_LIMIT[field]} 字节上限`, '换成符合大小限制的文件。')
+    else if (entry.format !== format) report(`media/${entry.name}`, '文件头', `文件头与扩展名要求的 ${format.toUpperCase()} 不符`, '使用真实的 MP4 或 JPEG，不要只改扩展名。')
+  }
+}
+
 /** squads 是 buildSquadModel 的结果；botSlugs 是货架上全部 Bot 的 slug。 */
 export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now = new Date() } = {}) {
   const errors = [], warnings = []
@@ -123,12 +158,12 @@ export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now =
     })
     for (const link of squad.symlinks ?? []) {
       report(link, '文件类型', '不允许符号链接（文件或目录）', openbot
-        ? '删除符号链接；OpenBot 小队里只放真实的 squad.yaml 和 skills/<role>/SKILL.md。'
+        ? '删除符号链接；只放真实的 squad.yaml、skills/<role>/SKILL.md 和 reference 声明的 media 文件。'
         : '删除符号链接；小队文件夹里只放一个真实的 squad.yaml。')
     }
     if (parsed) {
       for (const extra of squad.extras ?? []) {
-        report(extra, '多余文件', openbot ? 'OpenBot 小队文件夹里只能有 squad.yaml 和 skills/' : '小队文件夹里只能有 squad.yaml 这一个文件', `删除 squads/${squad.slug}/${extra}；Bot 自己的文件放在 bots/<slug>/ 里。`)
+        report(extra, '多余文件', openbot ? 'OpenBot 小队文件夹里只能有 squad.yaml、skills/ 和按 reference 声明的 media/' : '小队文件夹里只能有 squad.yaml 这一个文件', `删除 squads/${squad.slug}/${extra}；Bot 自己的文件放在 bots/<slug>/ 里。`)
       }
       const data = squad.data
       reportSchemaErrors({
@@ -202,6 +237,7 @@ export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now =
         }
       }
       if (openbot) validateRoleSkills(squad, data, report)
+      validateReference(squad, data.reference, openbot, report)
     }
     scanFiles(squad.files, report, { personalInfo: true })
   }
