@@ -84,7 +84,7 @@ squads/<slug>/media/<文件名>.jpg         # 参考片封面
 5. `npm run check` 通过后看一遍 `/squads/<slug>`：没有「导入」和模板链接，模型逐行对得上，「复制组队提示词」和第一步是同一段，每个岗位的地址在构建产物的 `squad-skills/` 里都有、和源文件一字不差。参考片发布到 `/squad-media/<slug>/<文件名>`，原字节复制，不转码；在 `wrangler pages dev` 核对 MP4 的 `Range: bytes=0-99` 返回 `206`，并用真浏览器检查播放、点台词跳转。
 6. 合并上线后打开每个 `https://bot.jiachengbo.com/squad-skills/<slug>/<岗位>/SKILL.md` 核对全文；有条件的话在一台 OpenBot 上照提示词真建一遍。
 7. 组队提示词的写法（`scripts/lib/squad-prompt.mjs`）改动前先问用户。
-8. 首页球池只给 `dev-team` 留名额（`HeroBallpit.vue` 的 `ROLE_SQUAD`）；这支队改名或下架，五个名额自动还给货架。
+8. 首页球池只给 `dev-team` 留名额（`HeroBallpit.vue` 的 `ROLE_SQUAD`）；一个岗位占一个名额（现在六个）；这支队改名或下架，这些名额自动还给货架。
 
 货架上的 Bot 也能戴墨镜：`bot.yaml` 写 `wear: 墨镜`。只有写了的那只戴，它走到哪都戴；有自定义头像图片的会改成画脸。别给别人的 Bot 加，先问作者。
 
