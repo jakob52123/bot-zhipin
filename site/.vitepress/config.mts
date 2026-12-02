@@ -15,6 +15,11 @@ import { generateHeaders } from '../../scripts/gen-headers.mjs'
 import { skillMedia } from './skill-media.mjs'
 import { botWatch } from './bot-watch.mjs'
 import { fullName } from '../../scripts/lib/bot-name.mjs'
+import { OPENBOT } from '../../scripts/lib/platform.mjs'
+import { safeJsonLd, structuredData } from '../../scripts/lib/structured-data.mjs'
+import { sitemapItems } from '../../scripts/lib/sitemap.mjs'
+
+const builtAt = new Date()
 
 // 收录条目的网页标题：中文标题在前，原标题（Prompt 的 titleOriginal、Skill 的原名）放括号里。
 function entryHead(item: { title: string, purpose: string, titleOriginal?: string | null, name?: string }) {
@@ -30,7 +35,7 @@ function sharingHead(page: PageData): HeadConfig[] {
   const path = share.pagePath(page.relativePath)
   const url = share.absoluteUrl(path)
   // Bot 页的 frontmatter.title 已在 transformPageData 里换成新标题；没写标题的页面用站名兜底。
-  const title = path === '/' ? SITE.name : squad?.name ?? page.frontmatter.title ?? SITE.name
+  const title = squad?.name ?? page.frontmatter.title ?? SITE.name
   const description = page.description || SITE.tagline
   const image = bot ? share.ogImageUrl('bot', bot.slug, share.botOgInput(bot, faces))
     : squad ? share.ogImageUrl('squad', squad.slug, share.squadOgInput(squad, faces)) : siteImage
@@ -52,7 +57,12 @@ export default defineConfig({
   title: SITE.name,
   description: SITE.tagline,
   cleanUrls: true,
-  sitemap: { hostname: SITE.url },
+  // public/ 中的 SKILL.md 由 Vite 原样发布，不是 VitePress 文章。排除页面扫描不会影响复制静态资源。
+  srcExclude: ['public/**'],
+  sitemap: {
+    hostname: SITE.url,
+    transformItems: (items) => sitemapItems(items, { shelf: shelfData(), prompts: promptData(), skills: skillData(), builtAt }),
+  },
   // 静态图标给没有脚本、不支持 SVG 图标的环境兜底；脚本起来后由 theme/live/favicon.ts 接管。
   // 三个文件由 npm run gen:favicon 生成。.ico 写 sizes 是为了不让 Chrome 优先选它而放着 SVG 不用。
   head: [
@@ -91,8 +101,20 @@ export default defineConfig({
   },
   transformPageData(pageData) {
     if (pageData.relativePath === '404.md') return
+    const path = pageData.relativePath ? share.pagePath(pageData.relativePath) : ''
     const { bot, squad, author, entryJson } = pageData.params ?? {}
-    if (bot || squad) {
+    const entry = entryJson ? JSON.parse(entryJson) : undefined
+    const items = path === '/prompts/' ? promptData() : path === '/skills/' ? skillData() : []
+    if (share.SEO_LISTINGS.includes(path)) {
+      const seo = share.listingMetadata(path, {
+        grok: path === '/' ? shelfData().bots.filter((item) => item.platform !== OPENBOT).length : 0,
+        prompts: path === '/' ? promptData().length : path === '/prompts/' ? items.length : 0,
+        skills: path === '/' ? skillData().length : path === '/skills/' ? items.length : 0,
+      })!
+      pageData.title = pageData.frontmatter.title = seo.title
+      pageData.titleTemplate = pageData.frontmatter.titleTemplate = false
+      pageData.description = seo.description
+    } else if (bot || squad) {
       // Bot 详情页：「中文叫法（原名）怎么用、值不值得装」+ 一句话介绍接编辑点评第一句（规则在 share.mjs，决策 56）。
       // 小队页仍用队名和一句话介绍。
       pageData.title = bot ? share.botPageTitle(bot) : fullName(squad)
@@ -105,20 +127,22 @@ export default defineConfig({
       pageData.title = pageData.frontmatter.title = AUTHOR_COPY.pageTitle(author)
       pageData.description = AUTHOR_COPY.description(author)
       delete pageData.frontmatter.description
-    } else if (entryJson) {
-      const { title, description } = entryHead(JSON.parse(entryJson))
+    } else if (entry) {
+      const { title, description } = entryHead(entry)
       pageData.title = pageData.frontmatter.title = title
       pageData.description = description
       delete pageData.frontmatter.description
-    } else if (pageData.relativePath) {
-      pageData.description = pageData.relativePath === 'index.md' ? SITE.tagline : pageData.frontmatter.description || SITE.tagline
+    } else if (path) {
+      pageData.description = pageData.frontmatter.description || SITE.tagline
     } else return
+    const ld = path ? structuredData({ path, title: pageData.title || SITE.name, description: pageData.description, bot, squad, author, entry, items }) : null
 
-    // 写入 frontmatter.head，让客户端切换路由时也更新 canonical 和分享卡片。
+    // 写入 frontmatter.head，让 SSR 和客户端切换路由都得到正确的地址、分享卡片及结构化数据。
     pageData.frontmatter.head = [
       ...((pageData.frontmatter.head || []) as HeadConfig[]).filter(([tag, attrs]) => !(tag === 'meta' && attrs?.name === 'description')),
       ['meta', { name: 'description', content: pageData.description }],
       ...sharingHead(pageData),
+      ...(ld ? [['script', { type: 'application/ld+json', id: 'seo-json-ld' }, safeJsonLd(ld)] as HeadConfig] : []),
     ]
   },
   // VitePress 1.6.4 的 SSR 会过滤 frontmatter.head 中的 description。
