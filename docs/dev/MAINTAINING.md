@@ -115,6 +115,12 @@ squads/<slug>/media/<文件名>.jpg         # 参考片封面
 - **作者绑定**：D1 `bot_owners` 记录每个 slug 的作者数字 ID，网站首投成功时写入。要把一个 Bot 转给别人，在 D1 Console 改这一行。
 - 密钥在 Cloudflare：`GITHUB_APP_PRIVATE_KEY`、`OAUTH_CLIENT_SECRET`、`SESSION_SECRET`；原件在维护者本机 `~/.config/bot-zhipin/`。换 `SESSION_SECRET` 时先把旧值放进 `SESSION_SECRET_PREV`，24 小时后删掉。
 
+## 搜索和 AI索引
+
+- 首页和两库的搜索标题、描述在 `scripts/lib/share.mjs`。`scripts/lib/structured-data.mjs` 从原有公开摘要生成 JSON-LD；不写猜测的评分、价格、授权等。查构建目录 HTML 的 `<head>`：`application/ld+json` 能解析成 JSON；投稿页检查浏览器控制台，不得用放宽 CSP 来修报错。
+- `sitemap.xml` 的详情日期优先用内容里的上架／更新日期，缺少时查源文件最后一次 Git 提交；作者页用旗下已上架作品的最新日期。首页和两库用本次构建时间；没有 Git 历史也没有内容日期时用构建时间兜底。`site/public/` 文件只原样发布，例如 `/squad-skills/<队>/<岗位>/SKILL.md`，不要给它新建 Markdown 页面。`_headers` 用 [Pages 文档](https://developers.cloudflare.com/pages/configuration/headers/) 的绝对主机规则给 `bot-zhipin.pages.dev` 和 `:version.bot-zhipin.pages.dev` 的静态响应加 `X-Robots-Tag: noindex`，正式域不变。
+- IndexNow 由 GitHub 的「IndexNow 上线通知」工作流处理：仅本站 `main` 的推送，等正式域 `/api-data/build.json` 指向这一提交，并核对站点根的公开验证文件 `bot-zhipin-indexnow.txt`，再按正式 sitemap 推送。验证文件是 [IndexNow 协议](https://www.indexnow.org/documentation) 的公开信物，不是密钥；路径改动要同步 `scripts/indexnow.mjs`。PR、预览和本地不推。失败只记日志；先查正式部署标记、sitemap 和验证文件是否就绪，下次部署会重试。接收不代表搜索引擎已收录。
+
 ## 分享图
 
 构建日志出现「[分享图] 缺字」时，在维护机上安装 FontTools（`pip install fonttools==4.60.1`），确认 `pyftsubset` 和 `curl` 在 PATH 中，运行 `npm run gen:og-fonts`，重新构建核对，再将更新的字体子集纳入版本管理。只有这个手动命令会下载并校验字体，正常构建不需要 Python、系统中文字体或联网。若原版字体也没有这个字，更新子集不能补出字形，需要另选用字或字体。

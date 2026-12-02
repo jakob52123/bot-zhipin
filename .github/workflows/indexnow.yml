@@ -1,0 +1,30 @@
+name: IndexNow 上线通知
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# 新部署会重推全量 sitemap，无需给被替换的旧提交再发一次。
+concurrency:
+  group: indexnow-production
+  cancel-in-progress: true
+
+jobs:
+  indexnow:
+    if: github.repository == 'jakob52123/bot-zhipin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: 正式部署就绪后通知 IndexNow
+        continue-on-error: true
+        run: node scripts/indexnow.mjs
