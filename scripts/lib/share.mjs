@@ -28,11 +28,16 @@ export function pagePath(relativePath) {
   return path || '/'
 }
 
-/** 三个入口的搜索标题和描述；列表和详情的数量都取实际上架的数据。 */
+/**
+ * 三个入口的搜索标题和描述；列表和详情的数量都取实际上架的数据。
+ * 分享卡片（og:title、twitter:title）默认用 title；给了 shareTitle 就改用它。
+ * 首页的分享卡片只写站名：聊天软件的链接预览会把长标题折成两行（决策 82）。
+ */
 export const SEO_LISTINGS = ['/', '/prompts/', '/skills/']
 export function listingMetadata(path, { grok, prompts, skills }) {
   if (path === '/') return {
-    title: `${SITE.name}：中文 Grok Bot 模板、Prompt 和 Skills 货架`,
+    title: `${SITE.name}｜Grok Bot 模板、Prompt、Skills`,
+    shareTitle: SITE.name,
     description: `收录 ${grok} 个可一键导入的 Grok Bot 模板，标明权限、额度和国内可用性；另收 ${prompts} 条 Prompt 提示词和 ${skills} 个可用于 Claude Code、Codex 等工具的 Skills。`,
   }
   if (path === '/prompts/') return {
