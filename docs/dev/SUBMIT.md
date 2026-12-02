@@ -198,7 +198,7 @@ applyServerFields(botYamlText, { login, addedAt }) // → 新的 bot.yaml 文本
 12. `POST /git/commits`：`message` 是 `新增 Bot：<name>（网站投稿）` 或 `更新 Bot：<name>（网站投稿）`；`author = { name: login, email: '<id>+<login>@users.noreply.github.com' }`；`committer` 不填（默认是 App）；`parents: [mainHead]`。
 13. 分支 `refs/heads/submission/web-<id>-<slug>`：不存在就 `POST /git/refs` 建，存在就 `PATCH`（force）。分支名先过正则 `^submission/web-[1-9]\d{0,19}-[a-z0-9]+(?:-[a-z0-9]+)*$`。
 14. 查 head 为 `owner:<分支>` 的已开 PR：没有就建（`base: main`），有就更新标题和正文。PR 正文模板见 §3.7。
-15. GraphQL `enablePullRequestAutoMerge(input: { pullRequestId, mergeMethod: MERGE })`。失败不报错，`autoMerge: false` 并带一条 warning。
+15. GraphQL `enablePullRequestAutoMerge(input: { pullRequestId, mergeMethod: REBASE })`（变基合并，2026-12-02 起；之前是 `MERGE`）。投稿 PR 只有第 12 步那一个提交，变基后它直接接到 main 上，提交作者仍是投稿人的 noreply 邮箱；不会再生成作者是 App 的合并提交，App 也就不会出现在仓库贡献者里。仓库设置和 main 规则集都要允许变基合并。失败不报错，`autoMerge: false` 并带一条 warning。
 16. upsert `web_submissions`；`bot_owners` 在第 14 步 PR 成功后 upsert（失败不绑定，dryRun 不绑定）。
 17. 返回 200：`{ ok:true, slug, update, branch, pr: { number, url }, liveUrl: '<SITE.url>/bots/<slug>', autoMerge, warnings }`。`errors`/`warnings` 的条目一律是 `{ file, where, problem, fix }`。
 
@@ -217,7 +217,7 @@ GitHub 客户端（`functions/_lib/github.ts`）只导出上面用到的固定�
 - 真正刷新前扣全站 `status-gh`（每小时 600 次，按一次状态刷新计，不是每条 REST 调用计）。超预算返回缓存，即使已过期；无缓存返回 503 `github_error`，文案「状态暂时刷新不了，过一会儿再看」。失败或非投稿 PR 不缓存；普通 GitHub 故障仍用原 502 处理。缓存对外仍是 `Cache-Control: no-store`。
 - 判断规则：
   - 已关闭但没合并 → `closed`；
-  - 已合并：本部署 `build.json` 的 `commit` 与 merge 提交相同或在其后（`compare` 的 status 是 `identical` 或 `ahead`）→ `live`，否则 `merged`；
+  - 已合并：本部署 `build.json` 的 `commit` 与 PR 的 `merge_commit_sha`（变基合并时是 main 更新到的那个提交，即变基后的投稿提交）相同或在其后（`compare` 的 status 是 `identical` 或 `ahead`）→ `live`，否则 `merged`；
   - 没合并：`validate-and-build` 检查失败 → `failed`；还没结束 → `checking`；通过且有有效的 APPROVED → `approved`；否则 `waiting_review`。
 
 ### 3.7 PR 正文模板
@@ -230,7 +230,7 @@ GitHub 客户端（`functions/_lib/github.ts`）只导出上面用到的固定�
 - 提交作者记为投稿人，合并后计为贡献者。
 - 自动检查：校验器和密钥扫描在推送前已通过<，N 条提醒请复核>；构建以 validate-and-build 为准。
 - 投稿人已在投稿页勾选 CC BY 4.0 授权，并确认内容有权公开。
-- 已开启自动合并：批准且检查通过后自动用普通合并合入。
+- 已开启自动合并：批准且检查通过后自动用变基合并合入，不产生合并提交。
 
 ## 维护者核对（机器判断不了）
 
@@ -332,7 +332,7 @@ CREATE TABLE IF NOT EXISTS bot_owners (
 
 - `.github/workflows/announce-live.yml`：`on: push: branches: [main]`；权限 `contents: write`（删分支）、`pull-requests: write`、`issues: write`；签出默认分支的可信代码，运行 `node scripts/announce-live.mjs`，参数用 env 传入（`GH_TOKEN`、`SHA`、`REPO`、`SITE_URL`、`APP_BOT_LOGIN=${{ vars.SUBMIT_APP_BOT_LOGIN }}`）。并发组 `announce-live`，不取消进行中的运行。
 - 逻辑：
-  1. `GET /commits/{SHA}/pulls`，只处理同时满足以下条件的 PR：已合并到 main；head 分支匹配 `^submission/(web-\d+-[a-z0-9-]+|issue-\d+)$`；PR 作者是 `github-actions[bot]` 或 `APP_BOT_LOGIN`。
+  1. `GET /commits/{SHA}/pulls`（变基合并后的新提交同样查得到所属 PR，`merged_at` 有值），只处理同时满足以下条件的 PR：已合并到 main；head 分支匹配 `^submission/(web-\d+-[a-z0-9-]+|issue-\d+)$`；PR 作者是 `github-actions[bot]` 或 `APP_BOT_LOGIN`。
   2. 从 PR 的文件列表取唯一的 slug。
   3. 每 15 秒轮询 `${SITE_URL}/api-data/build.json`，最多 10 分钟，直到 `commit` 等于 SHA 或在其后（用 compare 判断）；再确认 `${SITE_URL}/bots/<slug>` 返回 200。
   4. 在 PR 上评论（带隐藏标记 `<!-- bot-zhipin-live -->`，已经有就跳过）：`🎉 已上线：<链接>。感谢 @<投稿人>，你已成为 Bot 直聘的贡献者。` 投稿人取 PR 正文里的「投稿人：@login」或提交作者。来自 Issue 的 PR 也在来源 Issue 下评论一次。
@@ -363,7 +363,7 @@ CREATE TABLE IF NOT EXISTS bot_owners (
 
 用维护者账号在生产环境走完一遍，结论：
 
-- **新增**：投稿页提交 → App 开 PR（作者 `bot-zhipin-submit[bot]`，提交作者是投稿人的 noreply 邮箱）→ `pull_request` CI 不用人批准就自动运行（`author_association=NONE`，走严格范围检查）→ 自动合并已开启（MERGE）→ 维护者 Approve 后约 50 秒自动合并 → 约 45 秒后 `上线通知` 评论「已上线」并删除投稿分支 → 投稿页进度自己走到「已上线」。
+- **新增**：投稿页提交 → App 开 PR（作者 `bot-zhipin-submit[bot]`，提交作者是投稿人的 noreply 邮箱）→ `pull_request` CI 不用人批准就自动运行（`author_association=NONE`，走严格范围检查）→ 自动合并已开启（联调时是 MERGE，合并提交的作者是 App，App 因此进了贡献者列表；2026-12-02 起改为 REBASE 变基合并，main 上只留投稿人自己的提交，见 §3.5 第 15 步）→ 维护者 Approve 后约 50 秒自动合并 → 约 45 秒后 `上线通知` 评论「已上线」并删除投稿分支 → 投稿页进度自己走到「已上线」。
 - **更新**：同一账号再投同名 Bot，标题变为「更新 Bot」，`addedAt` 沿用原值；第二层 tree 用一个 `040000` 条目**确实整体替换旧目录**（去掉的 `routines.md` 在 PR 里显示为删除），其他 Bot 不受影响。§3.5 第 11 步的备用方案不需要。
 - **授权页**：零 scope OAuth App 显示「Public data only · Limited access to your public data」。
 - **CPU**（`wrangler pages deployment tail` 实测，18 次 dryRun 加真实提交）：普通投稿 8–17ms，接近上限的大投稿包（36 万字节、29 个文件）22–44ms，1.9MB 截图上传 64ms，冷启动首个请求 28ms。全部 `outcome: ok`，没有 `exceededCpu`，但都高于免费版名义上的 10ms。流量上来后如果出现 1102 错误，先升级 Workers Paid，再考虑拆接口。
