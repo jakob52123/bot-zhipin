@@ -231,8 +231,8 @@ AI：make-submission-link → https://bot.jiachengbo.com/submit#BZB1:…
    →（2026-11-15 起不再上传截图，DECISIONS 第 43 条；/api/submit/screenshot 保留只为兼容旧页面）
    → 提交（/api/submit：服务端重新校验和密钥扫描 → 改写 author.github、addedAt
         → GitHub App 在 submission/web-<id>-<slug> 建单提交 → 建或更新 PR → 开启自动合并）
- pull_request CI（validate-and-build）→ 维护者 Approve → 自动合并
- push main → announce-live：等 build.json 到达本次合并提交 → 评论「已上线」→ 删投稿分支
+ pull_request CI（validate-and-build）→ 维护者 Approve → 自动合并（变基）
+ push main → announce-live：等 build.json 到达本次推到 main 的提交 → 评论「已上线」→ 删投稿分支
 ```
 
 ### 代码分层

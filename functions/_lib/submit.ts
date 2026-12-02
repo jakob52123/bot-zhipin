@@ -126,7 +126,7 @@ function prBody(slug: string, user: SessionUser, update: boolean, warnings: Item
 - 自动检查：校验器和密钥扫描在推送前已通过${warnings.length ? `，${warnings.length} 条提醒请复核` : ''}；构建以 validate-and-build 为准。
 - 模板版本：${versionNote}
 - 投稿人已在投稿页勾选 CC BY 4.0 授权，并确认内容有权公开。
-- 已开启自动合并：批准且检查通过后自动用普通合并合入。
+- 已开启自动合并：批准且检查通过后自动用变基合并合入，不产生合并提交。
 
 ## 维护者核对（机器判断不了）
 

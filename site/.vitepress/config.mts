@@ -29,13 +29,14 @@ function entryHead(item: { title: string, purpose: string, titleOriginal?: strin
 
 const siteImage = share.ogImageUrl('site', undefined, share.siteOgInput(HERO_MASCOTS))
 
-function sharingHead(page: PageData): HeadConfig[] {
+function sharingHead(page: PageData, shareTitle?: string): HeadConfig[] {
   if (!page.relativePath || page.relativePath === '404.md') return []
   const { bot, squad } = page.params ?? {}
   const path = share.pagePath(page.relativePath)
   const url = share.absoluteUrl(path)
   // Bot 页的 frontmatter.title 已在 transformPageData 里换成新标题；没写标题的页面用站名兜底。
-  const title = squad?.name ?? page.frontmatter.title ?? SITE.name
+  // shareTitle 只有首页给（share.listingMetadata），分享卡片标题和网页标题分开写。
+  const title = shareTitle ?? squad?.name ?? page.frontmatter.title ?? SITE.name
   const description = page.description || SITE.tagline
   const image = bot ? share.ogImageUrl('bot', bot.slug, share.botOgInput(bot, faces))
     : squad ? share.ogImageUrl('squad', squad.slug, share.squadOgInput(squad, faces)) : siteImage
@@ -69,6 +70,9 @@ export default defineConfig({
     ['link', { rel: 'icon', href: '/favicon.ico', sizes: '32x32' }],
     ['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
     ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
+    // 搜索引擎站点验证（Google Search Console、Bing Webmaster Tools），验证通过后也不能删。这两个值本来就公开在网页里，不是密钥。
+    ['meta', { name: 'google-site-verification', content: 'zWovxS2Zlo8RNzXxJS3lszdtKfsj3Wsx_bfrn_mXL7k' }],
+    ['meta', { name: 'msvalidate.01', content: '3AA3D00E20BD42FAAD24C51666ADC3EB' }],
     // 旧地址（*.pages.dev）打开时立刻换到正式域名，路径、参数、#后面的投稿包都带上。放在页面头部、渲染之前跑。
     // 不用 Functions 做 301：那样每个静态请求都要过一次函数，占免费额度。投稿页的 CSP 会自动给它算哈希（gen-headers.mjs）。
     ['script', {}, `if(location.hostname===${JSON.stringify(SITE.legacyHost)})location.replace(${JSON.stringify(SITE.url)}+location.pathname+location.search+location.hash)`],
@@ -105,12 +109,14 @@ export default defineConfig({
     const { bot, squad, author, entryJson } = pageData.params ?? {}
     const entry = entryJson ? JSON.parse(entryJson) : undefined
     const items = path === '/prompts/' ? promptData() : path === '/skills/' ? skillData() : []
+    let shareTitle: string | undefined
     if (share.SEO_LISTINGS.includes(path)) {
       const seo = share.listingMetadata(path, {
         grok: path === '/' ? shelfData().bots.filter((item) => item.platform !== OPENBOT).length : 0,
         prompts: path === '/' ? promptData().length : path === '/prompts/' ? items.length : 0,
         skills: path === '/' ? skillData().length : path === '/skills/' ? items.length : 0,
       })!
+      shareTitle = seo.shareTitle
       pageData.title = pageData.frontmatter.title = seo.title
       pageData.titleTemplate = pageData.frontmatter.titleTemplate = false
       pageData.description = seo.description
@@ -141,7 +147,7 @@ export default defineConfig({
     pageData.frontmatter.head = [
       ...((pageData.frontmatter.head || []) as HeadConfig[]).filter(([tag, attrs]) => !(tag === 'meta' && attrs?.name === 'description')),
       ['meta', { name: 'description', content: pageData.description }],
-      ...sharingHead(pageData),
+      ...sharingHead(pageData, shareTitle),
       ...(ld ? [['script', { type: 'application/ld+json', id: 'seo-json-ld' }, safeJsonLd(ld)] as HeadConfig] : []),
     ]
   },
