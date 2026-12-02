@@ -1,4 +1,4 @@
-// OpenBot 小队、墨镜、首页球池里的五个岗位。
+// OpenBot 小队、墨镜、首页球池里的六个岗位（杂工可选）。
 // 示例数据复制到临时目录再加料，单独构建一份网站：别的用例数到的队数、Bot 数、谁戴没戴都不变。
 import { test as base, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
@@ -10,10 +10,10 @@ import { extname, join, normalize } from 'node:path'
 import { SITE, SQUAD_COPY } from '../../site/.vitepress/meta.mjs'
 
 const squad = 'dev-team', five = 'dev-team-five', old = 'demo-squad'
-const roles = ['dev-lead', 'dev-architect', 'dev-coder', 'dev-review', 'dev-front']
+const roles = ['dev-lead', 'dev-architect', 'dev-coder', 'dev-review', 'dev-front', 'dev-helper']
 const bare = 'dev-review'
-const names = { 'dev-lead': '示例总管', 'dev-architect': '示例架构师', 'dev-coder': '示例程序员', 'dev-review': '示例验收员', 'dev-front': '示例前端' }
-const engines = ['示例模型 A', '示例模型 B', '示例模型 C', '示例模型 C', '示例模型 A']
+const names = { 'dev-lead': '示例总管', 'dev-architect': '示例架构师', 'dev-coder': '示例程序员', 'dev-review': '示例验收员', 'dev-front': '示例前端', 'dev-helper': '示例杂工' }
+const engines = ['示例模型 A', '示例模型 B', '示例模型 C', '示例模型 C', '示例模型 A', '示例模型 D']
 const tryout = '做一个示例页面：能发、能看。'
 // 戴墨镜的货架 Bot：一只画脸的，一只本来用位图的；demo-weekly-digest 不戴，留作对照。
 const geometric = 'demo-external', raster = 'demo-prd-reviewer', plain = 'demo-weekly-digest'
@@ -88,10 +88,10 @@ test.describe('T04 小队页、复制和入口', () => {
     const item = card(page)
     await expect(item.getByTestId('squad-card-platform')).toHaveText('OpenBot')
     await expect(item.getByTestId('squad-card-formation')).toHaveText('带队')
-    await expect(item.getByTestId('squad-card-count')).toHaveText('5 个 Bot')
+    await expect(item.getByTestId('squad-card-count')).toHaveText('6 个 Bot')
     await expect(item.locator('h3')).toHaveText('示例·开发小队')
-    await expect(item.getByTestId('squad-card-roster')).toHaveText('队长 示例总管 · 专员 4 个')
-    await expect(item.locator('.photo-member')).toHaveCount(5)
+    await expect(item.getByTestId('squad-card-roster')).toHaveText('队长 示例总管 · 专员 5 个')
+    await expect(item.locator('.photo-member')).toHaveCount(roles.length)
     await expect(card(page, old).getByTestId('squad-card-platform')).toHaveCount(0)
     await item.locator('a').click()
     await expect(page).toHaveURL(/\/squads\/dev-team$/)
@@ -138,6 +138,8 @@ test.describe('T04 小队页、复制和入口', () => {
     await expect(page.getByTestId('member-engine')).toHaveText(engines)
     // 岗位和名字不同的（队长）保留，一样的不重复。
     await expect(page.getByTestId('member-title')).toHaveText(['队长'])
+    await expect(page.getByTestId('member-optional')).toHaveCount(1)
+    await expect(member(page, 'dev-helper').getByTestId('member-optional')).toHaveText(SQUAD_COPY.optional)
     await expect(member(page, 'dev-lead').getByTestId('member-title')).toHaveClass(/solid/)
     await page.setViewportSize({ width: 1280, height: 900 })
     await expect(page.locator('.flow-node.member .flow-caption')).toHaveText(['示例总管队长', ...roles.slice(1).map((role) => names[role])])
@@ -369,8 +371,8 @@ const record = (page) => page.addInitScript(() => {
 })
 const log = async (page, zone, kind) => (await page.evaluate(() => window.__wear)).filter(([who, what]) => who.startsWith(zone) && (!kind || what === kind)).map(([who, what]) => kind ? who.split(':').at(-1) : [who.split(':').at(-1), what])
 const forget = (page) => page.evaluate(() => { window.__wear.length = 0 })
-// 合影从左到右（布局：数据里前两个专员在左，队长居中）。
-const leftToRight = ['dev-architect', 'dev-coder', 'dev-lead', 'dev-review', 'dev-front']
+// 合影从左到右（布局：数据里前三个专员在左，队长居中）。
+const leftToRight = ['dev-architect', 'dev-coder', 'dev-review', 'dev-lead', 'dev-front', 'dev-helper']
 const allWorn = (root) => expect.poll(() => shades(root).evaluateAll((nodes) => nodes.every((node) => node.dataset.phase === 'worn')), { timeout: 10_000 }).toBe(true)
 const slideOf = (root) => root.locator('.shade-slide').evaluate((el) => Number(el.getAttribute('transform')?.match(/([-\d.]+)\)$/)?.[1] ?? 0))
 
@@ -380,8 +382,8 @@ test.describe('T06 墨镜的动作', () => {
   test('进场：从左到右依次掉下来，各反光一次；滚走再回来不重演', async ({ page }) => {
     await page.goto(`/squads/${five}`)
     const stage = page.getByTestId('squad-stage')
-    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(5)
-    expect(await log(page, 'squad-stage', 'queued')).toHaveLength(5)
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(roles.length)
+    expect(await log(page, 'squad-stage', 'queued')).toHaveLength(roles.length)
     expect(await log(page, 'squad-stage', 'falling')).toEqual(leftToRight)
     expect(await log(page, 'squad-stage', 'glint')).toEqual(leftToRight)
     const xs = await stage.locator('.photo-member').evaluateAll((nodes) => nodes.map((node) => [node.dataset.slug, node.getBoundingClientRect().x]).sort((a, b) => a[1] - b[1]).map(([slug]) => slug))
@@ -406,12 +408,12 @@ test.describe('T06 墨镜的动作', () => {
     // 一点一点滚：合影露出一部分时谁都不动，全队进来了才一起开始。
     const top = await photo.evaluate((el) => el.getBoundingClientRect().top)
     for (let y = top - 820; y <= top - 300; y += 40) { await page.evaluate((to) => window.scrollTo(0, to), y); await page.waitForTimeout(40) }
-    await expect.poll(() => log(page, `squad-card:${five}:`, 'glint'), { timeout: 10_000 }).toHaveLength(5)
+    await expect.poll(() => log(page, `squad-card:${five}:`, 'glint'), { timeout: 10_000 }).toHaveLength(roles.length)
     expect(await log(page, `squad-card:${five}:`, 'falling')).toEqual(leftToRight)
     await allWorn(photo)
     const mixed = card(page).locator('.squad-photo')
     await mixed.scrollIntoViewIfNeeded()
-    await expect.poll(() => log(page, `squad-card:${squad}:`, 'glint'), { timeout: 10_000 }).toHaveLength(4)
+    await expect.poll(() => log(page, `squad-card:${squad}:`, 'glint'), { timeout: 10_000 }).toHaveLength(roles.length - 1)
     expect(await log(page, `squad-card:${squad}:`, 'falling')).toEqual(leftToRight.filter((role) => role !== bare))
     await expect(shades(actor(mixed, bare))).toHaveCount(0)
     // 货架卡、阵容也各自进屏才演。
@@ -433,7 +435,7 @@ test.describe('T06 墨镜的动作', () => {
   test('鼠标放上去滑下来露出眼睛，移开推回去；戳照旧', async ({ page }) => {
     await page.goto(`/squads/${five}`)
     const stage = page.getByTestId('squad-stage'), lead = actor(stage, 'dev-lead')
-    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(5)
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(roles.length)
     await lead.hover()
     await expect(shades(lead)).toHaveAttribute('data-peek', 'true')
     await expect.poll(() => slideOf(lead), { timeout: 5000 }).toBeGreaterThan(40)
@@ -465,7 +467,7 @@ test.describe('T06 墨镜的动作', () => {
     await clipboard(page)
     await page.goto(`/squads/${five}`)
     const stage = page.getByTestId('squad-stage')
-    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(5)
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(roles.length)
     await allWorn(stage)
     await forget(page)
     const head = page.getByTestId('squad-copy')
@@ -486,7 +488,7 @@ test.describe('T06 墨镜的动作', () => {
     await head.click()
     await expect.poll(async () => (await log(page, 'squad-stage', 'falling')).length, { intervals: [20] }).toBeGreaterThanOrEqual(1)
     await head.evaluate((el) => el.click())
-    await expect.poll(async () => (await log(page, 'squad-stage', 'falling')).slice(-5), { timeout: 10_000 }).toEqual(leftToRight)
+    await expect.poll(async () => (await log(page, 'squad-stage', 'falling')).slice(-roles.length), { timeout: 10_000 }).toEqual(leftToRight)
     await allWorn(stage)
     await forget(page)
     await page.evaluate(() => document.querySelector('[data-testid="copy-tryout"]').click())
@@ -499,7 +501,7 @@ test.describe('T06 墨镜的动作', () => {
     await clipboard(page)
     await page.goto(`/squads/${five}`)
     const stage = page.getByTestId('squad-stage')
-    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(5)
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(roles.length)
     await page.getByTestId('copy-kickoff').scrollIntoViewIfNeeded()
     await expect(stage).not.toBeInViewport()
     await expect(stage.locator('svg.bz-live').first()).toHaveAttribute('data-running', 'false')
@@ -515,7 +517,7 @@ test.describe('T06 墨镜的动作', () => {
   test('剪贴板被拒：不重播', async ({ page }) => {
     await clipboard(page, false)
     await page.goto(`/squads/${five}`)
-    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(5)
+    await expect.poll(() => log(page, 'squad-stage', 'glint'), { timeout: 10_000 }).toHaveLength(roles.length)
     await forget(page)
     await page.getByTestId('squad-copy').click()
     await expect(page.getByTestId('squad-kickoff')).toBeInViewport()
@@ -549,7 +551,7 @@ test.describe('T06 墨镜的动作', () => {
     await expect.poll(async () => (await log(page, 'squad-stage', 'falling')).length, { intervals: [20], timeout: 10_000 }).toBeGreaterThanOrEqual(1)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await allWorn(stage)
-    expect(await stage.locator('.shade-slide').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('transform')))).toEqual(Array(5).fill(null))
+    expect(await stage.locator('.shade-slide').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('transform')))).toEqual(Array(roles.length).fill(null))
     await expect(stage.locator('.bz-shades.shine')).toHaveCount(0)
     await forget(page)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -559,20 +561,20 @@ test.describe('T06 墨镜的动作', () => {
   })
 })
 
-test.describe('T07 球池里的五个岗位', () => {
+test.describe('T07 球池里的六个岗位', () => {
   const pit = (page) => page.getByTestId('ballpit')
   const settled = (page) => expect(pit(page).locator('.pit-haze.is-on:not(.is-dim)'), '球池落定').toHaveCount(1, { timeout: 30_000 })
   const ball = (page, role) => page.locator(`.pit-body[data-slug="${squad}/${role}"]`)
   const entry = (page, role) => ball(page, role).getByTestId('pit-bot')
 
-  test('没有脚本：五个静态入口各自戴好、够得着、点得进', async ({ browser, site }) => {
+  test('没有脚本：六个静态入口各自戴好、够得着、点得进', async ({ browser, site }) => {
     for (const width of [1280, 390]) {
       const context = await browser.newContext({ baseURL: site, javaScriptEnabled: false, viewport: { width, height: 844 } })
       try {
         const page = await context.newPage()
         await page.goto('/')
         const links = page.getByTestId('pit-still-role')
-        await expect(links).toHaveCount(5)
+        await expect(links).toHaveCount(roles.length)
         await expect(page.getByTestId('pit-bot')).toHaveCount(0)
         expect(await links.evaluateAll((list) => list.map((a) => [a.getAttribute('href'), a.getAttribute('aria-label')]))).toEqual(roles.map((role) => [`/squads/${squad}`, `示例·开发小队 ${names[role]}`]))
         const floor = await pit(page).evaluate((el) => el.getBoundingClientRect().bottom)
@@ -592,7 +594,7 @@ test.describe('T07 球池里的五个岗位', () => {
   })
 
   for (const width of [1280, 390]) for (const motion of ['reduce', 'no-preference']) {
-    test(`${width} ${motion}：五个岗位各一只、按各自穿戴、点一下直达；货架上的照旧出名片`, async ({ page }) => {
+    test(`${width} ${motion}：六个岗位各一只、按各自穿戴、点一下直达；货架上的照旧出名片`, async ({ page }) => {
       const errors = []
       page.on('console', (message) => { if (/hydration/i.test(message.text())) errors.push(message.text()) })
       page.on('pageerror', (error) => errors.push(error.message))
@@ -634,7 +636,7 @@ test.describe('T07 球池里的五个岗位', () => {
     })
   }
 
-  test('键盘：方向键走得到五个岗位，走到报名字和职责，回车直达', async ({ page }) => {
+  test('键盘：方向键走得到六个岗位，走到报名字和职责，回车直达', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1280, height: 844 })
     await page.goto('/')

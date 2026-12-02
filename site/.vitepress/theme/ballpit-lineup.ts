@@ -2,7 +2,7 @@
 
 /**
  * 前 keep 个位置（坐在站名和搜索框上的）留给货架上的 Bot，岗位均匀地插在后面：
- * 大小是按位置轮着来的，这样五个岗位有大有小，不会挤在一起。货架不够长时岗位顶上。
+ * 大小是按位置轮着来的，这样几个岗位有大有小，不会挤在一起。货架不够长时岗位顶上。
  */
 export function mixIn<T>(shelf: readonly T[], roles: readonly T[], keep: number): T[] {
   const head = shelf.slice(0, keep), rest = shelf.slice(keep)

@@ -39,7 +39,7 @@ members:
       - 本机文件
       - 联网
     prerequisites:
-      - OpenBot 里登录 Codex
+      - 装好 pi，登录 GPT 账号
   - role: dev-coder
     name: 程序员
     title: 程序员
@@ -71,7 +71,7 @@ members:
       - 本机文件
       - 联网
     prerequisites:
-      - OpenBot 里登录 Codex
+      - 装好 pi，登录 GPT 账号
   - role: dev-front
     name: 前端
     title: 前端
@@ -85,6 +85,22 @@ members:
     permissions:
       - 本机文件
       - 联网
+  - role: dev-helper
+    name: 杂工
+    title: 杂工
+    does: 契约写死的普通活：补测试、搭骨架、改文案
+    engine: DeepSeek V4.1 Flash
+    face:
+      shape: bean
+      color: '#00b8d9'
+    wear: 墨镜
+    quotaCost: 低
+    permissions:
+      - 本机文件
+      - 联网
+    prerequisites:
+      - 装好 pi
+    optional: true
 flow:
   - from: you
     to: dev-lead
@@ -98,7 +114,13 @@ flow:
   - from: dev-architect
     to: dev-coder
     what: 契约
+  - from: dev-architect
+    to: dev-helper
+    what: 普通活的契约
   - from: dev-coder
+    to: dev-review
+    what: 交付说明
+  - from: dev-helper
     to: dev-review
     what: 交付说明
   - from: dev-front
@@ -111,7 +133,7 @@ tryout: 做一个留言板：能发、能看，刷新还在。
 notes:
   - 合并和上线只认你。推分支、开好 PR 就停，合并等你点。
   - 小活不走全套。一个页面以内的活不写方案，给留言板加「记住昵称」从接单到收尾约 6 分钟。
-  - 大活一批一批来。留言板 5 个任务分 3 批，约 2 小时 10 分钟，每批做完报一次进度。
+  - 大活一批一批来。留言板 5 个任务分 3 批，约 2 小时 10 分钟，每批做完报一次进度。停住了，到频道里对那一条点「继续」。
   - 验收最多两轮。第二轮只看第一轮退回的那几条，再不过由你定。
   - 测试失败要查清。前后代码各跑 5 遍，15 分钟定不下来就算挡上线。
-  - 耗额度。一页改版加一个留言板两单，按标价约 48 美元。
+  - 耗额度。一页改版加一个留言板两单，按标价约 48 美元。普通活交给杂工的便宜模型能省一些，不装杂工就由程序员做。
