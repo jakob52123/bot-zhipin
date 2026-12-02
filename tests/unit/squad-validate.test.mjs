@@ -12,7 +12,7 @@ import { isPublicSquad } from '../../scripts/lib/public-bot.mjs'
 import { OPENBOT } from '../../scripts/lib/platform.mjs'
 
 const now = '2026-11-14T04:00:00Z'
-const shelf = ['lead-bot', 'second-bot', 'third-bot', 'fourth-bot', 'fifth-bot', 'sixth-bot', 'seventh-bot']
+const shelf = ['lead-bot', 'second-bot', 'third-bot', 'fourth-bot', 'fifth-bot', 'sixth-bot', 'seventh-bot', 'eighth-bot']
 const base = () => ({
   slug: 'test-squad', name: '测试小队', tagline: '一个队长带两个帮手干活', formation: '带队', origin: '本站编队',
   author: { name: '作者', github: 'someone' }, addedAt: '2026-11-10',
@@ -74,7 +74,7 @@ describe('schema', () => {
     ['author.url 不是 https', (d) => { d.author = { name: '作者', url: 'http://example.com' } }, 'author.url', '格式不正确'],
     ['addedAt 格式不对', (d) => { d.addedAt = '2026/11/10' }, 'addedAt', '要求 YYYY-MM-DD'],
     ['只有 1 个成员', (d) => { d.members = d.members.slice(0, 1) }, 'members', '要求至少 2 项'],
-    ['有 7 个成员', (d) => { d.members = shelf.map((bot, i) => ({ bot, title: '成员', does: '负责一部分的活', lead: i === 0 })) }, 'members', '最多 6 项'],
+    ['有 8 个成员', (d) => { d.members = shelf.map((bot, i) => ({ bot, title: '成员', does: '负责一部分的活', lead: i === 0 })) }, 'members', '最多 7 项'],
     ['成员缺 bot', (d) => { delete d.members[1].bot }, 'members.1.bot', '缺少必填字段 members.1.bot'],
     ['成员缺 title', (d) => { delete d.members[1].title }, 'members.1.title', '缺少必填字段 members.1.title'],
     ['成员缺 does', (d) => { delete d.members[1].does }, 'members.1.does', '缺少必填字段 members.1.does'],
@@ -101,6 +101,16 @@ describe('schema', () => {
     expect(errors).toHaveLength(1)
     expect(errors[0].problem).toContain(problem)
     expect(errors[0].fix.length).toBeGreaterThan(4)
+  })
+  it('Grok 小队最多 6 个成员（一个群最多 6 个 Bot）：7 个报错，6 个通过', () => {
+    const team = (n) => (d) => { d.members = shelf.slice(0, n).map((bot, i) => ({ bot, title: '成员', does: '负责一部分的活', lead: i === 0 })) }
+    const errors = at(team(7), 'members')
+    expect(errors).toHaveLength(1)
+    expect(errors[0].problem).toContain('Grok Bot 一个群最多 6 个 Bot')
+    expect(errors[0].fix).toContain('删到 6 个以内')
+    expect(run(team(6)).errors).toEqual([])
+    // 写明 platform: Grok Bot 的同样卡在 6 个
+    expect(at((d) => { team(7)(d); d.platform = 'Grok Bot' }, 'members')[0].problem).toContain('Grok Bot 一个群最多 6 个 Bot')
   })
   it('kickoff、setup.detail、notes 可以带引号和尖括号（只当文字显示），name 和 tagline 不行', () => {
     expect(run((d) => { d.kickoff = '把 "竞品简报" 交给 <定位专员>，再回来告诉我。'; d.notes = ['侧栏里选 "Move to new section"。'] }).errors).toEqual([])
@@ -359,6 +369,17 @@ describe('OpenBot 小队与岗位技能', () => {
 
     const newDir = temporary()
     expect(checkTeam(writeTeam(newDir, openData()))).toEqual({ errors: [], warnings: [] })
+  })
+  it('OpenBot 小队可以有 7 个岗位，8 个报错', () => {
+    const roles = ['dev-lead', 'dev-coder', 'dev-a', 'dev-b', 'dev-c', 'dev-d', 'dev-e']
+    const extra = (role) => ({ role, name: `岗位${role.slice(-1)}`, title: '帮手', does: '负责一部分的活', engine: 'GPT-6.2 Sol' })
+    const seven = openData((data) => { data.members.push(...roles.slice(2).map(extra)) })
+    expect(checkTeam(writeTeam(temporary(), seven, roles))).toEqual({ errors: [], warnings: [] })
+    const eight = openData((data) => { data.members.push(...[...roles.slice(2), 'dev-f'].map(extra)) })
+    const errors = checkTeam(writeTeam(temporary(), eight, [...roles, 'dev-f'])).errors.filter((error) => error.where === 'members')
+    expect(errors).toHaveLength(1)
+    expect(errors[0].problem).toContain('最多 7 项')
+    expect(errors[0].problem).not.toContain('Grok Bot 一个群')
   })
   it('队级 wear、bot+role 混写、跨队混平台都拒绝', () => {
     const dir = temporary()

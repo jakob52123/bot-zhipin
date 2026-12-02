@@ -11,7 +11,7 @@
 - `tests/fixtures/squads/demo-squad/squad.yaml`：三个示例 Bot 组成的小队，带队队形，所有可选字段都写了
 - `tests/fixtures/curation/shelf.yaml`：3 个主推、2 个专题、1 条编辑点评
 
-`tests/fixtures/dev-team/` 是另一支示例小队：OpenBot 的，六个岗位各带一份示例技能，其中杂工可选，验收员不戴墨镜。它不在 `squads/` 里，上面几条测试数到的队数不变；只有 `tests/e2e/dev-team.spec.mjs` 用它：把示例数据复制到临时目录，加上这支队，再给两只示例 Bot 戴上墨镜，单独构建一份网站来测。
+`tests/fixtures/dev-team/` 是另一支示例小队：OpenBot 的，七个岗位各带一份示例技能，其中杂工和方案复核可选，验收员不戴墨镜。它不在 `squads/` 里，上面几条测试数到的队数不变；只有 `tests/e2e/dev-team.spec.mjs` 用它：把示例数据复制到临时目录，加上这支队，再给两只示例 Bot 戴上墨镜，单独构建一份网站来测。
 
 `tests/fixtures/squad-reference/tiny.webm` 是 20 秒的测试图样，没有声音内容：`tests/e2e/squad-reference.spec.mjs` 用它顶替 H.264 的参考片，因为 Playwright 自带的 Chromium 放不了 H.264。
 
