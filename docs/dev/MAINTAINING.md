@@ -120,6 +120,8 @@ squads/<slug>/media/<文件名>.jpg         # 参考片封面
 - 首页和两库的搜索标题、描述在 `scripts/lib/share.mjs`。`scripts/lib/structured-data.mjs` 从原有公开摘要生成 JSON-LD；不写猜测的评分、价格、授权等。查构建目录 HTML 的 `<head>`：`application/ld+json` 能解析成 JSON；投稿页检查浏览器控制台，不得用放宽 CSP 来修报错。
 - `sitemap.xml` 的详情日期优先用内容里的上架／更新日期，缺少时查源文件最后一次 Git 提交；作者页用旗下已上架作品的最新日期。首页和两库用本次构建时间；没有 Git 历史也没有内容日期时用构建时间兜底。`site/public/` 文件只原样发布，例如 `/squad-skills/<队>/<岗位>/SKILL.md`，不要给它新建 Markdown 页面。`_headers` 用 [Pages 文档](https://developers.cloudflare.com/pages/configuration/headers/) 的绝对主机规则给 `bot-zhipin.pages.dev` 和 `:version.bot-zhipin.pages.dev` 的静态响应加 `X-Robots-Tag: noindex`，正式域不变。
 - IndexNow 由 GitHub 的「IndexNow 上线通知」工作流处理：仅本站 `main` 的推送，等正式域 `/api-data/build.json` 指向这一提交，并核对站点根的公开验证文件 `bot-zhipin-indexnow.txt`，再按正式 sitemap 推送。验证文件是 [IndexNow 协议](https://www.indexnow.org/documentation) 的公开信物，不是密钥；路径改动要同步 `scripts/indexnow.mjs`。PR、预览和本地不推。失败只记日志；先查正式部署标记、sitemap 和验证文件是否就绪，下次部署会重试。接收不代表搜索引擎已收录。
+- 推送按 `api.indexnow.org` → `www.bing.com/indexnow` → `yandex.com/indexnow` 依次退路，任一家回 200/202 就算已通知；对 403、422、429、5xx 和网络错误，同一家隔 30 秒重试，最多再试 2 次再换下一家。请求显式带 `User-Agent: bot-zhipin-indexnow/1 (+https://bot.jiachengbo.com)`，不靠运行环境的默认 UA。每次 POST 都在运行日志里留下端点、HTTP 状态、响应体前 500 字和这个 UA，所以出现 403 时先去日志看对方给的原因和是哪一家。
+- 脚本自己只用 840 秒：部署等待、每次 GET/POST 的单次 25 秒、重试间隔都从同一个截止时间算剩余（请求时限按剩余缩短），给工作流 15 分钟上限留出作业准备和最后警告输出的余量。改这几个数时同时核对 `.github/workflows/indexnow.yml` 的 `timeout-minutes`。
 
 ## 分享图
 
