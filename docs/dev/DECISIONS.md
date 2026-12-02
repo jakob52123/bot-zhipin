@@ -7,6 +7,7 @@
 82. **只改搜索和分享所用的信息，不改页面可见文案和版式**（用户 12-02 定：在不花钱的情况下补足 SEO 和 GEO）。修订第 56 条「先不做 JSON-LD」：首页、两库和详情的结构化数据由静态构建写进 HTML，只用真实数据；投稿 CSP 不放宽。首页和两库标题、描述与分享标签同源；Bot 和小队标题照旧。
     - 站点地图逐条标日期；`public/` 只按原文件发布，不再同时编译成网页。Pages 旧域和预览域用静态响应头 `noindex`，正式域不加，保留原来的脚本跳转，不开新 Function。
     - 继续用 Pages Git 集成部署；仅本站正式 `main` 的提交确实上线后才以该版本 sitemap 通知 IndexNow，失败只记日志。没有付费 API、不保证收录；不为缩小首页 HTML 改动首屏渲染。
+    - 12-02 补：首页的网页标题和分享卡片标题分开写（用户定）。原来两处都是「Bot 直聘：中文 Grok Bot 模板、Prompt 和 Skills 货架」，在聊天软件的链接预览里会折成两行，太长太乱。现在 `og:title`、`twitter:title` 只写「Bot 直聘」，`<title>` 改成「Bot 直聘｜Grok Bot 模板、Prompt、Skills」；首页描述、JSON-LD 和两库、详情页都不变。规则仍在 `scripts/lib/share.mjs` 的 `listingMetadata`（首页多给一个 `shareTitle`）。
 
 ## 2026-11-30 小队详情可放参考片
 
