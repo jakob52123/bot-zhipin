@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
 import YAML from 'yaml'
-import { INDEXNOW_KEY_FILE, isProductionPush, sitemapUrls, submitIndexNow } from '../../scripts/indexnow.mjs'
+import { INDEXNOW_KEY_FILE, PER_REQUEST_MS, TIME_BUDGET_MS, isProductionPush, sitemapUrls, submitIndexNow } from '../../scripts/indexnow.mjs'
 
 const siteUrl = 'https://site.example.invalid'
 const endpoint = 'https://index.example.invalid/indexnow'
@@ -10,11 +10,27 @@ const stale = 'e'.repeat(40)
 const key = 'a'.repeat(32) // 合成测试值，不读取或打印实际公开校验值。
 const entry = `${siteUrl}/bots/example`
 const xml = (...urls) => `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((loc) => `<url><loc>${loc}</loc><lastmod>2026-12-02</lastmod></url>`).join('')}</urlset>`
-const opts = { siteUrl, endpoint, sha, key, timeoutMs: 100, intervalMs: 10 }
+const opts = { siteUrl, endpoint, sha, key, deployBudgetMs: 100, timeBudgetMs: 400_000, intervalMs: 10 }
 const clock = () => {
   let t = 0
   return { now: () => t, sleep: async (ms) => { t += ms } }
 }
+// 可以在外面读、也可以被并发请求按「开始时刻 + 时限」推进的假时钟。
+const sharedClock = () => {
+  const state = { t: 0 }
+  return { state, now: () => state.t, sleep: async (ms) => { state.t += ms } }
+}
+// 把 AbortSignal.timeout 的毫秒数记下来，假端点据此把时钟推到自己被址断的时刻。
+const spyTimeouts = () => {
+  const timeouts = []
+  const spy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => { timeouts.push(ms); return AbortSignal.abort() })
+  return { timeouts, spy }
+}
+
+it('脚本总预算给工作流 15 分钟留出作业准备与警告输出的余量', () => {
+  expect(TIME_BUDGET_MS).toBe(900_000 - 60_000)
+  expect(PER_REQUEST_MS).toBe(25_000)
+})
 
 it('只有本站 main push 能触发，workflow 无 PR 或手动入口、没有写权限，失败不阻断', () => {
   const vars = { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main', GITHUB_REPOSITORY: 'jakob52123/bot-zhipin', GITHUB_SHA: sha }
@@ -141,6 +157,55 @@ it('响应体只记前 500 字且去掉换行', async () => {
   const logged = lines.find((line) => line.includes('响应：'))
   expect(logged).not.toMatch(/[\r\n]/)
   expect(logged.slice(logged.indexOf('响应：') + 3)).toBe('x'.repeat(500))
+})
+
+it('慢 GET 只能拖到部署截止点：请求时限按剩余时间缩短，不越过总预算', async () => {
+  const { state, now, sleep } = sharedClock()
+  const { timeouts, spy } = spyTimeouts()
+  const fetchImpl = vi.fn(async (target) => {
+    const started = state.t
+    state.t = Math.max(state.t, started + timeouts.at(-1)) // 响应慢到被时限址断
+    const url = new URL(target)
+    if (url.pathname === '/api-data/build.json') return Response.json({ commit: sha })
+    if (url.pathname === '/sitemap.xml') return new Response(xml(entry))
+    if (url.pathname === `/${INDEXNOW_KEY_FILE}`) return new Response(key)
+    throw new Error('unexpected URL')
+  })
+  try {
+    await expect(submitIndexNow({ siteUrl, endpoint, sha, key, deployBudgetMs: 30_000, timeBudgetMs: 100_000, intervalMs: 10 },
+      { fetchImpl, now, sleep, logger: capture().logger })).rejects.toThrow(/等待正式部署超时/)
+    expect(state.t).toBeLessThanOrEqual(30_000)
+    expect(timeouts.every((ms) => ms <= PER_REQUEST_MS)).toBe(true)
+    expect(Math.min(...timeouts)).toBeLessThan(PER_REQUEST_MS)
+    expect(fetchImpl.mock.calls.some(([, cfg]) => cfg.method === 'POST')).toBe(false)
+  } finally { spy.mockRestore() }
+})
+
+it('慢 POST 用满总预算就报推送超时：重试间隔也按剩余时间缩，不拖过 15 分钟', async () => {
+  const { state, now, sleep } = sharedClock()
+  const { timeouts, spy } = spyTimeouts()
+  const [a, b, c] = [ep('primary'), ep('bing'), ep('yandex')]
+  const fetchImpl = vi.fn(async (target, { method } = {}) => {
+    const started = state.t
+    const url = new URL(target)
+    if (method === 'POST') {
+      state.t = Math.max(state.t, started + timeouts.at(-1))
+      return new Response('slow', { status: 503 })
+    }
+    if (url.pathname === '/api-data/build.json') return Response.json({ commit: sha })
+    if (url.pathname === '/sitemap.xml') return new Response(xml(entry))
+    if (url.pathname === `/${INDEXNOW_KEY_FILE}`) return new Response(key)
+    throw new Error('unexpected URL')
+  })
+  const { lines, logger } = capture()
+  try {
+    await expect(submitIndexNow({ siteUrl, sha, key, endpoints: [a, b, c], timeBudgetMs: 63_000, deployBudgetMs: 20_000, intervalMs: 10 },
+      { fetchImpl, now, sleep, logger })).rejects.toThrow('IndexNow 推送超时（时间预算用尽）')
+    expect(state.t).toBeLessThanOrEqual(63_000)
+    expect(posts(fetchImpl).length).toBe(2) // 只剩 8 秒时第二次 POST 的时限被缩短，之后不再发
+    expect(timeouts.at(-1)).toBe(8_000)
+    expect(lines.some((line) => line.includes('30 秒后重试'))).toBe(true)
+  } finally { spy.mockRestore() }
 })
 
 it('遇到协议非成功状态报错给只记日志的入口；批量按协议至多一万条', async () => {
