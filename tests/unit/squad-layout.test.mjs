@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flowLayout, lineup, parseImported, rosterLine, squadStorageKey, textWidth, FLOW_MIN_WIDTH } from '../../site/.vitepress/theme/squad'
+import { flowLayout, lineup, parseImported, squadStorageKey, textWidth, FLOW_MIN_WIDTH } from '../../site/.vitepress/theme/squad'
 import { searchSquads } from '../../site/.vitepress/theme/search'
 
 const team = (count, lead = 0) => Array.from({ length: count }, (_, index) => ({ bot: `m${index}`, lead: index === lead }))
@@ -84,23 +84,6 @@ describe('lineup：合影站位', () => {
     expect(huddle[1].look).toBeNull()
     expect(huddle[0].look.yaw).toBeGreaterThan(0)
     expect(huddle[2].look.yaw).toBeLessThan(0)
-  })
-})
-
-describe('rosterLine：小队卡上的那行名单', () => {
-  it('有队长：岗位名 + 名字 + 专员数', () => {
-    expect(rosterLine([{ name: 'Project Manager', title: '队长', lead: true }, { name: 'A' }, { name: 'B' }])).toBe('队长 Project Manager · 专员 2 个')
-  })
-  it('没有队长：把名字连起来', () => {
-    expect(rosterLine([{ name: '甲' }, { name: '乙' }, { name: '丙' }])).toBe('甲 · 乙 · 丙')
-  })
-  it('没有队长、每人都有队内岗位：列岗位；有人没写岗位就还是列名字', () => {
-    expect(rosterLine([{ name: 'Distro Bot', nameZh: '增长操盘手', title: '增长' }, { name: 'Sell Bot', title: '销售' }])).toBe('增长 · 销售')
-    expect(rosterLine([{ name: 'Distro Bot', nameZh: '增长操盘手', title: '增长' }, { name: 'Sell Bot' }])).toBe('增长操盘手 · Sell Bot')
-  })
-  it('有中文叫法的用中文叫法，这一行不带原名', () => {
-    expect(rosterLine([{ name: 'Project Manager', nameZh: '项目经理', title: '队长', lead: true }, { name: 'A' }, { name: 'B' }])).toBe('队长 项目经理 · 专员 2 个')
-    expect(rosterLine([{ name: 'Clip Bot', nameZh: '短片剪辑师' }, { name: '下载专家', nameZh: null }])).toBe('短片剪辑师 · 下载专家')
   })
 })
 

@@ -201,7 +201,7 @@ onBeforeUnmount(() => watcher?.disconnect())
         </section>
 
         <section v-if="skills.length || (preview && repoFiles)" data-testid="section-skills">
-          <h2>技能<span v-if="skills.length" class="section-count">{{ skills.length }}</span></h2>
+          <h2>技能</h2>
           <ul v-if="skills.length" class="skill-grid">
             <li v-for="(skill, index) in skills" :key="skill.sourceUrl || index" data-testid="skill-item">
               <code v-if="realSkills.length" class="skill-name">{{ skill.name }}</code>

@@ -1,18 +1,22 @@
-<!-- 首页的小队卡：左边一张活的合影，右边是标签、名字、介绍和一行名单。没有按钮，整张卡点进小队页。 -->
+<!-- 首页的小队卡：左边一张活的合影，右边是名字、介绍和投稿人署名（OpenBot 的队名字上面多一个标签）。没有按钮，整张卡点进小队页。 -->
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { inject, ref, type Ref } from 'vue'
 import SquadLineup from './SquadLineup.vue'
-import BzIcon from './BzIcon.vue'
-import { SQUAD_COPY } from '../../meta.mjs'
-import { rosterLine } from '../squad'
+import AuthorAvatar from './AuthorAvatar.vue'
+import ExternalHint from './ExternalHint.vue'
+import { currentAuthorPage } from '../author-context'
 import type { PortraitMember } from '../avatar'
 import { OPENBOT } from '../../../../scripts/lib/platform.mjs'
 
 interface Member extends PortraitMember { title: string | null; lead: boolean }
-const props = defineProps<{ squad: { slug: string; name: string; tagline: string; formation: string; detailUrl: string; platform?: string; members: Member[] } }>()
+defineProps<{ squad: {
+  slug: string; name: string; tagline: string; formation: string; detailUrl: string; platform?: string; members: Member[]
+  author: { name: string; github?: string | null; link: string | null; page: string | null }
+} }>()
+// 署名和列表卡一样：作者页里指向本页的只写纯文字。
+const authorPagePath = inject<Ref<string> | null>(currentAuthorPage, null)
 const photo = ref<InstanceType<typeof SquadLineup>>()
 const hovered = ref(false)
-const roster = computed(() => rosterLine(props.squad.members))
 function enter(event: PointerEvent) {
   if (event.pointerType !== 'mouse') return
   hovered.value = true
@@ -25,15 +29,17 @@ function leave(event: PointerEvent) { if (event.pointerType === 'mouse') hovered
   <article class="squad-card" data-testid="squad-card" :data-slug="squad.slug" @pointerenter="enter" @pointerleave="leave">
     <SquadLineup ref="photo" class="squad-card-photo" variant="card" :squad="squad.slug" :members="squad.members" :formation="squad.formation" :active="hovered" />
     <div class="squad-card-body">
-      <p class="squad-tags">
-        <span class="bz-tag squad-tag"><BzIcon name="users" :size="12" />{{ SQUAD_COPY.tag }}</span>
-        <span class="bz-tag" data-testid="squad-card-formation">{{ squad.formation }}</span>
-        <span v-if="squad.platform === OPENBOT" class="bz-tag" data-testid="squad-card-platform">{{ squad.platform }}</span>
-        <span class="squad-count" data-testid="squad-card-count">{{ SQUAD_COPY.count(squad.members.length) }}</span>
+      <p v-if="squad.platform === OPENBOT" class="squad-tags">
+        <span class="bz-tag" data-testid="squad-card-platform">{{ squad.platform }}</span>
       </p>
       <h3 class="squad-card-name"><a :href="squad.detailUrl">{{ squad.name }}</a></h3>
       <p class="squad-card-tagline">{{ squad.tagline }}</p>
-      <p class="squad-card-roster" data-testid="squad-card-roster">{{ roster }}</p>
+      <p class="bot-byline squad-card-byline">
+        <span v-if="authorPagePath && squad.author.page === authorPagePath" class="bot-author">by {{ squad.author.name }}</span>
+        <a v-else-if="squad.author.page" data-testid="author-link" class="bot-author has-avatar" :href="squad.author.page"><AuthorAvatar class="byline-avatar" :author="{ key: squad.author.github, name: squad.author.name }" /><span class="bot-author-name">by {{ squad.author.name }}</span></a>
+        <a v-else-if="squad.author.link" data-track-kind="author" data-testid="author-link" class="bot-author" :href="squad.author.link" target="_blank" rel="noopener noreferrer">by {{ squad.author.name }}<ExternalHint /></a>
+        <span v-else class="bot-author">by {{ squad.author.name }}</span>
+      </p>
     </div>
   </article>
 </template>

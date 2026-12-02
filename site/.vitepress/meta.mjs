@@ -146,6 +146,7 @@ export const DEFAULT_PITCHES = [
 // 小队：首页区块、小队页、搜索面板里的固定文字。界面上不放解释性的句子，这里只有标题、标签、按钮和状态反馈。
 export const SQUAD_COPY = {
   title: '小队',
+  // 这两样只在分享图上用（scripts/og/card.mjs），页面上不显示
   tag: '小队',
   count: (n) => `${n} 个 Bot`,
   recruit: '投稿小队',
