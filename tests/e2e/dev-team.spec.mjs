@@ -83,23 +83,31 @@ test.beforeEach(async ({ page, context }) => {
 })
 
 test.describe('T04 小队页、复制和入口', () => {
-  test('首页卡：平台、队形、人数、名单；点进小队页', async ({ page }) => {
+  test('首页卡：只有 OpenBot 一个标签，名字下面是投稿人署名，没有队形、人数和名单；点进小队页', async ({ page }) => {
     await page.goto('/')
     const item = card(page)
+    await expect(item.locator('.bz-tag')).toHaveText(['OpenBot'])
     await expect(item.getByTestId('squad-card-platform')).toHaveText('OpenBot')
-    await expect(item.getByTestId('squad-card-formation')).toHaveText('带队')
-    await expect(item.getByTestId('squad-card-count')).toHaveText('6 个 Bot')
+    await expect(item).not.toContainText('带队')
+    await expect(item).not.toContainText(SQUAD_COPY.count(roles.length))
+    await expect(item).not.toContainText('专员')
     await expect(item.locator('h3')).toHaveText('示例·开发小队')
-    await expect(item.getByTestId('squad-card-roster')).toHaveText('队长 示例总管 · 专员 5 个')
+    const author = item.getByTestId('author-link')
+    await expect(author).toHaveAttribute('href', '/authors/example-team')
+    await expect(author.locator('.byline-avatar')).toHaveCount(1)
+    await expect(author.locator('.bot-author-name')).toHaveText('by 示例团队')
     await expect(item.locator('.photo-member')).toHaveCount(roles.length)
     await expect(card(page, old).getByTestId('squad-card-platform')).toHaveCount(0)
-    await item.locator('a').click()
+    await item.locator('h3 a').click()
     await expect(page).toHaveURL(/\/squads\/dev-team$/)
     await expect(page.locator('h1')).toHaveText('示例·开发小队')
   })
 
   test('作者页和搜索（点选、回车）进同一页；搜队名、成员、OpenBot 都找得到', async ({ page }) => {
     await page.goto('/authors/example-team')
+    // 作者页里指向本页的署名是纯文字，卡上只剩进小队页那一个链接。
+    await expect(card(page).getByTestId('author-link')).toHaveCount(0)
+    await expect(card(page).locator('span.bot-author')).toHaveText('by 示例团队')
     await card(page).locator('a').click()
     await expect(page).toHaveURL(/\/squads\/dev-team$/)
     await expect(page.getByTestId('squad-author')).toHaveAttribute('href', '/authors/example-team')
@@ -128,6 +136,12 @@ test.describe('T04 小队页、复制和入口', () => {
     await page.goto(`/squads/${squad}`)
     const detail = page.getByTestId('squad-detail')
     await expect(page.getByTestId('squad-platform')).toHaveText('OpenBot')
+    // 名字上面那一行：OpenBot 标签、作者、来源；没有「小队」标签、队形和人数。
+    const meta = page.getByTestId('squad-meta')
+    await expect(meta.locator('.bz-tag')).toHaveText(['OpenBot'])
+    await expect(meta).not.toContainText(SQUAD_COPY.tag)
+    await expect(meta).not.toContainText('带队')
+    await expect(meta).not.toContainText(SQUAD_COPY.count(roles.length))
     await expect(page.getByTestId('squad-origin')).toContainText('原作者成套')
     await expect(detail.locator('.bz-btn.primary')).toHaveCount(1)
     await expect(page.getByTestId('squad-copy')).toHaveText(SQUAD_COPY.copyKickoff)

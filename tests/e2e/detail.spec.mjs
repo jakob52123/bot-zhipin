@@ -31,8 +31,9 @@ test('内容多的 Bot：区块自上而下齐全，只有标题和数据', asyn
   await expect(about.locator('.about-intro')).toHaveText('你把写好的 PRD 发给它，它按检查清单逐条过一遍，把问题按严重程度排好交给你。')
   await expect(about.locator('.does-list > li')).toHaveText(['按清单检查目标、范围、验收标准有没有写清', '把发现的问题按严重程度排序', '给每个问题配一句怎么改'])
   expect(await about.locator('.does-list > li').first().evaluate((el) => getComputedStyle(el, '::before').backgroundColor)).toBe('rgb(138, 138, 147)')
-  // 技能：作者投稿的用 skills/ 目录里的，标题后面跟数量。
-  await expect(page.getByTestId('section-skills').locator('.section-count')).toHaveText('2')
+  // 技能：作者投稿的用 skills/ 目录里的；标题只有「技能」，不带数量。
+  await expect(page.getByTestId('section-skills').locator('h2')).toHaveText('技能')
+  await expect(page.getByTestId('section-skills').locator('.section-count')).toHaveCount(0)
   await expect(page.getByTestId('skill-item')).toHaveCount(2)
   // 导入前准备：国内使用要知道的事单独一行，前面是地球图标，含义在 title 和读屏文本里，不写在界面上。
   const cn = page.getByTestId('prereq-cn')
@@ -69,6 +70,7 @@ test('内容少的 Bot：没有数据的区块整块不出现；外部收录的�
   expect(await sections(page)).toEqual(['section-about', 'section-skills', 'section-routines', 'section-prereq', 'section-squads'])
   await expect(page.getByTestId('bot-detail')).not.toContainText('不需要额外权限')
   await expect(page.getByTestId('skill-item').locator('.skill-name')).toHaveText(['fetch-notes', 'daily-check'])
+  await expect(page.getByTestId('section-skills').locator('h2')).toHaveText('技能')
   // 定时任务：时间、做什么、默认开还是关；「未说明」「照发」不出标记。
   const routines = page.getByTestId('routine-item')
   await expect(routines).toHaveCount(2)

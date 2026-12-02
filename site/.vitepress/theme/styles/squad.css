@@ -100,10 +100,10 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 }
 .squad-card-body { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: var(--bz-sp-2) var(--bz-sp-3) var(--bz-sp-2) 0; }
 .squad-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bz-sp-2); min-width: 0; }
-.squad-tag > svg { margin-left: -1px; }
-.squad-count { font-size: var(--bz-fs-xs); line-height: 22px; font-weight: 600; color: var(--bz-text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* .shelf-page 把标题和段落的外边距清零了：下面几条带上父类名，权重才盖得过去 */
-.squad-card .squad-card-name { margin-top: var(--bz-sp-3); font-family: var(--bz-font-display); font-size: var(--bz-fs-h3); line-height: var(--bz-lh-h3); font-weight: 600; letter-spacing: -.01em; color: var(--bz-ink); }
+/* 标签行只有 OpenBot 的队有：有它时名字离它 12，没有时名字就是第一行 */
+.squad-card .squad-tags { margin-bottom: var(--bz-sp-3); }
+.squad-card .squad-card-name { font-family: var(--bz-font-display); font-size: var(--bz-fs-h3); line-height: var(--bz-lh-h3); font-weight: 600; letter-spacing: -.01em; color: var(--bz-ink); }
 .squad-card-name a { color: inherit; text-decoration: none; }
 /* 整张卡可点：名字那个链接铺满整卡，合影在它下面（点合影等于点卡片） */
 .squad-card-name a::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: calc(var(--bz-r-panel) - 1px); }
@@ -111,7 +111,11 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
   margin-top: var(--bz-sp-1); font-size: var(--bz-fs-body); line-height: var(--bz-lh-body); color: var(--bz-text-2); text-wrap: pretty;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
-.squad-card .squad-card-roster { margin-top: var(--bz-sp-3); overflow: hidden; font-size: var(--bz-fs-sm); line-height: var(--bz-lh-sm); color: var(--bz-text-3); white-space: nowrap; text-overflow: ellipsis; }
+/* 投稿人署名：和列表卡的作者行同一套（home.css 的 .bot-byline），只占一行，名字太长就省略。
+   作者链接抬到整卡链接上面，单独可点；行里其余地方照旧点进小队页。 */
+.squad-card .squad-card-byline { display: flex; align-items: center; min-width: 0; margin-top: var(--bz-sp-3); }
+.squad-card-byline .bot-author { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.squad-card-byline a.bot-author { position: relative; z-index: 3; }
 @media (hover: hover) {
   .squad-card:hover { border-color: var(--bz-border-strong); }
   .squad-card:hover .photo-pool { opacity: calc(var(--bz-photo-glow) * 1.5); }
@@ -135,6 +139,8 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 .squad-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--bz-sp-6); margin-top: var(--bz-sp-6); }
 .squad-intro-text { min-width: 0; }
 .squad-byline { margin-left: var(--bz-sp-2); font-size: var(--bz-fs-sm); line-height: 22px; color: var(--bz-text-3); }
+/* 前面没有 OpenBot 标签时，作者行就从头开始 */
+.squad-byline:first-child { margin-left: 0; }
 .squad-byline a { color: inherit; text-decoration: none; }
 .squad-byline a:hover { color: var(--bz-ink); }
 .squad-intro h1 { margin-top: var(--bz-sp-3); font-family: var(--bz-font-display); font-size: var(--bz-fs-h1); line-height: var(--bz-lh-h1); font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }

@@ -42,10 +42,11 @@ for (const state of ['image', 'fallback']) {
   })
 }
 
-test('四处作者链接均指向站内', async ({ page }) => {
+test('五处作者链接均指向站内', async ({ page }) => {
   for (const [url, selector] of [
     ['/', '[data-testid="bot-card"][data-slug="demo-prd-reviewer"] .bot-author'],
     ['/', '[data-testid="featured-card"][data-slug="demo-prd-reviewer"] .bot-author'],
+    ['/', '[data-testid="squad-card"][data-slug="demo-squad"] .bot-author'],
     ['/bots/demo-prd-reviewer', '[data-testid="detail-rail"] [data-testid="author-link"]'],
     ['/squads/demo-squad', '[data-testid="squad-author"]'],
   ]) {
@@ -80,9 +81,11 @@ test('主页 handle 外链，自己卡片的署名是纯文字', async ({ page }
   const handle = page.locator('.author-handle')
   await expect(handle).toHaveAttribute('href', 'https://github.com/example-user')
   await expectExternal(handle)
-  const card = page.getByTestId('bot-card')
-  await expect(card.getByTestId('author-link')).toHaveCount(0)
-  await expect(card.locator('span.bot-author')).toHaveText('by 示例作者')
+  for (const kind of ['bot-card', 'squad-card']) {
+    const card = page.getByTestId(kind)
+    await expect(card.getByTestId('author-link')).toHaveCount(0)
+    await expect(card.locator('span.bot-author')).toHaveText('by 示例作者')
+  }
 })
 
 test('作者页的页面标题、描述和分享元数据', async ({ page }) => {
