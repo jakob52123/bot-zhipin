@@ -251,7 +251,7 @@ describe('受限 GitHub 客户端', () => {
     expect(repoCalls()[1]).toMatchObject({ method: 'PATCH', body: { title: '新标题', body: '新正文' } })
   })
 
-  it('GraphQL MERGE 用变量，不插值 nodeId；失败返回 false', async () => {
+  it('GraphQL REBASE 用变量，不插值 nodeId；失败返回 false', async () => {
     const gh = createGitHub(env)
     await gh.installationToken()
     fetchMock.mockResolvedValueOnce(Response.json({ data: { enablePullRequestAutoMerge: { pullRequest: { id: 'node-id' } } } }))
@@ -259,7 +259,8 @@ describe('受限 GitHub 客户端', () => {
     const [url, init] = fetchMock.mock.calls.at(-1)
     expect(url).toBe('http://api.gh.test/graphql')
     const body = JSON.parse(init.body)
-    expect(body.query).toContain('mergeMethod: MERGE')
+    expect(body.query).toContain('mergeMethod: REBASE')
+    expect(body.query).not.toContain('mergeMethod: MERGE')
     expect(body.query).not.toContain('node-id')
     expect(body.variables).toEqual({ id: 'node-id' })
     fetchMock.mockResolvedValueOnce(Response.json({ errors: [{ message: 'private diagnostic' }] }))
