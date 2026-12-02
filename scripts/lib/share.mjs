@@ -28,6 +28,24 @@ export function pagePath(relativePath) {
   return path || '/'
 }
 
+/** 三个入口的搜索标题和描述；列表和详情的数量都取实际上架的数据。 */
+export const SEO_LISTINGS = ['/', '/prompts/', '/skills/']
+export function listingMetadata(path, { grok, prompts, skills }) {
+  if (path === '/') return {
+    title: `${SITE.name}：中文 Grok Bot 模板、Prompt 和 Skills 货架`,
+    description: `收录 ${grok} 个可一键导入的 Grok Bot 模板，标明权限、额度和国内可用性；另收 ${prompts} 条 Prompt 提示词和 ${skills} 个可用于 Claude Code、Codex 等工具的 Skills。`,
+  }
+  if (path === '/prompts/') return {
+    title: `中文 Prompt 提示词库（${prompts} 条，带原文）`,
+    description: `按用途浏览 ${prompts} 条 AI Prompt 提示词，查看出处和原文，英文条目有中文译文。`,
+  }
+  if (path === '/skills/') return {
+    title: `AI 技能包 Skills 合集（${skills} 个，带安装命令）`,
+    description: `按用途浏览 ${skills} 个 AI 技能包，查看支持的工具、安装命令和准备事项。`,
+  }
+  return null
+}
+
 /** 分享图在构建产物里的位置（相对 outDir，不带开头的 /）。kind：'bot' | 'squad' | 'site'。 */
 export function ogImageFile(kind, slug) {
   if (kind === 'site') return 'og/site.png'
