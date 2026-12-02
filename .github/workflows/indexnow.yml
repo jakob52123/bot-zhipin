@@ -16,7 +16,7 @@ jobs:
   indexnow:
     if: github.repository == 'jakob52123/bot-zhipin'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
