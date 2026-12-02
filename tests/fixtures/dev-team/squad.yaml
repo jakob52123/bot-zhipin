@@ -1,4 +1,4 @@
-# 测试用的 OpenBot 小队：五个岗位，验收员不戴墨镜（同队有戴、有不戴）。slug 和正式那支一样，首页球池按它找岗位。
+# 测试用的 OpenBot 小队：六个岗位，杂工可选，验收员不戴墨镜（同队有戴、有不戴）。slug 和正式那支一样，首页球池按它找岗位。
 slug: dev-team
 name: 示例·开发小队
 tagline: 一句需求进去，验收过的改动出来
@@ -67,6 +67,18 @@ members:
     wear: 墨镜
     quotaCost: 中
     permissions: [本机文件, 联网]
+  - role: dev-helper
+    name: 示例杂工
+    title: 示例杂工
+    does: 契约写死的普通活
+    engine: 示例模型 D
+    face:
+      shape: bean
+      color: '#00b8d9'
+    wear: 墨镜
+    quotaCost: 低
+    permissions: [本机文件, 联网]
+    optional: true
 flow:
   - from: you
     to: dev-lead
@@ -80,7 +92,13 @@ flow:
   - from: dev-architect
     to: dev-coder
     what: 契约
+  - from: dev-architect
+    to: dev-helper
+    what: 普通活的契约
   - from: dev-coder
+    to: dev-review
+    what: 交付说明
+  - from: dev-helper
     to: dev-review
     what: 交付说明
   - from: dev-front

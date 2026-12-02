@@ -1,7 +1,7 @@
 <!-- 首屏「球池」：货架上的真 Bot 从天上掉下来，堆在地板上，也有几个正好坐在站名和搜索框上。
      站名的每个字、搜索框都是场景里的实体（静态碰撞体）。可以抓起来扔；点一下是戳（只做动作）。
      鼠标停在哪只上，它头顶就冒出一张小名片：中文叫法（原名小字）、一句话介绍，整张点进详情页；触屏点一下出，键盘走到就出。
-     「开发专业团队」的五个岗位也在场，占五个名额：点一下（键盘回车）直接进小队页；服务端先摆一排静态的，接管以后换成球。
+     「开发专业团队」的岗位也在场（现在六个），一个岗位占一个名额：点一下（键盘回车）直接进小队页；服务端先摆一排静态的，接管以后换成球。
      物理在 theme/ballpit-physics.ts（不旋转的圆角盒刚体）；位置只写 transform，不走 Vue 响应式。
      停表：全部落定后停；首屏滚出视口、标签页隐藏时也停，回来接着走。
      宽屏上舞台收进版心（和导航条同宽 1204），墙在版心两边；视口不比版心宽时墙在屏幕外面一点。
@@ -254,7 +254,7 @@ function plan(width: number, stage: number) {
   const seats = phone ? SEATS_PHONE : SEATS_DESKTOP.map((size) => Math.round(size * scale))
   const average = sizes.reduce((sum, size) => sum + size, 0) / sizes.length
   const floorCount = Math.max(6, Math.min(phone ? 15 : 30, Math.round((phone ? 2 : 1.5) * stage / average)))
-  // 岗位占掉五个名额，其余照旧从货架上挑；坐在站名和搜索框上的三个位置留给货架上的 Bot
+  // 岗位有几个占几个名额（现在六个），其余照旧从货架上挑；坐在站名和搜索框上的三个位置留给货架上的 Bot
   const total = floorCount + seats.length
   const picks = mixIn(lineup(bots as ShelfBot[], total - roles.length), roles.map(pick), seats.length)
   const seated = picks.length > seats.length + 3 ? seats.length : 0
