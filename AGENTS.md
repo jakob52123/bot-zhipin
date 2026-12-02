@@ -280,7 +280,7 @@ author:
   name: 你的名字                       # 同一个 GitHub 账号投了多个 Bot 或小队时，主页取最近上架那一条的 author.name，所以每次最好填一样的
   github: your-github-username       # 你的 GitHub 用户名，不带 @
 addedAt: 2026-01-01                  # 提交那天，YYYY-MM-DD
-members:                             # 2 到 6 个（Grok Bot 一个群最多 6 个 Bot）
+members:                             # Grok Bot 小队 2 到 6 个（Grok Bot 一个群最多 6 个 Bot），OpenBot 小队 2 到 7 个
   - bot: prd-reviewer                # 货架上这个 Bot 的 slug，不能重复
     title: 队长                      # 它在队里的岗位，2 到 12 字
     does: 评审会前把 PRD 挑一遍，把活分给另外两位   # 它在队里负责什么，4 到 40 字

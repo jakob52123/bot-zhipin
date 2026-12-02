@@ -49,7 +49,7 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
     },
     "members": {
-      "description": "成员，2 到 7 个。Grok Bot 写 bot；OpenBot 写 role，并填 name、engine 和自己的技能",
+      "description": "成员，2 到 7 个；Grok Bot 小队最多 6 个（Grok Bot 一个群最多 6 个 Bot）。Grok Bot 写 bot；OpenBot 写 role，并填 name、engine 和自己的技能",
       "type": "array",
       "minItems": 2,
       "maxItems": 7,
