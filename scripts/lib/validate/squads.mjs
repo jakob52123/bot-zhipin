@@ -10,6 +10,8 @@ import { SQUAD_MEDIA_LIMIT } from '../squad-reference.mjs'
 
 /** flow 里代表用户本人的写法；它不是成员，所以也不能拿来当成员的 slug。 */
 export const YOU = 'you'
+/** schema 允许 2 到 7 个成员（给 OpenBot 小队放宽）；Grok Bot 一个群最多 6 个 Bot，Grok 小队仍卡在 6 个。 */
+export const GROK_SQUAD_MAX = 6
 
 // 和 Bot 校验同一套口径：同一个文件同一个位置只出一条，后来的问题并进去。
 export function reporter(prefix, errors, warnings) {
@@ -177,6 +179,10 @@ export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now =
         else taken.set(data.slug, squad.slug)
       }
       validateDate({ data, yamlPath: name }, now, report)
+      if (!openbot && Array.isArray(data.members) && data.members.length > GROK_SQUAD_MAX) {
+        report(name, 'members', `Grok Bot 小队现在有 ${data.members.length} 个成员，最多 ${GROK_SQUAD_MAX} 个（Grok Bot 一个群最多 6 个 Bot）`,
+          `删到 ${GROK_SQUAD_MAX} 个以内：先拿掉可以不装的成员，或者拆成两支小队。`)
+      }
 
       const members = rows(data.members).map(([member, index]) => [member, index,
         typeof member.role === 'string' ? member.role : typeof member.bot === 'string' ? member.bot : null,

@@ -102,8 +102,15 @@ describe('schema', () => {
     expect(errors[0].problem).toContain(problem)
     expect(errors[0].fix.length).toBeGreaterThan(4)
   })
-  it('7 个成员可以', () => {
-    expect(at((d) => { d.members = shelf.slice(0, 7).map((bot, i) => ({ bot, title: '成员', does: '负责一部分的活', lead: i === 0 })) }, 'members')).toEqual([])
+  it('Grok 小队最多 6 个成员（一个群最多 6 个 Bot）：7 个报错，6 个通过', () => {
+    const team = (n) => (d) => { d.members = shelf.slice(0, n).map((bot, i) => ({ bot, title: '成员', does: '负责一部分的活', lead: i === 0 })) }
+    const errors = at(team(7), 'members')
+    expect(errors).toHaveLength(1)
+    expect(errors[0].problem).toContain('Grok Bot 一个群最多 6 个 Bot')
+    expect(errors[0].fix).toContain('删到 6 个以内')
+    expect(run(team(6)).errors).toEqual([])
+    // 写明 platform: Grok Bot 的同样卡在 6 个
+    expect(at((d) => { team(7)(d); d.platform = 'Grok Bot' }, 'members')[0].problem).toContain('Grok Bot 一个群最多 6 个 Bot')
   })
   it('kickoff、setup.detail、notes 可以带引号和尖括号（只当文字显示），name 和 tagline 不行', () => {
     expect(run((d) => { d.kickoff = '把 "竞品简报" 交给 <定位专员>，再回来告诉我。'; d.notes = ['侧栏里选 "Move to new section"。'] }).errors).toEqual([])
@@ -362,6 +369,17 @@ describe('OpenBot 小队与岗位技能', () => {
 
     const newDir = temporary()
     expect(checkTeam(writeTeam(newDir, openData()))).toEqual({ errors: [], warnings: [] })
+  })
+  it('OpenBot 小队可以有 7 个岗位，8 个报错', () => {
+    const roles = ['dev-lead', 'dev-coder', 'dev-a', 'dev-b', 'dev-c', 'dev-d', 'dev-e']
+    const extra = (role) => ({ role, name: `岗位${role.slice(-1)}`, title: '帮手', does: '负责一部分的活', engine: 'GPT-6.2 Sol' })
+    const seven = openData((data) => { data.members.push(...roles.slice(2).map(extra)) })
+    expect(checkTeam(writeTeam(temporary(), seven, roles))).toEqual({ errors: [], warnings: [] })
+    const eight = openData((data) => { data.members.push(...[...roles.slice(2), 'dev-f'].map(extra)) })
+    const errors = checkTeam(writeTeam(temporary(), eight, [...roles, 'dev-f'])).errors.filter((error) => error.where === 'members')
+    expect(errors).toHaveLength(1)
+    expect(errors[0].problem).toContain('最多 7 项')
+    expect(errors[0].problem).not.toContain('Grok Bot 一个群')
   })
   it('队级 wear、bot+role 混写、跨队混平台都拒绝', () => {
     const dir = temporary()
