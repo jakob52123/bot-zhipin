@@ -1,4 +1,4 @@
-# 测试用的 OpenBot 小队：六个岗位，杂工可选，验收员不戴墨镜（同队有戴、有不戴）。slug 和正式那支一样，首页球池按它找岗位。
+# 测试用的 OpenBot 小队：七个岗位，杂工和方案复核可选，验收员不戴墨镜（同队有戴、有不戴）。slug 和正式那支一样，首页球池按它找岗位。
 slug: dev-team
 name: 示例·开发小队
 tagline: 一句需求进去，验收过的改动出来
@@ -79,6 +79,18 @@ members:
     quotaCost: 低
     permissions: [本机文件, 联网]
     optional: true
+  - role: dev-plan-review
+    name: 示例方案复核
+    title: 示例方案复核
+    does: 不看架构师的稿子，独立再写一份方案
+    engine: 示例模型 E
+    face:
+      shape: gem
+      color: '#ffc800'
+    wear: 墨镜
+    quotaCost: 低
+    permissions: [本机文件]
+    optional: true
 flow:
   - from: you
     to: dev-lead
@@ -86,6 +98,12 @@ flow:
   - from: dev-lead
     to: dev-architect
     what: 需求文档
+  - from: dev-lead
+    to: dev-plan-review
+    what: 需求原话
+  - from: dev-plan-review
+    to: dev-lead
+    what: 复核方案
   - from: dev-lead
     to: dev-front
     what: 小活、界面

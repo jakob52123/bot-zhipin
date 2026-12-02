@@ -1,4 +1,4 @@
-// OpenBot 小队、墨镜、首页球池里的六个岗位（杂工可选）。
+// OpenBot 小队、墨镜、首页球池里的七个岗位（杂工和方案复核可选）。
 // 示例数据复制到临时目录再加料，单独构建一份网站：别的用例数到的队数、Bot 数、谁戴没戴都不变。
 import { test as base, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
@@ -10,10 +10,10 @@ import { extname, join, normalize } from 'node:path'
 import { SITE, SQUAD_COPY } from '../../site/.vitepress/meta.mjs'
 
 const squad = 'dev-team', five = 'dev-team-five', old = 'demo-squad'
-const roles = ['dev-lead', 'dev-architect', 'dev-coder', 'dev-review', 'dev-front', 'dev-helper']
+const roles = ['dev-lead', 'dev-architect', 'dev-coder', 'dev-review', 'dev-front', 'dev-helper', 'dev-plan-review']
 const bare = 'dev-review'
-const names = { 'dev-lead': '示例总管', 'dev-architect': '示例架构师', 'dev-coder': '示例程序员', 'dev-review': '示例验收员', 'dev-front': '示例前端', 'dev-helper': '示例杂工' }
-const engines = ['示例模型 A', '示例模型 B', '示例模型 C', '示例模型 C', '示例模型 A', '示例模型 D']
+const names = { 'dev-lead': '示例总管', 'dev-architect': '示例架构师', 'dev-coder': '示例程序员', 'dev-review': '示例验收员', 'dev-front': '示例前端', 'dev-helper': '示例杂工', 'dev-plan-review': '示例方案复核' }
+const engines = ['示例模型 A', '示例模型 B', '示例模型 C', '示例模型 C', '示例模型 A', '示例模型 D', '示例模型 E']
 const tryout = '做一个示例页面：能发、能看。'
 // 戴墨镜的货架 Bot：一只画脸的，一只本来用位图的；demo-weekly-digest 不戴，留作对照。
 const geometric = 'demo-external', raster = 'demo-prd-reviewer', plain = 'demo-weekly-digest'
@@ -96,7 +96,8 @@ test.describe('T04 小队页、复制和入口', () => {
     await expect(author).toHaveAttribute('href', '/authors/example-team')
     await expect(author.locator('.byline-avatar')).toHaveCount(1)
     await expect(author.locator('.bot-author-name')).toHaveText('by 示例团队')
-    await expect(item.locator('.photo-member')).toHaveCount(roles.length)
+    // 卡上不写人数：七个岗位靠数合影里的人。
+    await expect(item.locator('.photo-member')).toHaveCount(7)
     await expect(card(page, old).getByTestId('squad-card-platform')).toHaveCount(0)
     await item.locator('h3 a').click()
     await expect(page).toHaveURL(/\/squads\/dev-team$/)
@@ -148,12 +149,15 @@ test.describe('T04 小队页、复制和入口', () => {
     await expect(page.locator('[data-testid="squad-start"], [data-testid="member-import"], [data-testid="setup-import"], [data-testid="member-link"], [data-testid="member-check"], [data-testid="setup-progress"]')).toHaveCount(0)
     // 没有 # 假链接，也没有模板链接。
     expect(await detail.locator('a').evaluateAll((links) => links.map((a) => a.getAttribute('href')).filter((href) => !href || href.startsWith('#') || href.includes('x.ai')))).toEqual([])
+    // 头部不写人数：七个岗位靠数阵容的行和合影里的人。
+    await expect(page.getByTestId('squad-member')).toHaveCount(7)
+    await expect(page.getByTestId('squad-stage').locator('.photo-member')).toHaveCount(7)
     await expect(page.locator('.roster-name')).toHaveText(roles.map((role) => names[role]))
     await expect(page.getByTestId('member-engine')).toHaveText(engines)
     // 岗位和名字不同的（队长）保留，一样的不重复。
     await expect(page.getByTestId('member-title')).toHaveText(['队长'])
-    await expect(page.getByTestId('member-optional')).toHaveCount(1)
-    await expect(member(page, 'dev-helper').getByTestId('member-optional')).toHaveText(SQUAD_COPY.optional)
+    await expect(page.getByTestId('member-optional')).toHaveCount(2)
+    for (const role of ['dev-helper', 'dev-plan-review']) await expect(member(page, role).getByTestId('member-optional')).toHaveText(SQUAD_COPY.optional)
     await expect(member(page, 'dev-lead').getByTestId('member-title')).toHaveClass(/solid/)
     await page.setViewportSize({ width: 1280, height: 900 })
     await expect(page.locator('.flow-node.member .flow-caption')).toHaveText(['示例总管队长', ...roles.slice(1).map((role) => names[role])])
@@ -219,7 +223,7 @@ test.describe('T04 小队页、复制和入口', () => {
     await expect(page.getByTestId('squad-prereq').locator('h3')).toHaveText(SQUAD_COPY.prerequisites)
   })
 
-  for (const width of [1280, 390]) for (const theme of ['light', 'dark']) {
+  for (const width of [1280, 390, 320]) for (const theme of ['light', 'dark']) {
     test(`${width} ${theme}：首页、小队页、作者页不横向滚动，主按钮的「已复制」看得清`, async ({ page }) => {
       await clipboard(page)
       await page.addInitScript((value) => localStorage.setItem('vitepress-theme-appearance', value), theme)
@@ -386,7 +390,7 @@ const record = (page) => page.addInitScript(() => {
 const log = async (page, zone, kind) => (await page.evaluate(() => window.__wear)).filter(([who, what]) => who.startsWith(zone) && (!kind || what === kind)).map(([who, what]) => kind ? who.split(':').at(-1) : [who.split(':').at(-1), what])
 const forget = (page) => page.evaluate(() => { window.__wear.length = 0 })
 // 合影从左到右（布局：数据里前三个专员在左，队长居中）。
-const leftToRight = ['dev-architect', 'dev-coder', 'dev-review', 'dev-lead', 'dev-front', 'dev-helper']
+const leftToRight = ['dev-architect', 'dev-coder', 'dev-review', 'dev-lead', 'dev-front', 'dev-helper', 'dev-plan-review']
 const allWorn = (root) => expect.poll(() => shades(root).evaluateAll((nodes) => nodes.every((node) => node.dataset.phase === 'worn')), { timeout: 10_000 }).toBe(true)
 const slideOf = (root) => root.locator('.shade-slide').evaluate((el) => Number(el.getAttribute('transform')?.match(/([-\d.]+)\)$/)?.[1] ?? 0))
 
@@ -443,6 +447,11 @@ test.describe('T06 墨镜的动作', () => {
     await page.waitForTimeout(1200)
     expect(await log(page, 'roster', 'falling')).toEqual([])
     await page.getByTestId('squad-roster').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    // 560 高的窗口放不下七行：露出来的先演，最后一行滚进来才演。
+    const last = roles.at(-1)
+    await expect.poll(async () => (await log(page, 'roster', 'glint')).sort(), { timeout: 10_000 }).toEqual(roles.filter((role) => role !== last).sort())
+    expect(await log(page, 'roster', 'falling')).not.toContain(last)
+    await member(page, last).scrollIntoViewIfNeeded()
     await expect.poll(async () => (await log(page, 'roster', 'glint')).sort(), { timeout: 10_000 }).toEqual([...roles].sort())
   })
 
@@ -575,14 +584,14 @@ test.describe('T06 墨镜的动作', () => {
   })
 })
 
-test.describe('T07 球池里的六个岗位', () => {
+test.describe('T07 球池里的七个岗位', () => {
   const pit = (page) => page.getByTestId('ballpit')
   const settled = (page) => expect(pit(page).locator('.pit-haze.is-on:not(.is-dim)'), '球池落定').toHaveCount(1, { timeout: 30_000 })
   const ball = (page, role) => page.locator(`.pit-body[data-slug="${squad}/${role}"]`)
   const entry = (page, role) => ball(page, role).getByTestId('pit-bot')
 
-  test('没有脚本：六个静态入口各自戴好、够得着、点得进', async ({ browser, site }) => {
-    for (const width of [1280, 390]) {
+  test('没有脚本：七个静态入口各自戴好、够得着、点得进', async ({ browser, site }) => {
+    for (const width of [1280, 390, 320]) {
       const context = await browser.newContext({ baseURL: site, javaScriptEnabled: false, viewport: { width, height: 844 } })
       try {
         const page = await context.newPage()
@@ -607,8 +616,8 @@ test.describe('T07 球池里的六个岗位', () => {
     }
   })
 
-  for (const width of [1280, 390]) for (const motion of ['reduce', 'no-preference']) {
-    test(`${width} ${motion}：六个岗位各一只、按各自穿戴、点一下直达；货架上的照旧出名片`, async ({ page }) => {
+  for (const width of [1280, 390, 320]) for (const motion of ['reduce', 'no-preference']) {
+    test(`${width} ${motion}：七个岗位各一只、按各自穿戴、点一下直达；货架上的照旧出名片`, async ({ page }) => {
       const errors = []
       page.on('console', (message) => { if (/hydration/i.test(message.text())) errors.push(message.text()) })
       page.on('pageerror', (error) => errors.push(error.message))
@@ -650,7 +659,7 @@ test.describe('T07 球池里的六个岗位', () => {
     })
   }
 
-  test('键盘：方向键走得到六个岗位，走到报名字和职责，回车直达', async ({ page }) => {
+  test('键盘：方向键走得到七个岗位，走到报名字和职责，回车直达', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1280, height: 844 })
     await page.goto('/')
