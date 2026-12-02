@@ -181,10 +181,7 @@ onBeforeUnmount(() => {
       <div class="squad-intro">
         <div class="squad-intro-text">
           <p class="squad-tags" data-testid="squad-meta">
-            <span class="bz-tag squad-tag"><BzIcon name="users" :size="12" />{{ SQUAD_COPY.tag }}</span>
-            <span class="bz-tag" data-testid="squad-formation">{{ squad.formation }}</span>
             <span v-if="openbot" class="bz-tag" data-testid="squad-platform">{{ squad.platform }}</span>
-            <span class="squad-count" data-testid="squad-count">{{ SQUAD_COPY.count(squad.members.length) }}</span>
             <span class="squad-byline">
               <a v-if="squad.author.page" data-testid="squad-author" class="squad-author has-avatar" :href="squad.author.page"><AuthorAvatar class="byline-avatar" :author="{ key: squad.author.github, name: squad.author.name }" />by {{ squad.author.name }}</a>
               <a v-else-if="squad.author.link" data-track-kind="author" data-testid="squad-author" :href="squad.author.link" target="_blank" rel="noopener noreferrer">by {{ squad.author.name }}<ExternalHint /></a>

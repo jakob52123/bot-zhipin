@@ -20,7 +20,7 @@ test.beforeEach(async ({ context, page }) => {
 })
 
 test.describe('首页的小队区块', () => {
-  test('排在本周主推后面、全部 Bot 前面；小队卡有合影、标签、名字、介绍和一行名单，没有按钮', async ({ page }) => {
+  test('排在本周主推后面、全部 Bot 前面；小队卡有合影、名字、介绍和投稿人署名，没有标签、人数、名单和按钮', async ({ page }) => {
     await page.goto('/')
     const section = page.locator('#squads')
     await expect(section.locator('h2')).toHaveText(SQUAD_COPY.title)
@@ -35,16 +35,23 @@ test.describe('首页的小队区块', () => {
 
     await expect(page.getByTestId('squad-card')).toHaveCount(1)
     const item = card(page)
-    await expect(item.locator('.squad-tag')).toHaveText(SQUAD_COPY.tag)
-    await expect(item.getByTestId('squad-card-formation')).toHaveText('带队')
-    await expect(item.getByTestId('squad-card-count')).toHaveText('3 个 Bot')
+    // 不挂「小队」标签和队形，不写人数，也没有成员名单那一行（Grok Bot 的队一个标签都没有）。
+    await expect(item.locator('.squad-tags, .bz-tag')).toHaveCount(0)
+    await expect(item).not.toContainText('带队')
+    await expect(item).not.toContainText(SQUAD_COPY.count(3))
+    await expect(item).not.toContainText('专员')
     await expect(item.locator('h3')).toHaveText('示例·周会小队')
     await expect(item.locator('.squad-card-tagline')).toHaveText('一个评审员带两个帮手，把周会前后的事包了')
-    await expect(item.getByTestId('squad-card-roster')).toHaveText('队长 示例·PRD 评审员 · 专员 2 个')
-    // 整卡可点：DOM 里只有一个链接，没有按钮；合影是装饰。
-    await expect(item.locator('a')).toHaveCount(1)
+    // 介绍下面是投稿人署名：有作者页的是「头像 + by 名字」，同页链到作者页。
+    const author = item.locator('.squad-card-byline').getByTestId('author-link')
+    await expect(author).toHaveAttribute('href', '/authors/example-user')
+    await expect(author.locator('.byline-avatar')).toHaveCount(1)
+    await expect(author.locator('.bot-author-name')).toHaveText('by 示例作者')
+    for (const attr of ['target', 'rel']) expect(await author.getAttribute(attr)).toBeNull()
+    // 整卡可点：只有名字（进小队页）和作者两个链接，没有按钮；合影是装饰。
+    await expect(item.locator('a')).toHaveCount(2)
     await expect(item.locator('button')).toHaveCount(0)
-    await expect(item.locator('a')).toHaveAttribute('href', `/squads/${squad}`)
+    await expect(item.locator('h3 a')).toHaveAttribute('href', `/squads/${squad}`)
     await expect(item.locator('.squad-photo')).toHaveAttribute('aria-hidden', 'true')
     // 三个成员都在合影里：两只活的 Bot，队长用的是自己上传的头像图片。
     await expect(item.locator('.squad-photo .photo-member')).toHaveCount(3)
@@ -68,14 +75,26 @@ test.describe('首页的小队区块', () => {
     await expect(page.getByTestId('squad-detail')).toBeVisible()
 
     await page.goto('/')
-    const link = card(page).locator('a')
+    const link = card(page).locator('h3 a')
     await link.focus()
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
     expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
+    // 名字后面下一个就是作者链接。
+    await page.keyboard.press('Tab')
+    await expect(card(page).getByTestId('author-link')).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(new RegExp(`/squads/${squad}$`))
+  })
+
+  test('作者署名在整卡链接上面，单独点得到：进作者页，不进小队页', async ({ page }) => {
+    await page.goto('/')
+    await card(page).scrollIntoViewIfNeeded()
+    await card(page).getByTestId('author-link').click()
+    await expect(page).toHaveURL(/\/authors\/example-user$/)
+    await expect(page.getByTestId('author-page')).toBeVisible()
   })
 
   test('悬停小队卡：全员睁大眼并依次跳一下，离开后回到平常', async ({ page }) => {
@@ -116,7 +135,7 @@ test.describe('首页的小队区块', () => {
 })
 
 test.describe('小队详情页', () => {
-  test('头部和各区块：合影、标签、阵容、步骤、代价、要知道的事；全页只有一个实心主按钮', async ({ page }) => {
+  test('头部和各区块：合影、作者和来源、阵容、步骤、代价、要知道的事；全页只有一个实心主按钮', async ({ page }) => {
     const errors = []
     await page.route('**/api/events', r => r.fulfill({ status: 204 }))
     // 作者行的小头像走同源的 /api/avatar（决策 77）；静态预览没有函数，给一张小图，不让 404 记成控制台错误。
@@ -128,10 +147,19 @@ test.describe('小队详情页', () => {
     await expect(detail.locator('h1')).toHaveText('示例·周会小队')
     await expect(page).toHaveTitle(/示例·周会小队/)
     await expect(page.getByTestId('squad-tagline')).toHaveText('一个评审员带两个帮手，把周会前后的事包了')
-    await expect(page.getByTestId('squad-formation')).toHaveText('带队')
-    await expect(page.getByTestId('squad-count')).toHaveText('3 个 Bot')
+    // 名字上面那一行只有作者（头像 + by 名字）和来源：不挂「小队」标签和队形，不写人数。
+    const meta = page.getByTestId('squad-meta')
+    await expect(meta.locator('.bz-tag')).toHaveCount(0)
+    await expect(meta).not.toContainText(SQUAD_COPY.tag)
+    await expect(meta).not.toContainText('带队')
+    await expect(meta).not.toContainText(SQUAD_COPY.count(3))
     await expect(page.getByTestId('squad-author')).toHaveAttribute('href', '/authors/example-user')
+    await expect(page.getByTestId('squad-author').locator('.byline-avatar')).toHaveCount(1)
     await expect(page.getByTestId('squad-origin')).toContainText('本站编队')
+    // 作者行从这一行的最左边开始，和下面的小队名对齐。
+    const [metaBox, authorBox, titleBox] = await Promise.all([meta, page.getByTestId('squad-author'), detail.locator('h1')].map((item) => item.boundingBox()))
+    expect(Math.abs(authorBox.x - metaBox.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(authorBox.x - titleBox.x)).toBeLessThanOrEqual(1)
     await expect(detail.locator('.bz-btn.primary')).toHaveCount(1)
     await expect(page.getByTestId('squad-start')).toHaveText(SQUAD_COPY.start)
 
@@ -455,7 +483,10 @@ test.describe('搜索面板里的小队', () => {
     await expect(item).toHaveCount(1)
     await expect(item.locator('[data-part="name"]')).toHaveText('示例·周会小队')
     await expect(item.locator('[data-part="tagline"]')).toHaveText('一个评审员带两个帮手，把周会前后的事包了')
-    await expect(item.locator('.sp-tag')).toHaveText(SQUAD_COPY.tag)
+    // 条目右边不挂「小队」标签，也没有队形和人数：组名已经是「小队」。
+    await expect(item.locator('.sp-tag')).toHaveCount(0)
+    await expect(item).not.toContainText('带队')
+    await expect(item).not.toContainText(SQUAD_COPY.count(3))
     await expect(item.locator('.squad-still')).toHaveCount(3)
     await expect(page.getByTestId('search-panel').locator('.sp-group[data-group="squad"] .sp-heading')).toHaveText(SQUAD_COPY.title)
     // 排在所有 Bot 后面。
