@@ -194,7 +194,7 @@ writeFileSync('request.json', JSON.stringify({ bundle, screenshots: [receipt], l
     require(at('/git/commits')[0]['body']['author']['email'] == '123+Alice@users.noreply.github.com', 'Commit author failed')
     require('committer' not in at('/git/commits')[0]['body'], 'Unexpected committer override')
     require(any(e['method'] == 'DELETE' and e['path'] == '/applications/local-client/token' for e in entries), 'OAuth token not revoked')
-    require('MERGE' in at('/graphql')[0]['body']['query'], 'Auto-merge method failed')
+    require('mergeMethod: REBASE' in at('/graphql')[0]['body']['query'], 'Auto-merge method failed')
     print('curl screenshot → submit → status: OK', flush=True)
     print('GitHub log: trees=2 commits=1 refs=1 pulls=1 graphql=1; noreply author; safe modes: OK', flush=True)
 except Exception as error:

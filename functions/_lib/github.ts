@@ -276,7 +276,7 @@ export function createGitHub(env: Env) {
         const result = await request<{ errors?: unknown[]; data?: { enablePullRequestAutoMerge?: { pullRequest?: { id: string } } } }>(url, {
           method: 'POST', auth: `Bearer ${await installationToken()}`,
           body: {
-            query: 'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: MERGE }) { pullRequest { id } } }',
+            query: 'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: REBASE }) { pullRequest { id } } }',
             variables: { id: nodeId },
           },
         })
