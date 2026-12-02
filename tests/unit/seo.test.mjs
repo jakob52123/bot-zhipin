@@ -8,21 +8,29 @@ import { sitemapItems } from '../../scripts/lib/sitemap.mjs'
 it('三页标题和描述从传入数量算，其他页没有新文案', () => {
   const counts = { grok: 3, prompts: 11, skills: 17 }
   expect(listingMetadata('/', counts)).toMatchObject({
-    title: 'Bot 直聘：中文 Grok Bot 模板、Prompt 和 Skills 货架',
+    title: 'Bot 直聘｜Grok Bot 模板、Prompt、Skills',
+    shareTitle: 'Bot 直聘',
     description: expect.stringMatching(/3 个.*11 条.*17 个/),
   })
-  expect(listingMetadata('/prompts/', counts).title).toBe('中文 Prompt 提示词库（11 条，带原文）')
-  expect(listingMetadata('/skills/', counts).title).toBe('AI 技能包 Skills 合集（17 个，带安装命令）')
+  expect(listingMetadata('/prompts/', counts)).toMatchObject({ title: '中文 Prompt 提示词库（11 条，带原文）' })
+  expect(listingMetadata('/skills/', counts)).toMatchObject({ title: 'AI 技能包 Skills 合集（17 个，带安装命令）' })
+  expect(listingMetadata('/prompts/', counts)).not.toHaveProperty('shareTitle')
+  expect(listingMetadata('/skills/', counts)).not.toHaveProperty('shareTitle')
   expect(listingMetadata('/bots/example', counts)).toBeNull()
 })
 
-it.each(['index.md', 'prompts/index.md', 'skills/index.md'])('%s 的标题、描述、OG/Twitter 同源，JSON-LD 已进入 SSR head 数据', (relativePath) => {
+it.each(['index.md', 'prompts/index.md', 'skills/index.md'])('%s 的描述、OG/Twitter 同源，分享标题只有首页单写，JSON-LD 已进入 SSR head 数据', (relativePath) => {
   const page = { relativePath, title: '旧标题', frontmatter: { title: '旧标题' } }
   config.transformPageData(page)
   expect(page.titleTemplate).toBe(false)
   const head = page.frontmatter.head
-  expect(head.find(([, a]) => a.property === 'og:title')[1].content).toBe(page.title)
-  expect(head.find(([, a]) => a.name === 'twitter:title')[1].content).toBe(page.title)
+  // 首页：网页标题带说明，分享卡片只写站名（聊天软件的链接预览不折行）；两库的分享标题仍和网页标题同源。
+  const shareTitle = relativePath === 'index.md' ? SITE.name : page.title
+  if (relativePath === 'index.md') expect(page.title).toBe('Bot 直聘｜Grok Bot 模板、Prompt、Skills')
+  expect(head.filter(([, a]) => a.property === 'og:title')).toHaveLength(1)
+  expect(head.filter(([, a]) => a.name === 'twitter:title')).toHaveLength(1)
+  expect(head.find(([, a]) => a.property === 'og:title')[1].content).toBe(shareTitle)
+  expect(head.find(([, a]) => a.name === 'twitter:title')[1].content).toBe(shareTitle)
   expect(head.find(([, a]) => a.property === 'og:description')[1].content).toBe(page.description)
   expect(head.find(([, a]) => a.name === 'twitter:description')[1].content).toBe(page.description)
   const graph = JSON.parse(head.find(([tag, a]) => tag === 'script' && a.type === 'application/ld+json')[2])
