@@ -68,6 +68,7 @@ describe('网站提交流程（纯注入，无网络）', () => {
     expect(pr.body).toContain('<!-- bot-zhipin-web-submission uid=123 slug=flow-demo -->')
     expect(pr.body).toContain('设计说明「实际效果」里摘的输出像这个 Bot 的真实输出，没有露出隐私、密钥或公司内部信息')
     expect(pr.body).toContain('并确认内容有权公开')
+    expect(pr.body).toContain('- 已开启自动合并：批准且检查通过后自动用变基合并合入，不产生合并提交。')
     expect(pr.body).not.toContain('截图')
     // 旧页面带回执提交仍然兼容：照常写入 screenshots/。
     expect(inner.entries.find((e) => e.path === 'screenshots/review-result.png')).toMatchObject({ mode: '100644', type: 'blob', sha: 'b'.repeat(40) })

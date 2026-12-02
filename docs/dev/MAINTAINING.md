@@ -21,7 +21,7 @@ fork PR 只要改了 `bots/<slug>/`、`squads/<slug>/squad.yaml` 以外的任何
    - `templateUrl` 在**无痕窗口**里能打开；
    - 有没有借投稿夹带推广、引流内容；
    - 名字（`name`）不是中文的，看有没有给中文叫法（`nameZh`）、起得像不像岗位名、会不会和货架上别的 Bot 混。没给不算错（它是可选的），页面会直接显示原名；想让它在货架上好认，请投稿人补一个，或者合并后由维护者补。外部收录的英文名 Bot，收录时一并起好。
-4. 没问题就点 **Approve**。检查通过后会**自动合并**（普通合并），不用再点 Merge。约 1 分钟后网站更新，`上线通知` 工作流会在 PR 里评论「已上线」并 @ 投稿人，然后删掉投稿分支。
+4. 没问题就点 **Approve**。检查通过后会**自动合并**（变基合并：主分支上只留投稿人自己的提交，不产生 App 署名的合并提交），不用再点 Merge。约 1 分钟后网站更新，`上线通知` 工作流会在 PR 里评论「已上线」并 @ 投稿人，然后删掉投稿分支。
 5. 合并新 Bot 后，在仓库根运行 `node scripts/sync-faces.mjs`，检查每个 Bot 的颜色、形状和警告，再运行 `node scripts/sync-faces.mjs --check` 做**离线校验**；确认后把 `site/.vitepress/data/faces.json` 的改动提交上去。抓取失败保留旧条目，没有旧数据则继续 seed 回退，不能把警告当成功。构建不联网，不把抓取加进 build。
 6. 有问题就在 PR 里留言（不要点 Approve）。投稿人把意见发给他的 AI，改好后用新链接再提交一次，会更新同一个 PR；推送新提交会让之前的批准自动作废，需要重新看过再批准。
 
@@ -122,6 +122,7 @@ squads/<slug>/media/<文件名>.jpg         # 参考片封面
 - IndexNow 由 GitHub 的「IndexNow 上线通知」工作流处理：仅本站 `main` 的推送，等正式域 `/api-data/build.json` 指向这一提交，并核对站点根的公开验证文件 `bot-zhipin-indexnow.txt`，再按正式 sitemap 推送。验证文件是 [IndexNow 协议](https://www.indexnow.org/documentation) 的公开信物，不是密钥；路径改动要同步 `scripts/indexnow.mjs`。PR、预览和本地不推。失败只记日志；先查正式部署标记、sitemap 和验证文件是否就绪，下次部署会重试。接收不代表搜索引擎已收录。
 - 推送按 `api.indexnow.org` → `www.bing.com/indexnow` → `yandex.com/indexnow` 依次退路，任一家回 200/202 就算已通知；对 403、422、429、5xx 和网络错误，同一家隔 30 秒重试，最多再试 2 次再换下一家。请求显式带 `User-Agent: bot-zhipin-indexnow/1 (+https://bot.jiachengbo.com)`，不靠运行环境的默认 UA。每次 POST 都在运行日志里留下端点、HTTP 状态、响应体前 500 字和这个 UA，所以出现 403 时先去日志看对方给的原因和是哪一家。
 - 脚本自己只用 840 秒：部署等待、每次 GET/POST 的单次 25 秒、重试间隔都从同一个截止时间算剩余（请求时限按剩余缩短），给工作流 15 分钟上限留出作业准备和最后警告输出的余量。改这几个数时同时核对 `.github/workflows/indexnow.yml` 的 `timeout-minutes`。
+- Google Search Console 和 Bing Webmaster Tools 用 HTML meta 标签验证站点：`google-site-verification`、`msvalidate.01` 两条写在 `site/.vitepress/config.mts` 的全站 `head` 里，每个页面都带。验证通过后也要一直保留，删掉或改值会掉验证；这两个值本来就公开在网页里，不是密钥。
 
 ## 分享图
 
