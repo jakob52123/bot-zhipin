@@ -6,6 +6,17 @@ import { pathToFileURL } from 'node:url'
 import { SITE } from '../site/.vitepress/meta.mjs'
 
 export const INDEXNOW_KEY_FILE = 'bot-zhipin-indexnow.txt'
+// 三家都收同一份 IndexNow 协议请求，按顺序作退路；任一家回 200/202 就算已通知。
+export const INDEXNOW_ENDPOINTS = [
+  'https://api.indexnow.org/indexnow',
+  'https://www.bing.com/indexnow',
+  'https://yandex.com/indexnow',
+]
+// 显式声明自己是谁，不靠运行环境的默认 UA（GitHub 运行机上的默认 UA 曾被端点拒过）。
+export const INDEXNOW_USER_AGENT = 'bot-zhipin-indexnow/1 (+https://bot.jiachengbo.com)'
+const MAX_BODY_LOG = 500
+const RETRY_STATUS = new Set([403, 422, 429])
+
 export const isProductionPush = (env) => env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_NAME === 'push' &&
   env.GITHUB_REF === `refs/heads/${SITE.branch}` && env.GITHUB_REPOSITORY === new URL(SITE.repo).pathname.slice(1) &&
   /^[a-f\d]{40}$/.test(env.GITHUB_SHA ?? '')
@@ -26,9 +37,10 @@ export function sitemapUrls(xml, origin) {
   return [...urls]
 }
 
-export async function submitIndexNow({ siteUrl, sha, key, endpoint = 'https://api.indexnow.org/indexnow',
-  timeoutMs = 480_000, intervalMs = 15_000 }, { fetchImpl = fetch, now = Date.now,
-  sleep = (ms) => new Promise((resolveDelay) => setTimeout(resolveDelay, ms)) } = {}) {
+export async function submitIndexNow({ siteUrl, sha, key, endpoint, endpoints = endpoint ? [endpoint] : INDEXNOW_ENDPOINTS,
+  timeoutMs = 420_000, intervalMs = 15_000, retryDelayMs = 30_000, maxRetries = 2,
+  pushBudgetMs = 400_000 }, { fetchImpl = fetch, now = Date.now,
+  sleep = (ms) => new Promise((resolveDelay) => setTimeout(resolveDelay, ms)), logger = console } = {}) {
   if (!/^[a-f\d]{32}$/.test(key)) throw new Error('IndexNow 公开校验文件格式错误')
   const origin = new URL(siteUrl).origin
   const get = (path) => {
@@ -60,17 +72,60 @@ export async function submitIndexNow({ siteUrl, sha, key, endpoint = 'https://ap
     if (remaining > 0) await sleep(Math.min(remaining, intervalMs))
   }
   if (!urls) throw new Error('等待正式部署超时：提交标记、sitemap 或验证文件未就绪')
+
+  // 每次 POST 都记端点、状态、响应体前 500 字和请求头里的 UA，事后能看出是哪家、为什么拒。
+  const post = async (url, body) => {
+    try {
+      const response = await fetchImpl(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'User-Agent': INDEXNOW_USER_AGENT },
+        body, redirect: 'error', signal: AbortSignal.timeout(25_000),
+      })
+      let detail = ''
+      try { detail = await response.text() } catch { /* 没有正文也不影响按状态判断。 */ }
+      return { status: response.status, name: '', detail: detail.replace(/\s+/g, ' ').trim().slice(0, MAX_BODY_LOG) }
+    } catch (error) {
+      // 网络错误只留错误类型，免把请求体带进日志。
+      return { status: 0, name: error instanceof Error ? error.name : 'Error', detail: '' }
+    }
+  }
+
   const host = new URL(origin).hostname
   const keyLocation = new URL(`/${INDEXNOW_KEY_FILE}`, origin).href
+  const targets = endpoints.map((value) => new URL(value).href)
+  const pushDeadline = now() + pushBudgetMs
+  let preferred = 0
+  let submitted = 0
   for (let i = 0; i < urls.length; i += 10_000) {
-    const response = await fetchImpl(endpoint, {
-      method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify({ host, key, keyLocation, urlList: urls.slice(i, i + 10_000) }),
-      redirect: 'error', signal: AbortSignal.timeout(25_000),
-    })
-    if (response.status !== 200 && response.status !== 202) throw new Error(`IndexNow HTTP ${response.status}`)
+    const batch = urls.slice(i, i + 10_000)
+    const body = JSON.stringify({ host, key, keyLocation, urlList: batch })
+    const label = urls.length > 10_000 ? `第 ${i / 10_000 + 1} 批 ${batch.length} 个地址` : `${batch.length} 个地址`
+    let failure = 'IndexNow 推送超时（时间预算用尽）'
+    let delivered = false
+    for (let step = 0; step < targets.length && !delivered; step += 1) {
+      const picked = (preferred + step) % targets.length
+      const url = targets[picked]
+      for (let attempt = 1; attempt <= maxRetries + 1; attempt += 1) {
+        if (now() >= pushDeadline) break
+        const { status, name, detail } = await post(url, body)
+        logger.log(`IndexNow POST ${url} → ${status || `网络错误（${name}）`}；User-Agent: ${INDEXNOW_USER_AGENT}；响应：${detail || '（空）'}`)
+        if (status === 200 || status === 202) {
+          preferred = picked
+          delivered = true
+          logger.log(`IndexNow 已由 ${url} 接收：${label}。`)
+          break
+        }
+        failure = status ? `IndexNow HTTP ${status}：${url}` : `IndexNow 网络错误：${url}`
+        const retryable = status === 0 || RETRY_STATUS.has(status) || status >= 500
+        if (!retryable || attempt > maxRetries || now() + retryDelayMs > pushDeadline) break
+        logger.log(`IndexNow ${url} 未成功（${status ? `HTTP ${status}` : '网络错误'}），${retryDelayMs / 1000} 秒后重试（第 ${attempt} 次）。`)
+        await sleep(retryDelayMs)
+      }
+    }
+    if (!delivered) throw new Error(failure)
+    submitted += batch.length
   }
-  return urls.length
+  return submitted
 }
 
 async function main(env = process.env) {
@@ -85,7 +140,7 @@ async function main(env = process.env) {
   } catch (error) {
     // 网络错误可能包含请求正文，日志只打印本脚本的受控原因，不回显请求或公开校验值。
     const message = error instanceof Error ? error.message : ''
-    const reason = /^(?:IndexNow HTTP \d{3}|IndexNow 公开校验文件格式错误|等待正式部署超时：提交标记、sitemap 或验证文件未就绪|正式 sitemap (?:不是 urlset|无可提交地址))$/.test(message)
+    const reason = /^(?:IndexNow HTTP \d{3}：https?:\/\/\S+|IndexNow 网络错误：https?:\/\/\S+|IndexNow 推送超时（时间预算用尽）|IndexNow 公开校验文件格式错误|等待正式部署超时：提交标记、sitemap 或验证文件未就绪|正式 sitemap (?:不是 urlset|无可提交地址))$/.test(message)
       ? message : '读取正式构建产物或推送时发生错误'
     console.warn(`⚠ IndexNow 未提交完成：${reason}。不影响正式部署，下一次部署将重试。`)
   }
