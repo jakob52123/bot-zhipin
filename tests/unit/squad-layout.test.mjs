@@ -44,9 +44,10 @@ describe('lineup：合影站位', () => {
     expect(slots.m2.look.yaw).toBeGreaterThan(0)
     expect(slots.m3.look.yaw).toBeLessThan(0)
     expect(slots.m4.look.yaw).toBeLessThan(0)
-    // 3 个队员、5 个队员也排得出来；2 个队员还是一排。
+    // 3 个、5 个、6 个队员也排得出来；2 个队员还是一排。
     expect(lineup(team(4), '带队', 'card').slots.filter((slot) => slot.lift > 40)).toHaveLength(1)
     expect(lineup(team(6), '带队', 'card').slots.filter((slot) => slot.lift > 40)).toHaveLength(3)
+    expect(lineup(team(7), '带队', 'card').slots.filter((slot) => slot.lift > 40)).toHaveLength(4)
     expect(lineup(team(3), '带队', 'card').slots.filter((slot) => slot.lift > 40)).toHaveLength(0)
   })
 
@@ -62,7 +63,7 @@ describe('lineup：合影站位', () => {
     for (const slot of Object.values(slots)) if (slot.look) expect(Math.abs(slot.look.yaw)).toBeLessThanOrEqual(16)
   })
 
-  it.each([2, 3, 4, 5, 6])('%i 人：整队左右居中，画布装得下所有人', (count) => {
+  it.each([2, 3, 4, 5, 6, 7])('%i 人：整队左右居中，画布装得下所有人', (count) => {
     for (const variant of ['card', 'stage']) {
       for (const [formation, lead] of [['带队', 0], ['带队', count - 1], ['接力', -1], ['搭伙', -1]]) {
         const layout = lineup(team(count, lead), formation, variant)
@@ -190,6 +191,43 @@ describe('flowLayout：带队', () => {
     ]), 1140)
     expect(layout.edges).toHaveLength(7)
     expectSane(layout)
+  })
+})
+
+const devTeam = squad('带队', ['lead', 'arch', 'coder', 'review', 'front', 'helper', 'plan'].map((bot, index) => ({ bot, lead: index === 0 })), [
+  { from: 'you', to: 'lead', what: '一句需求' },
+  { from: 'lead', to: 'arch', what: '需求文档' },
+  { from: 'lead', to: 'plan', what: '需求原话' },
+  { from: 'plan', to: 'lead', what: '复核方案' },
+  { from: 'lead', to: 'front', what: '小活、界面' },
+  { from: 'arch', to: 'coder', what: '契约' },
+  { from: 'arch', to: 'helper', what: '普通活的契约' },
+  { from: 'coder', to: 'review', what: '交付说明' },
+  { from: 'helper', to: 'review', what: '交付说明' },
+  { from: 'front', to: 'review', what: '改好的页面' },
+  { from: 'review', to: 'you', what: '验收过的 PR' },
+])
+describe('flowLayout：七个人的带队', () => {
+  it.each([1140, 936, 760, FLOW_MIN_WIDTH])('宽 %i：队长下面一排六个，队长和最右那个一来一回两条线，标签互不压住、不压节点', (width) => {
+    const layout = flowLayout(devTeam, width)
+    expect(layout.kind).toBe('tiers')
+    expect(layout.edges).toHaveLength(11)
+    const row = ['arch', 'coder', 'review', 'front', 'helper', 'plan'].map((id) => nodeOf(layout, id))
+    expect(new Set(row.map((node) => node.y)).size).toBe(1)
+    expect(row.map((node) => node.x)).toEqual([...row.map((node) => node.x)].sort((a, b) => a - b))
+    for (let i = 1; i < row.length; i++) expect(row[i].x - row[i - 1].x).toBeGreaterThan(56)
+    const keys = layout.edges.map((edge) => edge.key)
+    expect(keys).toContain('lead>plan')
+    expect(keys).toContain('plan>lead')
+    expectSane(layout)
+    const boxes = layout.edges.map(labelBox)
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) expect(overlap(boxes[i], boxes[j]), `${width}: ${layout.edges[i].key} 压住 ${layout.edges[j].key}`).toBe(false)
+      for (const node of layout.nodes) {
+        const tile = { left: node.x - 28, right: node.x + 28, top: node.y - 28, bottom: node.y + 28 }
+        expect(overlap(boxes[i], tile), `${width}: ${layout.edges[i].key} 的标签压住 ${node.id}`).toBe(false)
+      }
+    }
   })
 })
 

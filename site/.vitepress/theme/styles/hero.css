@@ -130,9 +130,13 @@
   .pit-copy { top: calc(var(--bz-pit-h) * .27); gap: var(--bz-sp-5); }
   .pit-search { width: 100%; }
   .pit-still { gap: var(--bz-sp-1); }
-  /* 六个岗位在窄屏上一排放不下 64px：一起缩到放得下，点按区不小于 44px */
-  .pit-still > a { flex: 0 1 64px; min-width: 44px; }
+  /* 七个岗位在窄屏上一排放不下 64px：一起缩到放得下，点按区不小于 44px（脚往下沉 3px，高要单独兜住；脚仍贴着地板） */
+  .pit-still > a { display: flex; align-items: flex-end; flex: 0 1 64px; min-width: 44px; min-height: 44px; }
   .pit-still .bz-still { width: 100%; height: auto; }
+}
+/* 不到 360 宽时七个 44px 加上间距放不下：去掉间距，多出的几 px 落在页边距里 */
+@media (max-width: 359px) {
+  .pit-still { gap: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pit-hop.is-hop, .pit-card { animation: none; }

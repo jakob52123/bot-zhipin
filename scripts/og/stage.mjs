@@ -25,9 +25,11 @@ function glow(id, x, y, rx, ry, color, opacity) {
 export function squadPositions(n) {
   if (n <= 3) return Array.from({ length: n }, (_, i) => ({ size: 200, x: 330 + (i - (n - 1) / 2) * 170, y: 315 }))
   const top = Math.ceil(n / 2)
+  // 上排四个（七个人）照原样会伸到右边的字底下：整组等比缩到和上排三个一样宽；六个人以内不变。
+  const k = Math.min(1, 470 / ((top - 1) * 150 + 170))
   // 以左侧格点为起点，下行总是错半格；再把整组的包围盒对准舞台中央。
-  const width = Math.max((top - 1) * 150, (n - top - 1) * 150 + 75)
-  return Array.from({ length: n }, (_, i) => ({ size: 170, x: 330 - width / 2 + (i < top ? i * 150 : (i - top) * 150 + 75), y: i < top ? 245 : 385 }))
+  const width = Math.max((top - 1) * 150, (n - top - 1) * 150 + 75) * k
+  return Array.from({ length: n }, (_, i) => ({ size: 170 * k, x: 330 - width / 2 + (i < top ? i * 150 : (i - top) * 150 + 75) * k, y: 315 + (i < top ? -70 : 70) * k }))
 }
 export function stage(kind, data) {
   if (kind === 'bot') {

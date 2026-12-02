@@ -63,12 +63,14 @@ it('缺字和 emoji 不妨碍出图', async () => {
   expect(result.emoji).toBe(true)
   expect(result.png.length).toBeGreaterThan(15000)
 })
-it.each([2, 4, 6])('%i 人小队每张脸都留在画布内', n => {
+it.each([2, 4, 6, 7])('%i 人小队每张脸都留在画布内，不伸到右边的字底下', n => {
   const positions = squadPositions(n)
   expect(positions).toHaveLength(n)
   for (const { x, y, size } of positions) {
     expect(x - size / 2).toBeGreaterThanOrEqual(0)
     expect(x + size / 2).toBeLessThanOrEqual(1200)
+    // 身体约占画框的 200/224；右边的字从 600 开始
+    expect(x + size * 200 / 224 / 2).toBeLessThanOrEqual(600)
     expect(y - size / 2).toBeGreaterThanOrEqual(0)
     expect(y + size / 2).toBeLessThanOrEqual(630)
   }

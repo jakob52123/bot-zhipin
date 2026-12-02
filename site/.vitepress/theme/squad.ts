@@ -285,7 +285,7 @@ function tiers(members: readonly LineupMember[], steps: readonly FlowStep[], wid
       const yLine = rowY + (both ? (dir > 0 ? -8 : 8) : 0)
       const x1 = xa + dir * (HALF + GAP), x2 = xb - dir * (HALF + GAP)
       edges.push(edgeOf(link, `M${r1(x1)} ${r1(yLine)}H${r1(x2)}`, { x: r1(x2), y: r1(yLine), angle: dir > 0 ? 0 : 180 },
-        { x: (x1 + x2) / 2, y: yLine, max: Math.max(48, Math.abs(x2 - x1) - 40), anchor: 'center' }))
+        { x: (x1 + x2) / 2, y: yLine, max: Math.min(Math.max(48, Math.abs(x2 - x1) - 40), Math.abs(x2 - x1) + 2 * GAP - 2), anchor: 'center' }))
     } else {
       const laneY = captionBottom + 12 + laneOf.get(link)! * 34 + 14
       const x1 = xa + dir * 14, x2 = xb - dir * 14
