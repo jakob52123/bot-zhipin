@@ -16,7 +16,8 @@ jobs:
   indexnow:
     if: github.repository == 'jakob52123/bot-zhipin'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # 脚本自己把等待、请求和重试收在 840 秒内，余下 60 秒留给作业准备和最后的警告输出。
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
