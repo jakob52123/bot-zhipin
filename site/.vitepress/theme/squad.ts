@@ -1,6 +1,5 @@
 // 小队的排版计算：合影里谁站哪、流程图里节点和连线怎么摆。
 // 全是纯函数，不碰 DOM：服务端渲染、浏览器、单测算出来的结果一样。
-import { displayName } from '../../../scripts/lib/bot-name.mjs'
 
 export const YOU = 'you'
 
@@ -97,18 +96,6 @@ export function lineup(members: readonly LineupMember[], formation: string, vari
     height: Math.max(...slots.map((slot) => slot.size + slot.lift)) + spec.pad,
     slots,
   }
-}
-
-/**
- * 小队卡上的那行名单：有队长写「队长 名字 · 专员 N 个」（「队长」取它在队里的岗位名），没有就把名字连起来。
- * 名字是界面上叫它的那个：有中文叫法用中文叫法。这一行是一句纯文字，不带原名。
- */
-export function rosterLine(members: readonly { name: string; nameZh?: string | null; title?: string | null; lead?: boolean }[]): string {
-  const lead = members.find((member) => member.lead)
-  // 没有队长：每人都写了队内岗位就列岗位（短，一行放得下，也比名字更说明分工），否则列名字
-  if (!lead) return members.every((member) => member.title) ? members.map((member) => member.title).join(' · ') : members.map((member) => displayName(member)).join(' · ')
-  const rest = members.length - 1
-  return `${lead.title || '队长'} ${displayName(lead)}${rest > 0 ? ` · 专员 ${rest} 个` : ''}`
 }
 
 /* ---------------------------------------------------------------- 流程图 */

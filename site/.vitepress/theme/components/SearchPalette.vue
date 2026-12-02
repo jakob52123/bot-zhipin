@@ -455,7 +455,6 @@ onBeforeUnmount(() => {
                   <span data-part="name">{{ squad.name }}</span>
                   <span data-part="tagline">{{ squad.tagline }}</span>
                 </span>
-                <span class="sp-tag">{{ SQUAD_COPY.tag }}</span>
                 <span class="sp-enter" aria-hidden="true">
                   <kbd class="sp-key"><svg class="sp-glyph" viewBox="0 0 16 16"><path :d="GLYPHS.enter" /></svg></kbd>
                 </span>
