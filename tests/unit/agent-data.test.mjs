@@ -165,20 +165,20 @@ it('小队：轻索引可查，详情才带完整组队口令和七个技能地�
 建一个叫「开发专业团队」的频道，把这七个 Bot 都加入，设总管为负责人。请让七位成员各自在频道里用一句话说明自己负责什么。最后告诉我频道名、成员、实际模型和各技能的安装结果。如果当前版本缺少某一步所需的操作或授权，说明已完成的部分和我需要手动做的那一步，再从那里继续。`
   const squad = {
     slug: 'dev-team', name: '开发专业团队', tagline: '软件外包组', platform: 'OpenBot', detailUrl: '/squads/dev-team',
-    author: { name: '贾程博', github: 'jakob52123' }, members: [{ bot: 'dev-lead', skillName: 'dev-lead 总管', skillUrl: `${SITE.url}/squad-skills/dev-team/dev-lead/SKILL.md` }],
+    author: { name: 'Jakob', github: 'jakob52123' }, members: [{ bot: 'dev-lead', skillName: 'dev-lead 总管', skillUrl: `${SITE.url}/squad-skills/dev-team/dev-lead/SKILL.md` }],
     kickoff: prompt, tryout: '做一个留言板：能发、能看，刷新还在。',
   }
   const catalog = buildCatalog({ bots: [], squads: [squad] })
   const built = buildAgentData({ prompts: [], skills: [], bots: [], squads: catalog.squads })
   expect(built.index.counts).toEqual({ prompt: 0, skill: 0, squad: 1, bot: 0 })
   const row = built.index.items.find((item) => item.kind === 'squad')
-  expect(row).toMatchObject({ slug: 'dev-team', title: '开发专业团队', platform: 'OpenBot', author: '贾程博', detailUrl: `${SITE.url}/squads/dev-team`, dataUrl: `${SITE.url}/data/squads/dev-team.json` })
+  expect(row).toMatchObject({ slug: 'dev-team', title: '开发专业团队', platform: 'OpenBot', author: 'Jakob', detailUrl: `${SITE.url}/squads/dev-team`, dataUrl: `${SITE.url}/data/squads/dev-team.json` })
   expect(row).not.toHaveProperty('kickoff')
   expect(JSON.stringify(built.index)).not.toContain(prompt)
   const detail = built.files.find((f) => f.path === '/data/squads/dev-team.json').data
   expect(detail.kickoff).toBe(prompt)
   expect(detail.members[0].skillUrl).toBe(`${SITE.url}/squad-skills/dev-team/dev-lead/SKILL.md`)
-  expect(detail.credit).toContain('贾程博')
+  expect(detail.credit).toContain('Jakob')
   expect(detail.credit).toContain(`${SITE.name}收录`)
   expect(JSON.stringify(detail)).not.toContain('x.ai/bot/')
 })

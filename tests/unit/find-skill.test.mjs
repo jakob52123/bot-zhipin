@@ -106,16 +106,16 @@ const origin = 'https://bot.jiachengbo.com'
 const squadRow = {
   kind: 'squad', slug: 'dev-team', title: '开发专业团队', category: 'OpenBot', platform: 'OpenBot',
   purpose: '软件外包组：一句需求进去，验收过的 PR 出来', scenarios: [], tags: ['OpenBot'],
-  author: '贾程博', detailUrl: `${origin}/squads/dev-team`, dataUrl: `${origin}/data/squads/dev-team.json`,
+  author: 'Jakob', detailUrl: `${origin}/squads/dev-team`, dataUrl: `${origin}/data/squads/dev-team.json`,
 }
 const squadDetail = {
   ...squadRow, tagline: squadRow.purpose, origin: '原作者成套', addedAt: '2026-11-30',
-  author: { name: '贾程博', github: 'jakob52123' },
+  author: { name: 'Jakob', github: 'jakob52123' },
   members: ['dev-lead', 'dev-architect', 'dev-coder', 'dev-review', 'dev-front', 'dev-helper', 'dev-plan-review'].map((role, i) => ({
     bot: role, name: role, title: i ? role : '队长', engine: 'GPT', skillName: `${role} 岗位`, skillUrl: `${origin}/squad-skills/dev-team/${role}/SKILL.md`,
   })),
   kickoff: teamPrompt, tryout: '做一个留言板：能发、能看，刷新还在。',
-  credit: `作者：贾程博 · 经 Bot 直聘收录：${origin}/squads/dev-team`,
+  credit: `作者：Jakob · 经 Bot 直聘收录：${origin}/squads/dev-team`,
 }
 const json = (res, data, status = 200) => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
@@ -168,7 +168,7 @@ it('本地假服务：--get squad/dev-team 取回的组队口令与数据一字�
       const run = await find(base, home, ['--get', 'squad/dev-team'])
       expect(run.status, run.stderr).toBe(0)
       expect(run.stdout).toContain(teamPrompt)
-      expect(run.stdout).toContain('作者：贾程博')
+      expect(run.stdout).toContain('作者：Jakob')
       expect(run.stdout).toContain(`${origin}/squad-skills/dev-team/dev-lead/SKILL.md`)
       expect(run.stdout).not.toContain('undefined')
     } finally { rmSync(home, { recursive: true, force: true }) }
