@@ -10,7 +10,7 @@ description: 第一次在这台 Mac 上下载、配置、检查并试跑开源�
 ## 1. 下载
 
 - 克隆到 `~/video-clip-sop`：`git clone https://github.com/CrazyGoudanli/video-clip-sop ~/video-clip-sop`。没有 git 就先装（`xcode-select --install`，或者用 Homebrew 装）。
-- 文件夹已经在了：先看 `git -C ~/video-clip-sop remote -v` 是不是这个仓库。是就 `git -C ~/video-clip-sop pull`，里面已有的 `配置.json`、`data/`、录像一样都不动；不是就停下问我放哪。
+- 文件夹已经在了：先看 `git -C ~/video-clip-sop remote -v` 是不是这个仓库。是就在项目根目录运行 `zsh 3-工具/脚本/safe_upgrade.sh` 拉新版，它会保住已有的 `2-标准/`、`配置.json`、`学习/`、`参考/` 和数据库；旧版本里还没有这个脚本，就用 `git -C ~/video-clip-sop pull --ff-only`，报冲突就停下问我，不强行覆盖。录像一样都不动。不是这个仓库就停下问我放哪。
 
 ## 2. 读规则
 
@@ -22,7 +22,8 @@ description: 第一次在这台 Mac 上下载、配置、检查并试跑开源�
 - 没有：按 `启动问卷.md` 问我，一次只问一两个，用提问工具给选项，把默认值放第一个。我答不上来或说「默认」的，用 `配置模板.json` 里的值。
 - 「驱动AI」写成你自己底层用的那个：Claude Code、Codex、Cursor CLI 或 Pi。「驱动命令」照 README 里对应的那条填。你底层不是这四个之一，就问我用哪个（推荐 Claude Code），它要另外装好、登录。
 - 「代理」：先查这台电脑上网走不走代理（`scutil --proxy`、终端里的 `HTTPS_PROXY`），把查到的地址当一个选项给我。后台定时任务不会自己带上终端里的代理。
-- 「工作台局域网」不问，保持模板里的 `false`。
+- 「工作台局域网」「发布自动重试」不问，保持模板里的 `false`。
+- 驱动选了 Cursor CLI：告诉我工作台左下角能换模型，额度用完了换 grok 或者加额度，不然监测看着像卡死。
 - 问完生成 `配置.json`，在里面写明哪些是我确认的、哪些用了默认值。
 
 ## 4. 检查环境
@@ -32,6 +33,7 @@ description: 第一次在这台 Mac 上下载、配置、检查并试跑开源�
 - ChatCut 接入你自己：Claude Code、Codex 用 `3-工具/工具说明/剪辑_ChatCut.md` 里的命令；Cursor CLI 用 `python3 3-工具/脚本/connect_chatcut.py cursor`；Pi 用 `python3 3-工具/脚本/connect_chatcut.py pi`。
 - 标 `[用户]` 的（安装或登录 ChatCut、在发布浏览器里登录各平台、扫码、登录 AI 账号、存密钥）：一句大白话告诉我做什么，等我说好了再查。
 - 反复运行，直到只剩要我处理的项；⚠️ 告诉我就行，不挡着往下走。
+- 第一次转写要下载约 1.6 GB 的转写模型。下载失败（国内常见）就问我：在 `配置.json` 填「转写模型镜像」（比如 `https://hf-mirror.com`），还是填已经下好的「转写模型本地路径」。
 
 ## 5. 自检
 

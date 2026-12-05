@@ -12,7 +12,7 @@ agents:
 - Gemini CLI
 - Cursor
 - 通用
-summary: 它把计划、调查所得和进度写进 task_plan.md、findings.md、progress.md，命名任务放在 .planning/<编号>/，旧模式放项目根目录，附模板及初始化、完成度检查脚本。插件版注册 6 个钩子：开会话（含恢复、清空和压缩后）、每次发消息、Read/Write/Edit/Bash/Glob/Grep 执行前、Write/Edit 执行后、上下文压缩前、回合结束时。钩子运行脚本，把计划摘要和近期进度带回上下文，改变助手的工作方式。自动恢复只读项目文件，明确要求才读本机同项目的会话记录。并行跑多个任务或 agent 时，先为每个任务固定 PLAN_ID，免得读错计划。上游几乎每周发版，行为可能随版本变化。
+summary: 它把计划、调查所得和进度写进 task_plan.md、findings.md、progress.md，命名任务放在 .planning/<编号>/，旧模式放项目根目录，附模板及初始化、完成度检查脚本；阶段里还有没打勾的清单项，就不算完成。插件版注册 6 个钩子：开会话（含恢复、清空和压缩后）、每次发消息、Read/Write/Edit/Bash/Glob/Grep 执行前、Write/Edit 执行后、上下文压缩前、回合结束时。钩子运行脚本，把计划摘要和近期进度带回上下文，改变助手的工作方式。自动恢复只读项目文件，明确要求才读本机同项目的会话记录。并行跑多个任务或 agent 时，先为每个任务固定 PLAN_ID，免得读错计划。上游几乎每周发版，行为可能随版本变化。
 install:
 - agent: Claude Code
   command: /plugin marketplace add OthmanAdi/planning-with-files
@@ -26,9 +26,9 @@ install:
 requires:
 - 可写的项目目录
 - POSIX shell 或 Windows PowerShell
-- Python 3（会话回查及快速钩子）
+- Python 3.8 或更新（钩子把计划带回上下文、会话回查都要用；找不到就不注入计划）
 source:
-  url: https://github.com/OthmanAdi/planning-with-files/tree/54afe6f86235a16b15e2828ac57aca1bf914552f/skills/planning-with-files
+  url: https://github.com/OthmanAdi/planning-with-files/tree/d2ad4277f0adc69f4b69444e53411e989ee4f997/skills/planning-with-files
   name: OthmanAdi/planning-with-files
 author:
   name: Ahmad Othman Ammar Adi
