@@ -9,7 +9,7 @@ author:
   name: 呆胶布
   github: CrazyGoudanli
 # 源项目写成审过的那次提交：每天的上游核对按它比对，作者改了就提醒复核（和 Skill 的 source.url 一样）。
-projectUrl: https://github.com/CrazyGoudanli/video-clip-sop/tree/b344f7e747f255d9cf258d957f5e22d903b5c494
+projectUrl: https://github.com/CrazyGoudanli/video-clip-sop/tree/0607789fa170e8be1c7e7da274bf8607d34a4595
 addedAt: 2026-11-28
 prerequisites:
   - 一台 Apple 芯片的 Mac，装好 OpenBot
@@ -36,7 +36,7 @@ about:
     - 本机转写长录像，挑 5 到 10 个候选；没有好段落就直说
     - 剪成带字幕和标题栏的竖屏成片，默认 1 到 3 分钟
     - 按平台分别写标题、简介和话题标签，做封面
-    - 你授权以后只设定时发布，绝不立即发；每个平台每天最多 2 条
+    - 你授权后只设定时发布，一次只发一条；每个平台每天最多 2 条
     - 发布后回收数据，提出改选题、文案、剪辑标准的建议
     - 第一次帮你下载、配置、检查环境，要你动手时停下
   starters:
@@ -44,11 +44,11 @@ about:
     - 录像我放进待加工了，按流程跑一遍，到要我拍板的地方停下
     - 现在有哪些待办，哪些要我在工作台上处理
   routines:
-    - what: 看一眼有没有新待办，有 AI 要做的就接着做
+    - what: 看一眼有没有新待办，有 AI 要做的就接着做；你在工作台点完确认，马上接着做
       when: 默认每 5 分钟，可以改
       default: 关
       quiet: 不打扰
   fit: 手上常有课程、直播、访谈长录像，想切成短视频定时发抖音的人
   notFit: 用 Windows 或 Intel 芯片 Mac 的人，或只想剪一两条、不想装软件的人
   cnFit: 好
-  cnNote: 抖音定时发布作者已跑通；快手刚试通 1 条，和视频号、B 站、小红书一样还在实验，可能要你手动补几步；转写在本机，不上传
+  cnNote: 抖音定时发布作者已跑通；快手刚试通 1 条，和视频号、B 站、小红书一样还在实验，可能要你手动补几步；转写在本机，不上传，模型下不动可以填镜像
