@@ -1,0 +1,88 @@
+slug: travel-agency
+name: AI 旅游公司
+tagline: 说去哪、丢攻略，拿回核对过的行程
+formation: 带队
+origin: 原作者成套
+platform: OpenBot
+author:
+  name: Jakob
+  github: jakob52123
+addedAt: 2026-12-06
+members:
+  - role: travel-lead
+    name: 旅行总管
+    title: 队长
+    does: 唯一跟你说话的人：接单、派活、交行程页，出发后每天早上推当天安排
+    engine: GPT-6.2 Sol
+    face: {shape: squircle, color: '#ff6700'}
+    quotaCost: 中
+    permissions: [本机文件, 联网, 定时自动运行]
+    prerequisites: [OpenBot 里登录 Codex]
+    lead: true
+  - role: travel-advisor
+    name: 旅行顾问
+    title: 旅行顾问
+    does: 还没想好去哪时，给 2～3 个目的地方案和各自大概花多少
+    engine: GPT-6.2 Sol
+    face: {shape: gem, color: '#ffc800'}
+    quotaCost: 低
+    permissions: [本机文件, 联网]
+    prerequisites: [OpenBot 里登录 Codex]
+    optional: true
+  - role: travel-scout
+    name: 旅行攻略员
+    title: 旅行攻略员
+    does: 读你发的小红书、公众号链接和截图，把里面的地点抽成清单
+    engine: GPT-6.2 Sol
+    face: {shape: leaf, color: '#00c972'}
+    quotaCost: 中
+    permissions: [本机文件, 联网]
+    prerequisites: [OpenBot 里登录 Codex]
+  - role: travel-planner
+    name: 旅行规划师
+    title: 旅行规划师
+    does: 按天排顺路线，出一张手机上看的行程页
+    engine: GPT-6.2 Sol
+    face: {shape: hex, color: '#1084fe'}
+    quotaCost: 中
+    permissions: [本机文件, 联网]
+    prerequisites: [OpenBot 里登录 Codex]
+  - role: travel-check
+    name: 行程核对
+    title: 行程核对
+    does: 查那天开不开、要不要预约、接不接得上，每条带出处
+    engine: GPT-6.2 Sol
+    face: {shape: shield, color: '#9159fe'}
+    quotaCost: 中
+    permissions: [本机文件, 联网]
+    prerequisites: [OpenBot 里登录 Codex]
+  - role: travel-concierge
+    name: 出行管家
+    title: 出行管家
+    does: 查票比价、列行前清单，回来后算账、写游记草稿
+    engine: GPT-6.2 Sol
+    face: {shape: house, color: '#ff309b'}
+    quotaCost: 中
+    permissions: [本机文件, 联网]
+    prerequisites: [OpenBot 里登录 Codex]
+flow:
+  - {from: you, to: travel-lead, what: 去哪、几天、攻略}
+  - {from: travel-lead, to: travel-advisor, what: 还没定去哪的需求}
+  - {from: travel-advisor, to: travel-lead, what: 目的地方案}
+  - {from: travel-lead, to: travel-scout, what: 攻略链接和截图}
+  - {from: travel-scout, to: travel-lead, what: 地点清单}
+  - {from: travel-lead, to: travel-planner, what: 需求和地点}
+  - {from: travel-planner, to: travel-check, what: 排好的行程}
+  - {from: travel-check, to: travel-planner, what: 过或退回}
+  - {from: travel-planner, to: travel-lead, what: 行程页}
+  - {from: travel-lead, to: travel-concierge, what: 查票、准备、行后}
+  - {from: travel-concierge, to: travel-lead, what: 比价、清单、账}
+  - {from: travel-lead, to: you, what: 行程和要你办的事}
+tryout: 下周末想去苏州玩 2 天 1 晚，2 个大人，上海高铁往返，必去苏州博物馆、拙政园和平江路，帮我排一下。
+notes:
+  - 真跑过一单。苏州 2 天 1 晚：排行程 16 分钟，查票和行前清单 12 分钟。之后把做法改短、改省了，新版还没整单重跑过。
+  - 下单、付款、登录订票网站、抢预约都是你自己来。Bot 只查、只排，告诉你哪天几点去约。
+  - 一次做一段。排行程、查票、行前准备分开说；Bot 之间一轮来回大约 8 手就停，停了回一句「继续」。
+  - 两处要你帮忙才准。要登录才能看的小红书笔记，发截图给总管；路上多久是估的，存一个高德 Web 服务 Key 才按地图算。
+  - 耗额度。苏州那一单约 830 万 token，九成多是缓存，按标价约 2 美元；出国、天数多的会翻几倍。
+  - 旅行顾问可以不装。不装就由总管直接问你去哪。
