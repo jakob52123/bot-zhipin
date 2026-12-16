@@ -95,7 +95,7 @@ export function buildAgentData({ prompts, skills, bots, squads = [] }) {
     : d.kind === 'skill'
       ? { ...common(d), name: d.name, agents: d.agents, hasExamples: d.examples.length > 0 }
       : d.kind === 'squad'
-        ? { ...common({ ...d, purpose: d.tagline, scenarios: [], tags: d.platform ? [d.platform] : [] }), platform: d.platform }
+        ? { ...common({ ...d, purpose: d.tagline, scenarios: [], tags: [d.platform, ...(d.grokSetup ? d.members.map(m => m.title) : [])].filter(Boolean) }), platform: d.platform }
         : { ...common({ ...d, purpose: d.tagline, scenarios: [], tags: [] }), name: d.name, nameZh: d.nameZh, platform: d.platform, starters: d.starters })
   const index = {
     name: SITE.name,

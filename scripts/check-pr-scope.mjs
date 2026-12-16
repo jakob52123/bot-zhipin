@@ -93,11 +93,15 @@ export function checkPrScope({ base, head, association, prAuthor = '', appBots =
       try {
         // 即使提交里只有 YAML，也不能加参考片或替换现有参考片的台词/文件。
         const revisions = [status === 'A' ? null : baseCommit, status === 'D' ? null : headCommit]
-        if (revisions.some((commit) => commit && Object.hasOwn(readEntry(commit, file), 'reference'))) {
+        const versions = revisions.filter(Boolean).map((commit) => readEntry(commit, file))
+        if (versions.some((data) => Object.hasOwn(data, 'reference'))) {
           errors.push(`${file}：reference 参考片只由维护者收录或修改，外部投稿不能改含 reference 的小队。`)
         }
+        if (versions.some((data) => Object.hasOwn(data, 'grokSetup'))) {
+          errors.push(`${file}：grokSetup 自建小队只由维护者收录或修改。`)
+        }
       } catch {
-        errors.push(`${file}：无法检查 reference；请使用合法的 YAML 映射。`)
+        errors.push(`${file}：无法检查 reference 和 grokSetup，请使用合法的 YAML 映射。`)
       }
     }
     if (status === 'A' && verifyNewAuthor) checkNewAuthor(headCommit, file, prAuthor, errors)

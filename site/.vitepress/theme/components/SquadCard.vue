@@ -1,4 +1,4 @@
-<!-- 首页的小队卡：左边一张活的合影，右边是名字、介绍和投稿人署名（OpenBot 的队名字上面多一个标签）。没有按钮，整张卡点进小队页。 -->
+<!-- 首页的小队卡：左边一张活的合影，右边是名字、介绍和投稿人署名。复制提示词建队时标出接收平台。 -->
 <script setup lang="ts">
 import { inject, ref, type Ref } from 'vue'
 import SquadLineup from './SquadLineup.vue'
@@ -10,7 +10,7 @@ import { OPENBOT } from '../../../../scripts/lib/platform.mjs'
 
 interface Member extends PortraitMember { title: string | null; lead: boolean }
 defineProps<{ squad: {
-  slug: string; name: string; tagline: string; formation: string; detailUrl: string; platform?: string; members: Member[]
+  slug: string; name: string; tagline: string; formation: string; detailUrl: string; platform?: string; grokSetup?: object; members: Member[]
   author: { name: string; github?: string | null; link: string | null; page: string | null }
 } }>()
 // 署名和列表卡一样：作者页里指向本页的只写纯文字。
@@ -29,7 +29,7 @@ function leave(event: PointerEvent) { if (event.pointerType === 'mouse') hovered
   <article class="squad-card" data-testid="squad-card" :data-slug="squad.slug" @pointerenter="enter" @pointerleave="leave">
     <SquadLineup ref="photo" class="squad-card-photo" variant="card" :squad="squad.slug" :members="squad.members" :formation="squad.formation" :active="hovered" />
     <div class="squad-card-body">
-      <p v-if="squad.platform === OPENBOT" class="squad-tags">
+      <p v-if="squad.platform === OPENBOT || squad.grokSetup" class="squad-tags">
         <span class="bz-tag" data-testid="squad-card-platform">{{ squad.platform }}</span>
       </p>
       <h3 class="squad-card-name"><a :href="squad.detailUrl">{{ squad.name }}</a></h3>

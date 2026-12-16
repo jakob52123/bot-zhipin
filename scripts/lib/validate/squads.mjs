@@ -1,4 +1,4 @@
-// 小队和策展的校验内核：纯函数，不读盘。两者都只引用货架上已有的 Bot，所以要传入货架的 slug 列表。
+// 小队和策展的校验内核：纯函数，不读盘。只有模板队和策展引用货架 Bot。
 import { validate as checkSquad, schema as squadSchema } from './generated/squad-schema.mjs'
 import { validate as checkCuration, schema as curationSchema } from './generated/curation-schema.mjs'
 import { reportSchemaErrors } from './schema.mjs'
@@ -146,13 +146,14 @@ function validateReference(squad, reference, openbot, report) {
 export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now = new Date() } = {}) {
   const errors = [], warnings = []
   const shelf = new Set(botSlugs)
-  // Grok 队成员必须是货架上的 Grok Bot；OpenBot 队只认自己的岗位，不能混写。
+  // 模板队、Grok 自建队、OpenBot 队三种成员不能混写。
   const openbots = new Set(openbotSlugs)
   const taken = new Map()
   for (const squad of squads) {
     const report = reporter(`squads/${squad.slug}/`, errors, warnings)
     const name = 'squad.yaml'
     const openbot = platformOf(squad.data) === OPENBOT
+    const create = !openbot && isMap(squad.data?.grokSetup)
     // YAML 写坏时读不出平台，skills/ 是否合法无从判断：先报 YAML 错，别把技能目录误报成多余文件。
     const parsed = reportYaml(squad, name, report, {
       tooLarge: { problem: 'squad.yaml 超过 16KB', fix: '精简 kickoff、setup、notes 的文字；长说明写进成员 Bot 自己的文件。' },
@@ -188,19 +189,24 @@ export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now =
         typeof member.role === 'string' ? member.role : typeof member.bot === 'string' ? member.bot : null,
       ]).filter(([, , key]) => typeof key === 'string')
       const position = new Map()
+      const roleNames = new Set()
       for (const [member, index, key] of members) {
         const isRole = typeof member.role === 'string'
         const where = `members.${index}.${isRole ? 'role' : 'bot'}`
         if (isRole && typeof member.bot === 'string') {
-          report(name, `members.${index}`, `${nth(index)}成员同时写了 bot 和 role`, '同一个成员只能选一种写法：Grok 队写 bot，OpenBot 队写 role；删掉另一个。')
+          report(name, `members.${index}`, `${nth(index)}成员同时写了 bot 和 role`, '模板小队写 bot，队内岗位写 role，删掉另一个。')
           continue
         }
-        if (isRole !== openbot) {
-          report(name, where, openbot
-            ? `${nth(index)}成员写的是 bot；OpenBot 小队只能写 role，不能引用货架 Bot`
-            : `${nth(index)}成员写的是 role；没有 platform: OpenBot 的小队只能引用货架 Bot`,
-          openbot ? '把 bot 换成 role，并补齐 name、engine 和对应的 SKILL.md。' : '加上 platform: OpenBot 并补齐岗位技能，或者把 role 改成货架上已有的 bot。')
+        if (isRole !== (openbot || create)) {
+          if (create) report(name, where, 'Grok 自建小队不能引用模板 Bot', '写 role、name 和完整的 instruction。')
+          else if (openbot) report(name, where, `${nth(index)}成员写的是 bot；OpenBot 小队只能写 role，不能引用货架 Bot`, '把 bot 换成 role，并补齐 name、engine 和对应的 SKILL.md。')
+          else report(name, where, '模板小队只能引用货架 Bot', '把 role 改成货架上已有的 bot。')
           continue
+        }
+        if (create && typeof member.name === 'string') {
+          const label = member.name.trim().toLowerCase()
+          if (!label || roleNames.has(label)) report(name, `members.${index}.name`, '自建岗位名字为空或重名', '为每位成员填写不同的可搜索名称。')
+          roleNames.add(label)
         }
         if (key === YOU) {
           report(name, where, `${nth(index)}岗位写的是 ${YOU}；${YOU} 在 flow 里代表用户本人，不能当成员`, '换一个不是 you 的岗位代号；用户本人不用写进 members。')
@@ -217,10 +223,10 @@ export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now =
           report(name, where, `${nth(index)}成员 ${key} 是 OpenBot 的 Bot，Grok 小队暂时只能编 Grok Bot`, '换成货架上的 Grok Bot，或者把这一项删掉；要用本机岗位就改成 OpenBot 小队。')
         }
         const permissions = Array.isArray(member.permissions) ? member.permissions : []
-        if (isRole && permissions.includes(CLOUD_FILES)) {
+        if (openbot && permissions.includes(CLOUD_FILES)) {
           report(name, `members.${index}.permissions`, `OpenBot 岗位跑在用户自己的电脑上，权限里不能有「${CLOUD_FILES}」`, `把「${CLOUD_FILES}」换成「${LOCAL_FILES}」。`)
         }
-        if (!isRole && permissions.includes(LOCAL_FILES)) {
+        if (!openbot && permissions.includes(LOCAL_FILES)) {
           report(name, `members.${index}.permissions`, `「${LOCAL_FILES}」只给 OpenBot 的岗位用`, `把「${LOCAL_FILES}」换成「${CLOUD_FILES}」；这是 OpenBot 的话，在 squad.yaml 加 platform: OpenBot 并改写岗位。`)
         }
       }
@@ -236,7 +242,7 @@ export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now =
         for (const side of ['from', 'to']) {
           const who = step[side]
           if (typeof who !== 'string' || who === YOU || position.has(who)) continue
-          report(name, `flow.${index}.${side}`, `flow 第 ${index + 1} 条的 ${side} 写的是 ${who}，它不是这支队的成员`, `改成 members 里某个成员的 ${openbot ? 'role' : 'bot'}；代表用户本人就写 ${YOU}。`)
+            report(name, `flow.${index}.${side}`, `flow 第 ${index + 1} 条的 ${side} 写的是 ${who}，它不是这支队的成员`, `改成 members 里某个成员的 ${openbot || create ? 'role' : 'bot'}；代表用户本人就写 ${YOU}。`)
         }
         if (typeof step.from === 'string' && step.from === step.to) {
           report(name, `flow.${index}`, `flow 第 ${index + 1} 条的 from 和 to 都是 ${step.from}，自己交给自己没有意义`, '改成两个不同的成员，或者删掉这一条。')

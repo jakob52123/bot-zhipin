@@ -102,7 +102,7 @@ export function lineup(members: readonly LineupMember[], formation: string, vari
 
 export interface FlowStep { from: string; to: string; what: string | null }
 export interface FlowNode {
-  /** 成员的 slug；「你」拆成 you:in（交出东西的你）和 you:out（收东西的你） */
+  /** 成员的 slug。你交出、收回或中途接力，分别是 you:in、you:out、you:via:成员。 */
   id: string
   kind: 'member' | 'you'
   x: number
@@ -314,10 +314,27 @@ const roundNode = (node: FlowNode): FlowNode => ({ ...node, x: r1(node.x), y: r1
  * 相邻的走直线，标签在线的上方，高低错开；隔着人的往前的从上面绕、往回的从名字下面绕。
  */
 function chain(members: readonly LineupMember[], steps: readonly FlowStep[], width: number): FlowLayout {
-  const links = mergeLinks(steps, (step) => ({ from: step.from === YOU ? 'you:in' : step.from, to: step.to === YOU ? 'you:out' : step.to }))
+  // 相邻两棒之间如果要你过手（例如亲自发稿），直接在中间画一个「你」。
+  // 只合并连续的 A → 你 → B，其他给你的交付仍落在终点。
+  const via = new Map<FlowStep, string>()
+  const after = new Map<string, string>()
+  for (let i = 1; i < steps.length; i++) {
+    const a = steps[i - 1], b = steps[i]
+    if (a.to !== YOU || b.from !== YOU || members.length + after.size + 3 > width / 76) continue
+    const from = members.findIndex(member => member.bot === a.from)
+    if (from < 0 || members[from + 1]?.bot !== b.to) continue
+    const id = `you:via:${a.from}`
+    after.set(a.from, id)
+    via.set(a, id)
+    via.set(b, id)
+  }
+  const links = mergeLinks(steps, (step) => ({
+    from: step.from === YOU ? via.get(step) ?? 'you:in' : step.from,
+    to: step.to === YOU ? via.get(step) ?? 'you:out' : step.to,
+  }))
   const ids = [
     ...(links.some((link) => link.from === 'you:in') ? ['you:in'] : []),
-    ...members.map((member) => member.bot),
+    ...members.flatMap(({ bot }) => after.has(bot) ? [bot, after.get(bot)!] : [bot]),
     ...(links.some((link) => link.to === 'you:out') ? ['you:out'] : []),
   ]
   const at = new Map(ids.map((id, index) => [id, index]))

@@ -3,7 +3,28 @@
 const CN = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
 const count = (n) => Number.isInteger(n) && n >= 0 && n <= 10 ? CN[n] : String(n)
 
+// 在构建时把岗位描述装进一条可独立使用的消息，不要求用户或 Grok Bot 去下载文件。
+export function buildGrokSetupPrompt(data) {
+  const { intake, tracker } = data.grokSetup
+  const members = data.members
+  const start = intake ? `请给我空白的「${intake.title}」，填好后发给` : '请提醒我把第一条任务发给'
+  const roles = members.map((member, index) => [
+    `${index + 1}. ${member.name}`,
+    index === 0 && intake && `${intake.title}包含${intake.fields.map(field => field.label).join('、')}。`,
+    index === members.length - 1 && tracker && `${tracker.title}的列名为「${tracker.columns.join('｜')}」。`,
+    member.instruction,
+  ].filter(Boolean).join('\n'))
+  return [
+    `请在我的 Grok Bot 里创建「${data.name}」。请实际调用创建 Bot 的功能（CreateAgent 或当前可用的等效工具），逐个建立以下${count(members.length)}个独立 Bot，不要只列方案，也不要由你扮演全队。`,
+    '先查已有成员。遇到同名或无法确认身份的 Bot，保留原配置并问我是否复用。中途失败先检查创建结果，只补缺少的岗位，不能重复建。没有创建工具就明确说明，给我未完成的岗位和可粘贴的描述，不能假报成功。',
+    '用每项第一行的名字（去掉序号）命名。将该项职责和以下协作约定写进对应 Bot 的长期描述，不能只留在这次对话里。全程中文，只用我允许公开的事实，只在本队内交接，逐次带上我选定的目标和已核实的资料。不能直接交接时，写明接收人并给我一段可直接转交的完整消息。不得自行发布、付费、登录外部账号或开启提醒。',
+    ...roles,
+    `建好后，若支持建群，把这${count(members.length)}位加入新群「${data.name}」，已有同名群先问我，不要加入其他人。不能建群就告诉我如何找到成员。逐个核对名字和描述，列出已创建、已复用、待处理及原因，标明未核实的部分。描述未完整保存时，给我缺失的原文和补充方法。${start}「${members[0].name}」。`,
+  ].join('\n\n')
+}
+
 export function buildSquadPrompt(squad) {
+  if (squad?.grokSetup) return squad.kickoff
   const name = squad?.name ?? ''
   const members = Array.isArray(squad?.members) ? squad.members : []
   const leader = members.find((member) => member.bot === squad?.leader) ?? members[0]

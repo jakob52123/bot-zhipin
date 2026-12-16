@@ -195,10 +195,15 @@ describe('网站数据：bots、squads、curation 三份对得上', () => {
       expect(squad.members.length).toBeGreaterThanOrEqual(2)
       for (const member of squad.members) {
         if (member.custom === true) {
-          // OpenBot 的岗位只走自己的技能地址，不拿货架 Bot 的字段，也不给撞名的 Bot 添小队归属。
+          // 两种自建岗位都没有模板。只有 OpenBot 走技能地址。
           expect(member.detailUrl).toBe(null)
           expect(member.templateUrl).toBe(null)
-          expect(member.skillUrl).toMatch(/^https:\/\/bot\.jiachengbo\.com\/squad-skills\//)
+          if (squad.platform === OPENBOT) expect(member.skillUrl).toMatch(/^https:\/\/bot\.jiachengbo\.com\/squad-skills\//)
+          else {
+            expect(squad.grokSetup).toBeDefined()
+            expect(member).not.toHaveProperty('skillUrl')
+            expect(squad.kickoff).toContain(member.name)
+          }
           continue
         }
         const source = by.get(member.bot)

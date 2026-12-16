@@ -10,7 +10,7 @@ Bot 直聘是一个中文 AI 资源货架，收了四样东西：
 - **Prompt**：能直接复制去用的提示词，英文的配了中文版
 - **Skill**：给 Claude Code、Codex、Cursor 这类 agent 装的技能
 - **Bot**：大多是 x.ai Grok Bot App 里一键导入的岗位模板；也有少数 OpenBot 的 Bot，没有模板链接，靠一段安装提示词装
-- **小队**：现成的一组 Bot 和岗位，带各自技能地址与一段组队口令，贴给 OpenBot 就能建队
+- **小队**可按成员导入，也能把整条组队口令发给指定平台建队。
 
 所有数据都来自线上的 `https://bot.jiachengbo.com/data/`，用本目录的 `scripts/find.py` 来查，要能联网；在沙箱里连不上时，请用户放行网络。本 skill 的两个文件也能直接下载：`https://bot.jiachengbo.com/skill/bot-zhipin/SKILL.md` 和 `https://bot.jiachengbo.com/skill/bot-zhipin/scripts/find.py`，按这个目录结构放进你的 skills 目录就装好了。
 
@@ -67,7 +67,8 @@ Bot 直聘是一个中文 AI 资源货架，收了四样东西：
 
 **小队**（详情里「类型」写着小队）
 - OpenBot 小队：把成员、岗位、模型、技能地址照搬给用户，再把「组队提示词」整段原样放进代码块，一个字都不改；「第一句话」也照搬。它没有模板导入链接，不要编一个安装提示词。
-- Grok 老队：按详情里的「成员与导入」逐个给出成员自己的模板链接，再照搬「组队步骤」；没有链接的成员不要输出空链接。
+- Grok Bot 自建小队（如 GEO 团队）有 `grokSetup`。整段组队提示词用代码块原样交给用户，由用户发给已有的 Grok Bot 创建成员。另给第一句话和表格，保留收件人。不要把复制当作已经建好，也不要添加模板链接。
+- Grok 模板小队按详情里的「成员与导入」逐个给出成员自己的模板链接，再照搬「组队步骤」。没有链接的成员不要输出空链接。
 - 附上「署名」和详情页链接。
 
 ## 规矩
@@ -95,6 +96,6 @@ Windows 的 PowerShell 里写 `curl.exe -s ...`，或者用 `Invoke-RestMethod h
 - Prompt：`text`（要给用户的正文）、`usage`、`models`、`images`（效果图）、`credit`；给英文原文 `body` 时署名用 `creditOriginal`
 - Skill：`install`（数组，每项有 `agent`、`command`、`note`）、`requires`、`examples`（作者给的示例）、`credit`
 - Bot：`platform`（`Grok Bot` 或 `OpenBot`）、`starters`、`credit`；Grok Bot 用 `templateUrl` 导入，OpenBot 的没有模板链接，把 `installPrompt` 原样发给 OpenBot 里任意一个 Agent
-- 小队：`platform`、`name`、`tagline`、`members`（含 `skillName`、`skillUrl`）、`kickoff`（原样组队口令）、`tryout`、`author`、`credit`；没有模板链接
+- 小队有 `platform`、`name`、`tagline`、`members`、`kickoff`、`tryout`、`author` 和 `credit`。Grok 自建队的 `grokSetup` 可带 `intake` 和 `tracker`，模板队的链接在成员上，OpenBot 的成员含 `skillName` 和 `skillUrl`。
 
 索引一共二三百条，别整份塞给用户，筛完再说。

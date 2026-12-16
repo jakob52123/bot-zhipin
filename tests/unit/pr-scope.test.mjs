@@ -200,6 +200,20 @@ it.each(['A', 'M', 'D'])('外部 PR 只靠 squad.yaml 也不能增改删参考�
   expect(check('OWNER').status).toBe(0)
 })
 
+it.each(['A', 'M', 'D'])('Grok 自建指令只由维护者更新，检查变更前后两端 %s', (status) => {
+  const file = 'squads/my-squad/squad.yaml'
+  const setup = squadYaml('grokSetup: {}\n')
+  if (status !== 'A') {
+    put(file, setup)
+    commit()
+  }
+  if (status === 'D') rmSync(join(directory, file))
+  else put(file, status === 'A' ? setup : squadYaml())
+  commit()
+  expect(check().stderr).toContain('grokSetup 自建小队只由维护者收录或修改')
+  expect(check('OWNER').status).toBe(0)
+})
+
 it('外部 PR 给已上架小队新增 reference 也失败', () => {
   const file = 'squads/my-squad/squad.yaml'
   put(file, squadYaml())

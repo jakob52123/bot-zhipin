@@ -175,6 +175,26 @@ it('本地假服务：--get squad/dev-team 取回的组队口令与数据一字�
   })
 })
 
+it('从搜库技能拿到 GEO 团队的整段建岗指令和空白表，收件人是 Grok Bot', async () => {
+  const { shelfData } = await import('../../site/.vitepress/data/bots.mjs')
+  const team = shelfData().squads.find(s => s.slug === 'geo-team')
+  await withServer((req, res) => {
+    if (req.url === '/data/squads/geo-team.json') return json(res, { kind: 'squad', ...team })
+    return json(res, {}, 404)
+  }, async base => {
+    const home = mkdtempSync(join(tmpdir(), 'find-geo-'))
+    try {
+      const run = await find(base, home, ['--get', 'squad/geo-team'])
+      expect(run.status, run.stderr).toBe(0)
+      expect(run.stdout).toContain('组队提示词（发给已有的 Grok Bot）\n' + team.kickoff + '\n')
+      expect(run.stdout).toContain('第一句话（发给「GEO 挖词专员」）')
+      expect(run.stdout).toContain('品牌与城市：【待补】')
+      expect(run.stdout).toContain(team.grokSetup.tracker.columns.join('\t'))
+      expect(run.stdout).not.toMatch(/成员与技能|成员与导入|OpenBot|None|江畔照相馆/)
+    } finally { rmSync(home, { recursive: true, force: true }) }
+  })
+})
+
 it('旧缓存里没有 squad 时不报错，只是搜不到', async () => {
   await withServer(indexHandler, async (base) => {
     const home = mkdtempSync(join(tmpdir(), 'find-squad-home-'))

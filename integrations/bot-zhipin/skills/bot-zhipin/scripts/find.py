@@ -410,12 +410,16 @@ def show_squad(data):
     if author.get('name'):
         print('作者：' + author['name'])
     members = data.get('members') or []
-    openbot_squad = any(member.get('custom') is True for member in members) or data.get('platform') == 'OpenBot'
+    grok_setup = data.get('grokSetup')
+    openbot_squad = data.get('platform') == 'OpenBot' or (
+        not data.get('platform') and grok_setup is None and any(m.get('custom') is True for m in members))
     if members:
         lines = []
         for member in members:
             row = [member.get('name') or member.get('nameZh') or member.get('bot') or '', member.get('title') or '']
-            if openbot_squad and member.get('custom') is True:
+            if grok_setup is not None:
+                row = [row[0], member.get('does')]
+            elif openbot_squad and member.get('custom') is True:
                 if member.get('engine'):
                     row.append(member['engine'])
                 skill_name = member.get('skillName')
@@ -428,8 +432,21 @@ def show_squad(data):
                 if template:
                     row.append('导入：' + template)
             lines.append('- ' + '｜'.join(x for x in row if x))
-        section('成员与技能' if openbot_squad else '成员与导入', '\n'.join(lines))
-    if openbot_squad:
+        group = '成员与技能' if openbot_squad else '成员与导入'
+        section('成员与分工' if grok_setup is not None else group, '\n'.join(lines))
+    if grok_setup is not None:
+        section('组队提示词（发给已有的 Grok Bot）', data.get('kickoff'))
+        intake = grok_setup.get('intake')
+        message = [data.get('tryout')]
+        if intake:
+            message.append(intake['title'])
+            message.extend(field['label'] + '：【待补】' for field in intake['fields'])
+        recipient = members[0]['name'] if members else '第一位成员'
+        section('第一句话（发给「{}」）'.format(recipient), '\n'.join(line for line in message if line))
+        tracker = grok_setup.get('tracker')
+        if tracker:
+            section(tracker['title'], '\t'.join(tracker['columns']))
+    elif openbot_squad:
         section('组队提示词', data.get('kickoff'))
         section('第一句话', data.get('tryout'))
     else:
