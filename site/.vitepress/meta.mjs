@@ -168,8 +168,9 @@ export const SQUAD_COPY = {
   importedLabel: '已导入',
   copy: '复制',
   copied: '已复制',
-  // OpenBot 的队：头部主按钮
+  // 复制口令建队。Grok 自建队复制后提示把整段消息发到哪里。
   copyKickoff: '复制组队提示词',
+  grokCopied: '已复制，发给 Grok Bot',
   // 只给读屏：复制不了时正文已经选中
   copyFailed: '没复制上，已选中文字，按 ⌘C 或 Ctrl+C 复制',
   quota: '额度',

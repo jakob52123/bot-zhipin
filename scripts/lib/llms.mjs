@@ -33,7 +33,7 @@ ${SITE.name}是一个 Grok Bot 模板的中文货架。Grok Bot 是 x.ai 出的 
 - 每条的完整数据在 \`/data/prompts/<slug>.json\`、\`/data/skills/<slug>.json\`、\`/data/bots/<slug>.json\`：Prompt 的 text 是直接能用的正文（英文原文配了中文时给中文，原文在 body），Prompt 的 models、images 是适用模型和效果图（出图、视频类才有），Skill 的 install 是分助手的安装命令、examples 是原作者给的使用示例，每条都有 credit（现成的署名行；Prompt 给英文原文 body 时用 creditOriginal，它不带「中文由本站翻译」）。
 
 - [catalog.json](${absoluteUrl('/catalog.json')})：全部 Bot 的结构化数据，每次网站更新时重新生成。字段：slug（唯一标识）、name（原名）、nameZh（中文叫法，可能为空）、tagline（一句话介绍）、category（分组）、permissions（会用到的权限）、quotaCost（额度消耗：低、中、高）、cn.fit 和 cn.note（国内好不好用，以及国内用要知道什么）、starters（导入后可以直接发给它的开场白）、editorNote（编辑点评）、platform（在哪个平台上用：Grok Bot 或 OpenBot）、templateUrl（Grok Bot 的 x.ai 模板页，导入用这个；OpenBot 的是 null）、installPrompt（OpenBot 的装法：把这段话发给 OpenBot 里任意一个 Agent；Grok Bot 的是 null）、projectUrl（照着做的源项目，可能为空）、detailUrl（本站详情页）、author（原作者）、external（是不是外部收录）、addedAt（上架日期）。\`count\` 只数 Bot；小队另放在 \`squads[]\`，成员不另算作 Bot。
-- 小队也能查：\`/data/index.json\` 的 \`items\` 里有 \`kind=squad\` 的轻索引，\`counts.squad\` 是小队数；完整数据在 \`/data/squads/<slug>.json\`，含成员、技能地址、组队口令和署名。索引只放 slug、标题、用途、作者和地址，不带长口令或技能全文。
+- 小队也能查。\`/data/index.json\` 的 \`items\` 里有 \`kind=squad\` 的轻索引，\`counts.squad\` 是小队数。完整数据在 \`/data/squads/<slug>.json\`，含成员、组队口令和署名。带 \`grokSetup\` 的小队把整段 \`kickoff\` 发给已有的 Grok Bot 创建成员。其他 Grok 小队逐个导入模板。OpenBot 小队的口令包含技能地址。索引不带长口令或技能全文。
 - [sitemap.xml](${absoluteUrl('/sitemap.xml')})：全部页面。
 
 ## 怎么引用

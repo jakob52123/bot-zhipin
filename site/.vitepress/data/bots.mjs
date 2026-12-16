@@ -50,8 +50,8 @@ export function shelfData(bots = readBots(), { squads = readSquads(), curation =
   const enums = loadEnums()
   const squadList = squads.flatMap((squad) => {
     const summary = summarizeSquad(squad, { bots: bySlug, enums })
-    // OpenBot 的 role 是队内岗位，不是货架 Bot，不参与「成员不在货架上」的警告。
-    const wanted = platformOf(squad.data) === OPENBOT || !Array.isArray(squad.data.members)
+    // 自建岗位不引用货架 Bot。
+    const wanted = platformOf(squad.data) === OPENBOT || squad.data.grokSetup || !Array.isArray(squad.data.members)
       ? [] : squad.data.members.map((member) => member?.bot)
     const dropped = wanted.filter((slug) => !bySlug.has(slug))
     if (dropped.length) console.warn(`[小队] ${squad.yamlRel}：成员 ${dropped.join('、')} 不在货架上，已从页面上去掉`)

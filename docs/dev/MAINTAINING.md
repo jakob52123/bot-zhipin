@@ -35,7 +35,7 @@ fork PR 只要改了 `bots/<slug>/`、`squads/<slug>/squad.yaml` 以外的任何
 
 ## 审核一个小队 PR
 
-小队只能走 fork + PR，PR 里应该只有 `squads/<slug>/squad.yaml` 一个文件（多了别的文件范围检查会失败）。外部投稿只收 Grok Bot 的队；OpenBot 的队由维护者收录，见下面「收录一支 OpenBot 的小队」。
+外部投稿走 fork + PR，只收 Grok 模板队，改动限 `squads/<slug>/squad.yaml`。带 `grokSetup` 的原创 Grok 小队和 OpenBot 小队由维护者收录。前者参考 `squads/geo-team/squad.yaml`，逐个核对岗位名称和指令，确认页面、机读详情和搜库技能交出的组队口令一致。
 
 1. 等 `validate-and-build` 通过：机器已经查过格式、成员都在货架上且不重复、`flow` 两头都是成员或 `you`、「带队」恰好一个队长。
 2. 人工核对：分工和交接是不是真的跑得通（对照各成员的详情页）；`kickoff`、`setup` 里有没有密钥、内部链接；`origin` 写得对不对（投稿人自己编的写「社区投稿」，照搬原作者成套发布的写「原作者成套」）。

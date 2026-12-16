@@ -148,7 +148,8 @@ export function searchSquads<T extends SearchableSquad>(squads: readonly T[], qu
     keywords: (squad.members ?? []).flatMap((member) => [member.name, member.nameZh, member.title]),
     squad,
   }))
-  return searchBots(rows, query, limit).map((row) => row.squad)
+  // GEO 在队名里用缩写，用户也可以按中文全称找。
+  return searchBots(rows, query.replaceAll('生成式引擎优化', 'GEO'), limit).map((row) => row.squad)
 }
 
 export interface SearchableEntry {

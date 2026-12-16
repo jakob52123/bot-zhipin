@@ -101,7 +101,7 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 .squad-card-body { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: var(--bz-sp-2) var(--bz-sp-3) var(--bz-sp-2) 0; }
 .squad-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bz-sp-2); min-width: 0; }
 /* .shelf-page 把标题和段落的外边距清零了：下面几条带上父类名，权重才盖得过去 */
-/* 标签行只有 OpenBot 的队有：有它时名字离它 12，没有时名字就是第一行 */
+/* 复制提示词建队的卡片显示接收平台 */
 .squad-card .squad-tags { margin-bottom: var(--bz-sp-3); }
 .squad-card .squad-card-name { font-family: var(--bz-font-display); font-size: var(--bz-fs-h3); line-height: var(--bz-lh-h3); font-weight: 600; letter-spacing: -.01em; color: var(--bz-ink); }
 .squad-card-name a { color: inherit; text-decoration: none; }
@@ -139,13 +139,14 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 .squad-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--bz-sp-6); margin-top: var(--bz-sp-6); }
 .squad-intro-text { min-width: 0; }
 .squad-byline { margin-left: var(--bz-sp-2); font-size: var(--bz-fs-sm); line-height: 22px; color: var(--bz-text-3); }
-/* 前面没有 OpenBot 标签时，作者行就从头开始 */
+/* 前面没有平台标签时，作者行就从头开始 */
 .squad-byline:first-child { margin-left: 0; }
 .squad-byline a { color: inherit; text-decoration: none; }
 .squad-byline a:hover { color: var(--bz-ink); }
 .squad-intro h1 { margin-top: var(--bz-sp-3); font-family: var(--bz-font-display); font-size: var(--bz-fs-h1); line-height: var(--bz-lh-h1); font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
 .squad-intro .squad-tagline { margin-top: var(--bz-sp-2); font-size: var(--bz-fs-title); line-height: 1.5; color: var(--bz-text-2); text-wrap: pretty; }
 .squad-start { flex: none; height: 44px; padding-inline: 20px; }
+.squad-prompt-actions { display: flex; flex: none; align-items: center; gap: var(--bz-sp-2); }
 /* 深色主题的主按钮是白底，「已复制」的绿字压深一档才看得清 */
 .dark .bz-btn.squad-start.copied { color: color-mix(in srgb, var(--bz-success) 40%, var(--bz-primary-fg)); }
 
@@ -347,6 +348,57 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 .message-to > .bz-icon { color: var(--bz-text-3); }
 .message-to b { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .shelf-page .message-text { margin: 0; padding: var(--bz-sp-4); font-size: var(--bz-fs-body); line-height: var(--bz-lh-body); color: color-mix(in srgb, var(--bz-ink) 88%, transparent); white-space: pre-wrap; }
+
+/* 自建队把建岗指令与用户填写的资料分开，资料表跟在指令后面。 */
+.setup-steps.has-worksheets { max-width: none; }
+.squad-instructions summary { padding: var(--bz-sp-3) var(--bz-sp-4); cursor: pointer; color: var(--bz-text-2); font-size: var(--bz-fs-btn); }
+.squad-instructions summary:hover { color: var(--bz-ink); }
+.squad-instructions .message-text { padding-top: 0; overflow-wrap: anywhere; }
+.setup-step[id] { scroll-margin-top: calc(var(--vp-nav-height) + var(--bz-sp-4)); }
+.worksheet-head, .worksheet-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--bz-sp-2); flex-wrap: wrap; }
+.worksheet-head { min-height: 28px; }
+.worksheet-foot, .worksheet .worksheet-hint { margin-top: var(--bz-sp-3); font-size: var(--bz-fs-sm); color: var(--bz-text-3); }
+.tracker-picker { display: none; }
+.intake-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--bz-sp-4); margin-top: var(--bz-sp-4); }
+.intake-fields label > span, .squad-tracker th, .squad-tracker label > span { color: var(--bz-ink); font-size: var(--bz-fs-btn); font-weight: 600; }
+.intake-fields .ix-field { display: grid; gap: var(--bz-sp-2); min-width: 0; }
+.intake-fields .ix-field textarea {
+  width: 100%; min-width: 0; min-height: 3.2lh; resize: vertical; padding: 10px var(--bz-sp-3);
+  border: 1px solid var(--bz-border); border-radius: var(--bz-r-control); background: var(--bz-surface-2);
+  color: var(--bz-ink); font: inherit; font-size: var(--bz-fs-body); line-height: 1.6;
+}
+.intake-fields .ix-field textarea:hover { border-color: var(--bz-border-strong); }
+.intake-fields .ix-field textarea:focus { outline: 2px solid var(--bz-ink); outline-offset: 2px; background: var(--bz-surface-3); }
+.worksheet textarea::placeholder { color: var(--bz-text-3); }
+.squad-tracker { width: 100%; table-layout: fixed; border-spacing: 0; border: 1px solid var(--bz-border); border-radius: var(--bz-r-card); margin-top: var(--bz-sp-4); background: var(--bz-surface-1); }
+.squad-tracker :is(th, td) { padding: 0; text-align: left; }
+.squad-tracker th { padding: 10px var(--bz-sp-3); background: var(--bz-surface-2); }
+.squad-tracker td { border-top: 1px solid var(--bz-hairline); }
+.squad-tracker :is(th, td) + :is(th, td) { border-left: 1px solid var(--bz-hairline); }
+.squad-tracker label > span { display: none; }
+.squad-tracker textarea {
+  display: block; padding: 10px var(--bz-sp-3); width: 100%; font: inherit; font-size: var(--bz-fs-body);
+  line-height: 1.5; color: var(--bz-ink); border: 0; background: transparent; resize: vertical;
+}
+.squad-tracker textarea:focus { background: var(--bz-surface-2); outline: 2px solid var(--bz-ink); outline-offset: -2px; }
+@media (max-width: 979px) {
+  .intake-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 679px) {
+  .squad-prompt-actions { display: grid; }
+  .intake-fields { grid-template-columns: minmax(0, 1fr); }
+  .worksheet-foot { flex-direction: column; align-items: stretch; }
+  .tracker-picker { display: flex; flex-wrap: wrap; gap: var(--bz-sp-1); margin-top: var(--bz-sp-3); padding: var(--bz-sp-1); border-radius: var(--bz-r-card); background: var(--bz-surface-3); }
+  .tracker-picker button { flex: 1 0 auto; min-height: 36px; font-size: var(--bz-fs-sm); color: var(--bz-text-2); border-radius: var(--bz-r-control); }
+  .tracker-picker button[aria-pressed="true"] { color: var(--bz-ink); font-weight: 600; background: var(--bz-card); box-shadow: var(--bz-shadow-card); }
+  .squad-tracker, .squad-tracker :is(tbody, tr, td, label > span) { display: block; }
+  .squad-tracker thead, .squad-tracker tr.other-row { display: none; }
+  .squad-tracker tr { padding: var(--bz-sp-3); }
+  .squad-tracker td, .squad-tracker td + td { border: 0; }
+  .squad-tracker td + td { margin-top: var(--bz-sp-3); }
+  .squad-tracker textarea { margin-top: var(--bz-sp-1); padding: var(--bz-sp-2); background: var(--bz-surface-2); border-radius: var(--bz-r-control); }
+  .worksheet textarea { font-size: var(--bz-fs-title); }
+}
 
 /* ---------- 8. 整队的代价：三栏 ---------- */
 .cost-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--bz-sp-4); align-items: start; }

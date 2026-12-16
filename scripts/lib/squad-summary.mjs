@@ -1,10 +1,10 @@
-// 小队摘要：纯函数，不读盘。Grok 成员从 Bot 摘要并进来；OpenBot 岗位用自己的字段和固定技能地址。
+// 小队摘要：模板成员从 Bot 摘要并进来。自建岗位走 Grok 内联描述或 OpenBot 技能，两者不混。
 
 import { authorPagePath } from './authors.mjs'
 import { ACCOUNT_PERMISSIONS, SELF_RUNNING_PERMISSION } from './bot-summary.mjs'
 import { OPENBOT, platformOf } from './platform.mjs'
 import { squadSkillUrl } from './squad-skill-path.mjs'
-import { buildSquadPrompt } from './squad-prompt.mjs'
+import { buildGrokSetupPrompt, buildSquadPrompt } from './squad-prompt.mjs'
 import { referenceSummary } from './squad-reference.mjs'
 
 const text = (value) => typeof value === 'string' && value ? value : null
@@ -26,9 +26,10 @@ export function summarizeSquad(squad, { bots, enums }) {
   const data = squad.data || {}
   const author = data.author || {}
   const openbot = platformOf(data) === OPENBOT
+  const create = !openbot && data.grokSetup
   const skills = new Map((squad.skills ?? []).filter((skill) => skill?.exists).map((skill) => [skill.role, skill]))
   const members = rows(data.members).flatMap((member) => {
-    if (openbot) {
+    if (openbot || create) {
       const role = text(member.role)
       if (!role) return []
       const name = text(member.name)
@@ -46,9 +47,12 @@ export function summarizeSquad(squad, { bots, enums }) {
         permissions, prerequisites, avatar: null,
         needsAccount: permissions.some((permission) => ACCOUNT_PERMISSIONS.includes(permission)),
         selfRunning: permissions.includes(SELF_RUNNING_PERMISSION),
-        engine: text(member.engine), face, wear: text(member.wear),
-        skillName: text(skill?.frontmatter?.name) || `${role} ${name}`,
-        skillUrl: squadSkillUrl(squad.slug, role),
+        face, wear: text(member.wear),
+        ...(openbot ? {
+          engine: text(member.engine),
+          skillName: text(skill?.frontmatter?.name) || `${role} ${name}`,
+          skillUrl: squadSkillUrl(squad.slug, role),
+        } : {}),
         title: text(member.title), does: text(member.does),
         lead: member.lead === true, optional: member.optional === true,
       }]
@@ -98,7 +102,11 @@ export function summarizeSquad(squad, { bots, enums }) {
       .filter((entry) => entry.items.length),
     detailUrl: `/squads/${squad.slug}`,
   }
-  // OpenBot 的完整组队口令比 squad.yaml 的 500 字上限长，按摘要现场生成。
+  // 原创岗位的指令只在组队口令里出现一次。表单里没有访客填写的值。
+  if (create) {
+    result.grokSetup = data.grokSetup
+    result.kickoff = buildGrokSetupPrompt(data)
+  }
   if (openbot) {
     result.kickoff = buildSquadPrompt(result)
     if (data.reference) result.reference = referenceSummary(squad.slug, data.reference)

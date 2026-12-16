@@ -42,6 +42,8 @@ const test = base.extend({
     const data = (path) => join(temp, 'data', path)
     for (const dir of ['bots', 'squads', 'curation']) await cp(`tests/fixtures/${dir}`, data(dir), { recursive: true })
     for (const slug of [squad, five]) await cp('tests/fixtures/dev-team', data(`squads/${slug}`), { recursive: true })
+    // 同一份隔离构建中验证三种组队方式。GEO 直接取真实编制，不复制一份会过期的提示词。
+    await cp('squads/geo-team', data('squads/geo-team'), { recursive: true })
     const edit = async (path, change) => writeFile(data(path), change(await readFile(data(path), 'utf8')))
     for (const slug of [geometric, raster]) await edit(`bots/${slug}/bot.yaml`, (yaml) => `${yaml.trimEnd()}\nwear: 墨镜\n`)
     await edit(`squads/${five}/squad.yaml`, (yaml) => yaml
@@ -80,6 +82,133 @@ test.beforeEach(async ({ page, context }) => {
   await page.route('**/api/click', (route) => route.fulfill({ json: { ok: true, counted: true, heat: 0 } }))
   await page.route('**/api/events', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/avatar/**', (route) => route.fulfill({ path: 'site/public/apple-touch-icon.png', contentType: 'image/png' }))
+})
+
+test.describe('GEO 团队', () => {
+  const path = '/squads/geo-team'
+  test('从首页和搜索到详情，整队只复制一条指令，和机读详情相同', async ({ page, request }) => {
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => { if (/hydration/i.test(message.text())) errors.push(message.text()) })
+    await clipboard(page)
+    await page.goto('/')
+    const teamCard = card(page, 'geo-team')
+    await expect(teamCard.getByTestId('squad-card-platform')).toHaveText('Grok Bot')
+    await expect(teamCard.locator('.photo-member')).toHaveCount(4)
+    await expect(teamCard.locator('h3 a')).toHaveAttribute('href', path)
+    await page.getByTestId('search-trigger').click()
+    await page.getByTestId('search-input').fill('GEO 团队')
+    await page.locator('[data-testid="search-squad"][data-slug="geo-team"]').click()
+    await expect(page).toHaveURL(new RegExp(path + '$'))
+    await expect(page.getByTestId('squad-member')).toHaveCount(4)
+    await expect(page.getByTestId('squad-platform')).toHaveText('Grok Bot')
+    for (const key of ['member-import', 'setup-import', 'member-engine', 'member-link', 'member-pick', 'setup-progress']) {
+      await expect(page.getByTestId(key)).toHaveCount(0)
+    }
+    const data = await (await request.get('/data/squads/geo-team.json')).json()
+    expect(data.kickoff).toContain('CreateAgent')
+    await page.getByTestId('squad-copy').click()
+    await expect(page.getByTestId('squad-copy')).toHaveText('已复制，发给 Grok Bot')
+    await page.getByTestId('copy-kickoff').click()
+    expect(await copied(page)).toEqual([data.kickoff, data.kickoff])
+    await page.locator('.squad-instructions summary').click()
+    expect(await page.locator('.squad-instructions .message-text').textContent()).toBe(data.kickoff)
+    expect(errors).toEqual([])
+  })
+
+  test('实际资料、示例、跟踪表彼此独立，只复制到剪贴板', async ({ page }) => {
+    await clipboard(page)
+    const sent = []
+    page.on('request', req => sent.push([req.url(), req.postData()]))
+    await page.goto(path)
+    const fields = page.locator('#intake textarea')
+    await expect(fields).toHaveCount(6)
+    await fields.first().fill('GEO_PRIVACY_SAMPLE')
+    await page.getByTestId('intake-example').click()
+    await page.getByTestId('copy-tryout').click()
+    const [demo] = await copied(page)
+    expect(demo).toContain('虚构示例')
+    expect(demo).not.toContain('GEO_PRIVACY_SAMPLE')
+    await page.getByTestId('intake-example').click()
+    await expect(fields.first()).toHaveValue('GEO_PRIVACY_SAMPLE')
+    await page.getByTestId('copy-tryout').click()
+    const actual = (await copied(page)).at(-1)
+    expect(actual).toContain('品牌与城市：GEO_PRIVACY_SAMPLE')
+    expect(actual).not.toContain('江畔照相馆')
+    expect(actual.match(/【待补】/g)).toHaveLength(5)
+    await page.getByTestId('squad-copy').click()
+    expect((await copied(page)).at(-1)).not.toContain('GEO_PRIVACY_SAMPLE')
+    const tracker = page.locator('.squad-tracker textarea')
+    await expect(tracker).toHaveCount(12)
+    await tracker.first().fill('GEO_TRACKING_SAMPLE')
+    await tracker.nth(3).fill('待测\n下周复核')
+    await page.getByTestId('copy-tracker').click()
+    const rows = (await copied(page)).at(-1).split('\n').map(row => row.split('\t'))
+    expect(rows.map(row => row.length)).toEqual([4, 4, 4, 4])
+    expect(rows[1]).toEqual(['GEO_TRACKING_SAMPLE', '', '', '待测 下周复核'])
+    const marker = /GEO_(PRIVACY|TRACKING)_SAMPLE/
+    expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(marker)
+    await page.reload()
+    await expect(fields.first()).toHaveValue('')
+    await expect(tracker.first()).toHaveValue('')
+    expect(JSON.stringify(sent)).not.toMatch(marker)
+  })
+
+  test('剪贴板不可用时展开并选中整条建岗指令，表单也能手动复制', async ({ page }) => {
+    await clipboard(page, false)
+    await page.goto(path)
+    const message = page.locator('.squad-instructions .message-text')
+    await expect(message).toBeHidden()
+    await page.getByTestId('squad-copy').click()
+    await expect(message).toBeVisible()
+    expect(await page.evaluate(() => window.getSelection().toString())).toBe(await message.textContent())
+    await page.getByTestId('copy-tryout').click()
+    const manual = page.getByRole('dialog')
+    await expect(manual).toBeVisible()
+    await expect(manual.locator('textarea')).toHaveValue(/品牌与城市：【待补】/)
+    await manual.getByRole('button', { name: '关闭' }).click()
+    await expect(page.getByTestId('copy-tryout')).toBeFocused()
+    expect(await copied(page)).toEqual([])
+  })
+
+  test('手机切换重点词不丢内容，复制包含三行，切回宽屏可以同时看', async ({ page }) => {
+    await clipboard(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(path)
+    await page.locator('a[href="#intake"]').click()
+    await expect(page).toHaveURL(/#intake$/)
+    const tracker = page.locator('.squad-tracker')
+    await expect(tracker.locator('tbody tr:visible')).toHaveCount(1)
+    for (const i of [1, 3, 2]) {
+      await page.getByRole('button', { name: `第 ${i} 个词` }).click()
+      await tracker.getByLabel(`第 ${i} 行，目标商业词`).fill(`测试问题${i}`)
+    }
+    await page.getByTestId('copy-tracker').click()
+    const terms = (await copied(page))[0].split('\n').slice(1).map(row => row.split('\t')[0])
+    expect(terms).toEqual(['测试问题1', '测试问题2', '测试问题3'])
+    await page.setViewportSize({ width: 1200, height: 800 })
+    await expect(tracker.locator('tbody tr:visible')).toHaveCount(3)
+    await expect(tracker.getByLabel('第 3 行，目标商业词')).toHaveValue('测试问题3')
+  })
+
+  test('手机到桌面布局无横向溢出，接力图的文字和头像互不遮挡', async ({ page }) => {
+    await page.goto(path)
+    await page.locator('.squad-instructions summary').click()
+    for (const width of [320, 390, 680, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 840 })
+      await expect.poll(() => overflow(page)).toBeLessThanOrEqual(0)
+      if (width < 680) {
+        await expect(page.getByTestId('squad-flow-chart')).toBeHidden()
+        await expect(page.getByTestId('squad-flow-list').locator('li')).toHaveCount(7)
+      } else {
+        await expect(page.locator('[data-node="you:via:geo-adapter"]')).toBeVisible()
+        await expect.poll(() => page.locator('.flow-label,.flow-node,.flow-caption').evaluateAll(nodes => {
+          const rects = nodes.map(node => node.getBoundingClientRect())
+          return rects.some((a, i) => rects.slice(i + 1).some(b => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom))
+        })).toBe(false)
+      }
+    }
+  })
 })
 
 test.describe('T04 小队页、复制和入口', () => {

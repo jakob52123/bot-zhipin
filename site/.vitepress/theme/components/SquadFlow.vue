@@ -16,14 +16,18 @@ import { SQUAD_COPY } from '../../meta.mjs'
 import { FLOW_MIN_WIDTH, YOU, flowLayout, type FlowEdge } from '../squad'
 
 interface Member extends PortraitMember { title: string | null; lead: boolean }
-const props = defineProps<{ squad: { slug: string; formation: string; members: Member[]; flow: { from: string; to: string; what: string | null }[] } }>()
+const props = defineProps<{ squad: { slug: string; formation: string; grokSetup?: object; members: Member[]; flow: { from: string; to: string; what: string | null }[] } }>()
 
 const root = ref<HTMLElement>()
 // 服务端按内容区的满宽 1140 排；挂载后按容器的实际宽度重排。
 const width = ref(1140)
 const ready = ref(false)
 const layout = computed(() => flowLayout(props.squad, width.value))
-const bySlug = computed(() => new Map(props.squad.members.map((member) => [member.bot, member])))
+const bySlug = computed(() => new Map(props.squad.members.map((member) => {
+  // 建岗时名字带队名前缀，图上沿用合影里的短名牌。
+  const short = props.squad.grokSetup && member.title && member.name.endsWith(member.title)
+  return [member.bot, short ? { ...member, name: member.title! } : member] as const
+})))
 const portrait = (member: Member) => memberPortrait(member, props.squad.slug)
 const palette = (slug: string) => {
   const member = bySlug.value.get(slug)
