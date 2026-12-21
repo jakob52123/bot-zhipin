@@ -12,7 +12,8 @@ author:
 projectUrl: https://github.com/CrazyGoudanli/video-clip-sop/tree/0607789fa170e8be1c7e7da274bf8607d34a4595
 addedAt: 2026-11-28
 prerequisites:
-  - 一台 Apple 芯片的 Mac，装好 OpenBot
+  - 一台 Apple 芯片的 Mac，装好 OpenBot 或 Grok Bot
+  - 用 Grok Bot 要在设置 → 权限 → 这台电脑里打开「在这里打开文件并运行任务」，它才能在你的 Mac 上干活
   - 剪辑要用 ChatCut，你自己安装并登录
   - 发布要用 ego lite 浏览器，在里面登录要发的平台
   - 封面默认用 Codex 生图，花你 ChatGPT 的额度；不想用可以改成模板拼图

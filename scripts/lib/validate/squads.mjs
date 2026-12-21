@@ -3,7 +3,7 @@ import { validate as checkSquad, schema as squadSchema } from './generated/squad
 import { validate as checkCuration, schema as curationSchema } from './generated/curation-schema.mjs'
 import { reportSchemaErrors } from './schema.mjs'
 import { validateDate } from './core.mjs'
-import { CLOUD_FILES, LOCAL_FILES, OPENBOT, platformOf } from '../platform.mjs'
+import { CLOUD_FILES, GROK_GROUP_MAX, LOCAL_FILES, OPENBOT, platformOf } from '../platform.mjs'
 import { redact, scanSecrets } from './secrets.mjs'
 import { scanPersonalInfo } from './pii.mjs'
 import { SQUAD_MEDIA_LIMIT } from '../squad-reference.mjs'
@@ -11,7 +11,7 @@ import { SQUAD_MEDIA_LIMIT } from '../squad-reference.mjs'
 /** flow 里代表用户本人的写法；它不是成员，所以也不能拿来当成员的 slug。 */
 export const YOU = 'you'
 /** schema 允许 2 到 7 个成员（给 OpenBot 小队放宽）；Grok Bot 一个群最多 6 个 Bot，Grok 小队仍卡在 6 个。 */
-export const GROK_SQUAD_MAX = 6
+export const GROK_SQUAD_MAX = GROK_GROUP_MAX
 
 // 和 Bot 校验同一套口径：同一个文件同一个位置只出一条，后来的问题并进去。
 export function reporter(prefix, errors, warnings) {
@@ -183,6 +183,15 @@ export function validateSquads(squads, { botSlugs = [], openbotSlugs = [], now =
       if (!openbot && Array.isArray(data.members) && data.members.length > GROK_SQUAD_MAX) {
         report(name, 'members', `Grok Bot 小队现在有 ${data.members.length} 个成员，最多 ${GROK_SQUAD_MAX} 个（Grok Bot 一个群最多 6 个 Bot）`,
           `删到 ${GROK_SQUAD_MAX} 个以内：先拿掉可以不装的成员，或者拆成两支小队。`)
+      }
+      // OpenBot 小队也要能装进 Grok Bot（决策 84）：超出一个群的部分只能是可以不装的岗位，装进 Grok Bot 时不建。
+      if (openbot && Array.isArray(data.members) && data.members.length > GROK_SQUAD_MAX) {
+        const extra = data.members.length - GROK_SQUAD_MAX
+        const optional = data.members.filter((member) => member?.optional === true).length
+        if (optional < extra) {
+          report(name, 'members', `OpenBot 小队有 ${data.members.length} 个岗位，装进 Grok Bot 时一个群最多 ${GROK_SQUAD_MAX} 个，要有 ${extra} 个可以不装的岗位，现在只有 ${optional} 个`,
+            `给 ${extra} 个岗位加 optional: true（装进 Grok Bot 时从后往前不建），或者删到 ${GROK_SQUAD_MAX} 个以内。`)
+        }
       }
 
       const members = rows(data.members).map(([member, index]) => [member, index,

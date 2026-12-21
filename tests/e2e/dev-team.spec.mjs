@@ -299,7 +299,7 @@ test.describe('T04 小队页、复制和入口', () => {
     const steps = page.locator('.setup-step')
     expect(await steps.evaluateAll((nodes) => nodes.map((node) => node.dataset.step))).toEqual(['kickoff', 'tryout'])
     await expect(steps.locator('.step-no')).toHaveText(['1', '2'])
-    await expect(page.getByTestId('squad-kickoff').locator('.message-to')).toHaveText('OpenBot')
+    await expect(page.getByTestId('squad-kickoff').locator('.message-to')).toHaveText('OpenBot 或 Grok Bot')
     await expect(page.getByTestId('squad-tryout').locator('.message-to')).toContainText('示例总管')
     await expect(page.getByTestId('squad-tryout').locator('.message-text')).toHaveText(tryout)
     const text = await page.getByTestId('squad-kickoff').locator('.message-text').textContent()

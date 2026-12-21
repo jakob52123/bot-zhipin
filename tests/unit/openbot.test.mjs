@@ -121,11 +121,17 @@ describe('安装提示词', () => {
     expect(installPrompt('x').split('\n')[0]).toBe(`请帮我安装一个 Bot：${botRepoUrl('x')}`)
     expect(installPrompt('x', GROK_BOT)).toBe(installPrompt('x'))
   })
-  it('OpenBot：新建一个 Agent，先说清楚再装，定时任务先不开', () => {
+  it('OpenBot：OpenBot 和 Grok Bot 共用一段，先说清楚再装，定时任务先不开（决策 84）', () => {
     const text = installPrompt('x', OPENBOT)
-    expect(text.split('\n')[0]).toBe(`请帮我在 OpenBot 里新建一个 Agent，照这个 Bot 来装：${botRepoUrl('x')}`)
-    expect(text).toContain('等我确认后再新建')
+    expect(text.split('\n')[0]).toBe(`请帮我装上这个 Bot：${botRepoUrl('x')}。OpenBot 和 Grok Bot 都照这段话装，两边做法不同的地方分开写了，照你所在的那一边做。`)
+    expect(text).toContain('等我确认后，新建一个 Bot 来当它')
     expect(text).toContain('先建好但不开')
+    expect(text).toContain('在 OpenBot 里：把 ROLE.md 写进它的 Instructions')
+    expect(text).toContain('在 Grok Bot 里：用 CreateAgent')
+    expect(text).toContain('你把每个技能存进共享技能库')
+    expect(text).toContain('它的长期描述最前面写：「建好后先待命，等用户本人来找你再动手；没有用户本人的话，不下载、不安装、不改用户电脑上的文件。」')
+    expect(text).not.toContain('存成它自己的技能')
+    expect(text).toContain('设置 → 权限 → 这台电脑里的「在这里打开文件并运行任务」')
   })
 })
 

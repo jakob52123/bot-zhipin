@@ -292,11 +292,11 @@ onBeforeUnmount(() => {
             <h3 class="step-title">{{ step.title }}</h3>
             <p class="step-detail">{{ step.detail }}</p>
           </div>
-          <!-- 口令和试一句：做成一条「发给队长」的消息，收件人就是队长的头像和名字，不另写说明。OpenBot 的组队提示词发给谁都行，收件人写 OpenBot。 -->
+          <!-- 口令和试一句：做成一条「发给队长」的消息，收件人就是队长的头像和名字，不另写说明。OpenBot 的组队提示词 OpenBot 和 Grok Bot 都能用（决策 84），收件人写「OpenBot 或 Grok Bot」。 -->
           <div v-else class="step-body">
             <div class="squad-message" :data-testid="`squad-${step.kind}`">
               <header>
-                <span v-if="byPrompt && step.kind === 'kickoff'" class="message-to"><BzIcon name="send" /><b>{{ squad.grokSetup ? '发给已有的 Grok Bot' : squad.platform }}</b></span>
+                <span v-if="byPrompt && step.kind === 'kickoff'" class="message-to"><BzIcon name="send" /><b>{{ squad.grokSetup ? '发给已有的 Grok Bot' : SQUAD_COPY.openbotTo }}</b></span>
                 <span v-else-if="leader" class="message-to bz-bot-scope" :style="palette(leader)"><BzIcon name="send" /><SquadStill :bot="portrait(leader)" /><b><BotName :bot="leader" short /></b></span>
                 <button type="button" class="bz-btn sm ghost" :class="{ copied: copied === step.kind }" :data-testid="`copy-${step.kind}`" @click="copyText(step.kind)">
                   <BzIcon :name="copied === step.kind ? 'check' : 'copy'" />{{ copied === step.kind ? SQUAD_COPY.copied : SQUAD_COPY.copy }}

@@ -1,4 +1,6 @@
 // 站点级配置：站名、仓库地址、安装提示词、默认台词。全站只在这里改。
+import { GROK_LOCAL_SETTING } from '../../scripts/lib/platform.mjs'
+
 export const AUTHOR_COPY = {
   botsTitle: 'Bot', squadsTitle: '小队',
   botCount: (n) => `${n} 个`, squadCount: (n) => `${n} 支`,
@@ -117,13 +119,18 @@ export const botRepoUrl = (slug) => `${SITE.repo}/tree/${SITE.branch}/bots/${slu
 /**
  * 「复制安装提示词」按钮复制的内容。文字由产品定稿，改动前先确认。
  * Grok Bot：发给自己的 Grok Bot，让它把技能装到自己身上。
- * OpenBot：发给 OpenBot 里随便哪个 Agent，让它新建一个 Agent 来当这个 Bot（OpenBot 没有模板链接，靠这段话装）。
+ * OpenBot：OpenBot 和 Grok Bot 共用一段（决策 84）。发给 OpenBot 里随便哪个 Agent，它新建一个 Agent；
+ * 发给 Grok Bot，它新建一个 Bot，在用户自己的电脑上干活（OpenBot 的 Bot 都是照本机写的）。
+ * Grok Bot 里 Bot 只在用户本人开口时才给自己存技能，所以技能由收到这段话的 Bot 存进共享技能库。
+ * 新 Bot 建好会自己醒一次，岗位说明里写着「第一次装好」就会直接在用户电脑上开装（12-21 实测 git clone 了），所以描述最前面先写待命。
  */
 export const installPrompt = (slug, platform = 'Grok Bot') =>
   (platform === 'OpenBot' ? [
-    `请帮我在 OpenBot 里新建一个 Agent，照这个 Bot 来装：${botRepoUrl(slug)}`,
+    `请帮我装上这个 Bot：${botRepoUrl(slug)}。OpenBot 和 Grok Bot 都照这段话装，两边做法不同的地方分开写了，照你所在的那一边做。`,
     '1. 先读里面的 bot.yaml、ROLE.md、skills/ 下的所有 SKILL.md 和 routines.md，用几句话告诉我它会做什么、需要哪些权限、会访问哪些外部服务、要我先准备什么。',
-    '2. 等我确认后再新建：名字和简介用 bot.yaml 的 name 和 tagline，把 ROLE.md 写进它的 Instructions；把每个技能存进本地技能库并装给它；routines.md 里的定时任务先建好但不开，等我说开再开。',
+    '2. 等我确认后，新建一个 Bot 来当它，名字和简介用 bot.yaml 的 name 和 tagline。routines.md 里的定时任务先建好但不开，等我说开再开。',
+    '   - 在 OpenBot 里：把 ROLE.md 写进它的 Instructions；把每个技能存进本地技能库并装给它。',
+    `   - 在 Grok Bot 里：用 CreateAgent 或当前可用的等效工具新建。它的长期描述最前面写：「建好后先待命，等用户本人来找你再动手；没有用户本人的话，不下载、不安装、不改用户电脑上的文件。」后面接 ROLE.md 全文，写不下就写上 ROLE.md 的地址，让它接活前先读。技能由你来存：Grok Bot 只在我本人开口时才给自己存技能，所以不要让新 Bot 自己存；你把每个技能存进共享技能库，再在它的长期描述里写明用哪几个。它在我这台电脑上干活，不用你的云电脑：动手前先确认我打开了${GROK_LOCAL_SETTING}，没开就停下告诉我去开。`,
     '3. 装完告诉我装了什么、第一句话该跟它说什么。',
   ] : [
     `请帮我安装一个 Bot：${botRepoUrl(slug)}`,
@@ -158,6 +165,8 @@ export const SQUAD_COPY = {
   roster: '阵容',
   flow: '怎么配合',
   setup: '组队步骤',
+  // OpenBot 小队组队提示词的收件人：两边都能用（决策 84）
+  openbotTo: 'OpenBot 或 Grok Bot',
   cost: '整队的代价',
   notes: '要知道的事',
   optional: '可选',

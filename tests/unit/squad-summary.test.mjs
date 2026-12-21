@@ -12,7 +12,7 @@ import { summarizeSquad } from '../../scripts/lib/squad-summary.mjs'
 import { shelfData, shelfWatch, listSummaries, readBots, readSquads, readCuration } from '../../site/.vitepress/data/bots.mjs'
 import { syncAssets } from '../../scripts/sync-assets.mjs'
 import { OPENBOT } from '../../scripts/lib/platform.mjs'
-const teamPrompt = `请在 OpenBot 里为我建一支「开发专业团队」。先检查已有的 Bot、频道和可用模型。遇到同名的 Bot 或频道，先问我如何处理，保留原有配置。示例模型不可用时，从我已有的模型里选适合该岗位的，告诉我实际用了哪个。不要替我购买服务。
+const teamPrompt = `请为我建一支「开发专业团队」。OpenBot 和 Grok Bot 都照这段话建，两边做法不同的地方分开写了，照你所在的那一边做。先检查已有的 Bot、频道或群和可用模型。遇到同名的 Bot、频道或群，先问我如何处理，保留原有配置。示例模型不可用时，从我已有的模型里选适合该岗位的，告诉我实际用了哪个。不要替我购买服务。
 
 新建以下七个 Bot。每行给出岗位、示例模型、公开技能名和技能全文地址。逐个读取全文，将技能安装到对应的 Bot，并核对安装结果。
 
@@ -24,7 +24,17 @@ const teamPrompt = `请在 OpenBot 里为我建一支「开发专业团队」。
 杂工｜DeepSeek V4.1 Flash｜dev-helper 杂工｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-helper/SKILL.md
 方案复核｜Gemini 4 Neon｜dev-plan-review 方案复核｜https://bot.jiachengbo.com/squad-skills/dev-team/dev-plan-review/SKILL.md
 
-建一个叫「开发专业团队」的频道，把这七个 Bot 都加入，设总管为负责人。请让七位成员各自在频道里用一句话说明自己负责什么。最后告诉我频道名、成员、实际模型和各技能的安装结果。如果当前版本缺少某一步所需的操作或授权，说明已完成的部分和我需要手动做的那一步，再从那里继续。`
+在 OpenBot 里：建一个叫「开发专业团队」的频道，把这七个 Bot 都加入，设总管为负责人。
+
+在 Grok Bot 里：
+- 用 CreateAgent 或当前可用的等效工具逐个建，不要由你扮演全队。一个群最多 6 个 Bot，方案复核不建，只建另外六个；技能里要找方案复核的那一步跳过，告诉我没做。
+- 技能由你来存：Grok Bot 只在我本人开口时才给自己存技能，别的 Bot 转过去会被拒，所以不要让新 Bot 自己存。你逐个读技能全文，照下面的说法换掉 OpenBot 的写法，存进共享技能库，名字用公开技能名。存不进去的，在那个 Bot 的长期描述里写上技能全文地址，让它接活前先读一遍。
+- 每个新 Bot 的长期描述最前面写「建好后先待命，等用户或队友派活再动手」，再写它在「开发专业团队」里的岗位、它用共享技能库里的哪个技能、接活先照技能做；总管负责接我的活。
+- 建一个叫「开发专业团队」的群，把这六位加进去，不加别人。
+- 技能是照 OpenBot 写的，换成 Grok Bot 的说法：频道就是这个群；openbot.send_to_channel、openbot.send_message 改用群消息或 SendToAgent；openbot.create_agent、openbot.install_local_skill、openbot.update_channel 改成 CreateAgent、用共享技能库里同一个技能、拉进群；openbot.create_routine 改用例行任务；「OpenBot 里登录某个模型」不用管。
+- 全队在我这台电脑上干活，不用你的云电脑：技能里的「OpenBot 共享目录」换成我电脑上的 ~/grokbot-shared。动手前先确认我打开了设置 → 权限 → 这台电脑里的「在这里打开文件并运行任务」（英文界面叫 Open files and run tasks here），没开就停下告诉我去开。
+
+最后请每位成员在频道或群里用一句话说明自己负责什么，再告诉我频道或群名、成员、实际模型和各技能的安装结果。如果当前版本缺少某一步所需的操作或授权，说明已完成的部分和我需要手动做的那一步，再从那里继续。`
 
 const enums = loadEnums()
 const bot = (slug, extra = {}) => ({

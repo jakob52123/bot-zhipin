@@ -2,7 +2,7 @@
 
 import { authorPagePath } from './authors.mjs'
 import { ACCOUNT_PERMISSIONS, SELF_RUNNING_PERMISSION } from './bot-summary.mjs'
-import { OPENBOT, platformOf } from './platform.mjs'
+import { OPENBOT, grokComputerOf, platformOf } from './platform.mjs'
 import { squadSkillUrl } from './squad-skill-path.mjs'
 import { buildGrokSetupPrompt, buildSquadPrompt } from './squad-prompt.mjs'
 import { referenceSummary } from './squad-reference.mjs'
@@ -108,6 +108,8 @@ export function summarizeSquad(squad, { bots, enums }) {
     result.kickoff = buildGrokSetupPrompt(data)
   }
   if (openbot) {
+    // 装进 Grok Bot 时全队在哪台电脑上干活（决策 84）。
+    result.grokComputer = grokComputerOf(data)
     result.kickoff = buildSquadPrompt(result)
     if (data.reference) result.reference = referenceSummary(squad.slug, data.reference)
   }

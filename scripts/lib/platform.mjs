@@ -10,3 +10,16 @@ export const platformOf = (data) => data?.platform === OPENBOT ? OPENBOT : GROK_
 // 两种「文件」权限各归各的平台：Grok Bot 读写云电脑，OpenBot 读写你自己的电脑。
 export const CLOUD_FILES = '云电脑文件'
 export const LOCAL_FILES = '本机文件'
+
+// Grok Bot 一个群最多 6 个 Bot：Grok 小队的成员上限，也是 OpenBot 小队装进 Grok Bot 时最多建几个。
+export const GROK_GROUP_MAX = 6
+
+// OpenBot 小队装进 Grok Bot 时全队在哪台电脑上干活（squad.yaml 的 grokComputer，决策 84）。
+// 本机是用户自己的电脑，要在 Grok Bot 的设置 → 权限 → 这台电脑里打开「在这里打开文件并运行任务」；云电脑是 Grok Bot 自己的那台。不写就是本机。
+export const GROK_LOCAL = '本机'
+export const GROK_CLOUD = '云电脑'
+export const grokComputerOf = (data) => data?.grokComputer === GROK_CLOUD ? GROK_CLOUD : GROK_LOCAL
+
+// Grok Bot 设置页里那一行：中文界面原文在前（1.11.3 的中文语言包，设置 → 权限 → 这台电脑），英文名放括号里，两种界面的用户都找得到。
+// 官方文档叫它 Execution on this computer（中文「在这台电脑上执行」），设置页上显示的是下面这句。
+export const GROK_LOCAL_SETTING = '设置 → 权限 → 这台电脑里的「在这里打开文件并运行任务」（英文界面叫 Open files and run tasks here）'

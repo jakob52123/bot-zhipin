@@ -4,6 +4,7 @@ tagline: 软件外包组：一句需求进去，验收过的 PR 出来
 formation: 带队
 origin: 原作者成套
 platform: OpenBot
+grokComputer: 本机
 author:
   name: Jakob
   github: jakob52123
@@ -24,6 +25,7 @@ members:
       - 联网
     prerequisites:
       - OpenBot 里登录 Claude
+      - 用 Grok Bot 要在设置 → 权限 → 这台电脑里打开「在这里打开文件并运行任务」
     lead: true
   - role: dev-architect
     name: 架构师
