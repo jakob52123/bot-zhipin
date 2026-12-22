@@ -373,13 +373,30 @@ describe('OpenBot 小队与岗位技能', () => {
   it('OpenBot 小队可以有 7 个岗位，8 个报错', () => {
     const roles = ['dev-lead', 'dev-coder', 'dev-a', 'dev-b', 'dev-c', 'dev-d', 'dev-e']
     const extra = (role) => ({ role, name: `岗位${role.slice(-1)}`, title: '帮手', does: '负责一部分的活', engine: 'GPT-6.2 Sol' })
-    const seven = openData((data) => { data.members.push(...roles.slice(2).map(extra)) })
+    // 超过 Grok Bot 一个群的那 1 个要是可以不装的岗位（决策 84）
+    const seven = openData((data) => { data.members.push(...roles.slice(2).map(extra)); data.members.at(-1).optional = true })
     expect(checkTeam(writeTeam(temporary(), seven, roles))).toEqual({ errors: [], warnings: [] })
+    const noOptional = openData((data) => { data.members.push(...roles.slice(2).map(extra)) })
+    const grok = checkTeam(writeTeam(temporary(), noOptional, roles)).errors.filter((error) => error.where === 'members')
+    expect(grok).toHaveLength(1)
+    expect(grok[0].problem).toContain('装进 Grok Bot 时一个群最多 6 个，要有 1 个可以不装的岗位，现在只有 0 个')
     const eight = openData((data) => { data.members.push(...[...roles.slice(2), 'dev-f'].map(extra)) })
     const errors = checkTeam(writeTeam(temporary(), eight, [...roles, 'dev-f'])).errors.filter((error) => error.where === 'members')
     expect(errors).toHaveLength(1)
     expect(errors[0].problem).toContain('最多 7 项')
     expect(errors[0].problem).not.toContain('Grok Bot 一个群')
+  })
+  it('grokComputer 只认本机和云电脑，只给 OpenBot 小队写（决策 84）', () => {
+    for (const value of ['本机', '云电脑']) {
+      expect(checkTeam(writeTeam(temporary(), openData((data) => { data.grokComputer = value })))).toEqual({ errors: [], warnings: [] })
+    }
+    const wrong = checkTeam(writeTeam(temporary(), openData((data) => { data.grokComputer = '我的电脑' }))).errors
+    expect(wrong.some((error) => error.where === 'grokComputer')).toBe(true)
+    const dir = temporary()
+    mkdirSync(join(dir, 'test-squad'), { recursive: true })
+    writeFileSync(join(dir, 'test-squad/squad.yaml'), YAML.stringify({ ...base(), grokComputer: '云电脑' }))
+    const grokErrors = validateSquads([loadSquad('test-squad', dir)], { botSlugs: shelf, now }).errors
+    expect(grokErrors.some((error) => error.where === 'grokComputer')).toBe(true)
   })
   it('队级 wear、bot+role 混写、跨队混平台都拒绝', () => {
     const dir = temporary()

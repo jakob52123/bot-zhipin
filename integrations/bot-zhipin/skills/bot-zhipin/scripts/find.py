@@ -368,7 +368,7 @@ def show_bot(data):
     print('类型：{} · {}'.format('OpenBot 的 Bot' if openbot else 'Grok Bot 模板', data.get('category', '')))
     print('一句话：' + data.get('tagline', ''))
     if openbot:
-        print('导入：没有模板链接，把最后那段「安装提示词」发给 OpenBot 里任意一个 Agent')
+        print('导入：没有模板链接，把最后那段「安装提示词」发给 OpenBot 里任意一个 Agent 或任意一个 Grok Bot（Grok Bot 要先在设置 → 权限 → 这台电脑里打开「在这里打开文件并运行任务」）')
     else:
         print('导入：在 Grok Bot App 里打开这个模板页导入 → ' + (data.get('templateUrl') or ''))
     if data.get('projectUrl'):
@@ -447,7 +447,7 @@ def show_squad(data):
         if tracker:
             section(tracker['title'], '\t'.join(tracker['columns']))
     elif openbot_squad:
-        section('组队提示词', data.get('kickoff'))
+        section('组队提示词（发给 OpenBot 或 Grok Bot）', data.get('kickoff'))
         section('第一句话', data.get('tryout'))
     else:
         setup = data.get('setup') or []

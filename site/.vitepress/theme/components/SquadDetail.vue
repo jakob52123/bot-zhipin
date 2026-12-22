@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
       <div class="squad-intro">
         <div class="squad-intro-text">
           <p class="squad-tags" data-testid="squad-meta">
-            <span v-if="byPrompt" class="bz-tag" data-testid="squad-platform">{{ squad.platform }}</span>
+            <span v-if="squad.grokSetup" class="bz-tag" data-testid="squad-platform">{{ squad.platform }}</span>
             <span class="squad-byline">
               <a v-if="squad.author.page" data-testid="squad-author" class="squad-author has-avatar" :href="squad.author.page"><AuthorAvatar class="byline-avatar" :author="{ key: squad.author.github, name: squad.author.name }" />by {{ squad.author.name }}</a>
               <a v-else-if="squad.author.link" data-track-kind="author" data-testid="squad-author" :href="squad.author.link" target="_blank" rel="noopener noreferrer">by {{ squad.author.name }}<ExternalHint /></a>
@@ -292,11 +292,11 @@ onBeforeUnmount(() => {
             <h3 class="step-title">{{ step.title }}</h3>
             <p class="step-detail">{{ step.detail }}</p>
           </div>
-          <!-- 口令和试一句：做成一条「发给队长」的消息，收件人就是队长的头像和名字，不另写说明。OpenBot 的组队提示词发给谁都行，收件人写 OpenBot。 -->
+          <!-- 口令和试一句：做成一条「发给队长」的消息，收件人就是队长的头像和名字，不另写说明。OpenBot 的组队提示词 OpenBot 和 Grok Bot 都能用（决策 84），收件人写「OpenBot 或 Grok Bot」。 -->
           <div v-else class="step-body">
             <div class="squad-message" :data-testid="`squad-${step.kind}`">
               <header>
-                <span v-if="byPrompt && step.kind === 'kickoff'" class="message-to"><BzIcon name="send" /><b>{{ squad.grokSetup ? '发给已有的 Grok Bot' : squad.platform }}</b></span>
+                <span v-if="byPrompt && step.kind === 'kickoff'" class="message-to"><BzIcon name="send" /><b>{{ squad.grokSetup ? '发给已有的 Grok Bot' : SQUAD_COPY.openbotTo }}</b></span>
                 <span v-else-if="leader" class="message-to bz-bot-scope" :style="palette(leader)"><BzIcon name="send" /><SquadStill :bot="portrait(leader)" /><b><BotName :bot="leader" short /></b></span>
                 <button type="button" class="bz-btn sm ghost" :class="{ copied: copied === step.kind }" :data-testid="`copy-${step.kind}`" @click="copyText(step.kind)">
                   <BzIcon :name="copied === step.kind ? 'check' : 'copy'" />{{ copied === step.kind ? SQUAD_COPY.copied : SQUAD_COPY.copy }}

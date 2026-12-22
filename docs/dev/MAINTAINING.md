@@ -60,11 +60,12 @@ fork PR 只要改了 `bots/<slug>/`、`squads/<slug>/squad.yaml` 以外的任何
 决策 76：网站投稿暂时只收 Grok Bot，OpenBot 的 Bot 由维护者收录。
 
 1. 建 `bots/<slug>/`：`bot.yaml` 写 `platform: OpenBot`，**不写** `templateUrl`、`templateVersion`；照着别人的开源项目做的写 `external: true`，`author` 填项目作者（有 GitHub 就填 `github`，会有作者主页和头像）。
-2. 一定要有 `ROLE.md`（「复制安装提示词」让 OpenBot 读它来建 Agent），技能放 `skills/<名字>/SKILL.md`，可以没有。用「对 Agent 说话」的口吻写，提问走提问工具、批准走确认卡。
+2. 一定要有 `ROLE.md`（「复制安装提示词」让 OpenBot 或 Grok Bot 读它来建 Bot），技能放 `skills/<名字>/SKILL.md`，可以没有。用「对 Agent 说话」的口吻写，提问走提问工具、批准走确认卡。
 3. 权限里读写本机文件的用「本机文件」，不要用「云电脑文件」（校验会拦）。
 4. 照着开源项目做的，`projectUrl` 写成 `https://github.com/<owner>/<repo>/tree/<审过的提交号>`：每天的上游核对会把它放进「OpenBot 源项目改过」一节，作者改了就复核；复核完把提交号换成新的。
 5. Grok Bot 的小队编不进 OpenBot 的 Bot（校验会拦）；OpenBot 的队另有一种写法，见下一节。
-6. 安装提示词改动前先问用户（`meta.mjs` 的 `installPrompt`）。
+6. 安装提示词改动前先问用户（`meta.mjs` 的 `installPrompt`）。这段话 OpenBot 和 Grok Bot 共用（决策 84）：Grok Bot 里这个 Bot 一律在用户自己的电脑上干活，要用户在 设置 → 权限 → 这台电脑里打开「在这里打开文件并运行任务」，`prerequisites` 里写一句。ROLE.md 和技能照本机写，不用为 Grok Bot 另写一份。
+7. 上线后最好在 OpenBot 和 Grok Bot 里各照提示词装一遍。
 
 ## 收录一支 OpenBot 的小队（仅维护者）
 
@@ -77,12 +78,14 @@ squads/<slug>/media/<文件名>.mp4         # 可选参考片，和 YAML 的 ref
 squads/<slug>/media/<文件名>.jpg         # 参考片封面
 ```
 
-1. `squad.yaml` 写 `platform: OpenBot`。成员写 `role`（队内短名，`flow` 用它），不写 `bot`；必填 `name`、`title`、`does`、`engine`（模型名），可选 `face`（形状和颜色）、`wear: 墨镜`、`quotaCost`、`permissions`、`prerequisites`、`lead`。不写 `kickoff`：组队提示词构建时按成员生成。文件权限用「本机文件」。
+1. `squad.yaml` 写 `platform: OpenBot`。成员写 `role`（队内短名，`flow` 用它），不写 `bot`；必填 `name`、`title`、`does`、`engine`（模型名），可选 `face`（形状和颜色）、`wear: 墨镜`、`quotaCost`、`permissions`、`prerequisites`、`lead`。不写 `kickoff`：组队提示词构建时按成员生成，OpenBot 和 Grok Bot 共用一段（决策 84）。文件权限用「本机文件」。
+   - `grokComputer`：装进 Grok Bot 时全队在哪台电脑上干活，`本机` 或 `云电脑`，不写是本机。要动用户自己的项目、用本机软件（git、pi 这类）的写本机，用户要打开「在这里打开文件并运行任务」；其余写云电脑。有例行任务又要读队里文件的，优先云电脑：例行任务只在云上跑，读不到用户电脑上的文件。
+   - Grok Bot 一个群最多 6 个。超过 6 个岗位时，多出来的要是 `optional: true`，装进 Grok Bot 时从后往前不建（校验会拦不够数的）；技能里找这个岗位的那一步，Grok Bot 里会跳过。
 2. 岗位的脸写在这里，**不要**写进 `site/.vitepress/data/faces.json`（那里只放官方脸）。
 3. 技能是公开的，逐份读一遍正文：不能有密钥、账号和别名、本机路径、内部链接、Agent 编号、别人的隐私。机器会扫密钥（报错）和疑似隐私（提醒），扫不出的靠人。`SKILL.md` 的 `name` 会出现在组队提示词里，和提示词对得上。
 4. 有权公开的参考片才写 `reference: { video, poster, tags, lines }`（决策 81）。`video`、`poster` 只填文件名：小写字母、数字、短横线，分别以 `.mp4`、`.jpg` 结尾；`media/` 只放这两个真实文件（最多 5,000,000 / 512,000 字节）。`lines` 各条写 `at`（秒，0–600 且严格递增）、`en`、`zh`，页面上的秒数向下取整。没写 `reference` 就不要建 `media/`；外部投稿不能加这个字段或改含参考片的小队。
 5. `npm run check` 通过后看一遍 `/squads/<slug>`：没有「导入」和模板链接，模型逐行对得上，「复制组队提示词」和第一步是同一段，每个岗位的地址在构建产物的 `squad-skills/` 里都有、和源文件一字不差。参考片发布到 `/squad-media/<slug>/<文件名>`，原字节复制，不转码；在 `wrangler pages dev` 核对 MP4 的 `Range: bytes=0-99` 返回 `206`，并用真浏览器检查播放、点台词跳转。
-6. 合并上线后打开每个 `https://bot.jiachengbo.com/squad-skills/<slug>/<岗位>/SKILL.md` 核对全文；有条件的话在一台 OpenBot 上照提示词真建一遍。
+6. 合并上线后打开每个 `https://bot.jiachengbo.com/squad-skills/<slug>/<岗位>/SKILL.md` 核对全文；有条件的话在 OpenBot 和 Grok Bot 上各照提示词真建一遍，Grok Bot 里核对成员数、每个成员存下的技能和群。
 7. 组队提示词的写法（`scripts/lib/squad-prompt.mjs`）改动前先问用户。
 8. 首页球池只给 `dev-team` 留名额（`HeroBallpit.vue` 的 `ROLE_SQUAD`）；一个岗位占一个名额（现在七个，含可选的杂工和方案复核）；这支队改名或下架，这些名额自动还给货架。
 

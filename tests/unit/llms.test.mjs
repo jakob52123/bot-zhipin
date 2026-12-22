@@ -43,3 +43,10 @@ it('llms.txt 列出开发专业团队和小队查询入口', () => {
   expect(text).toContain('`kind=squad`')
   expect(text).toContain('`/data/squads/<slug>.json`')
 })
+
+it('OpenBot 的 Bot 标平台，并写明也能装进 Grok Bot（决策 84）', () => {
+  const bots = [{ name: '百搭剪辑', category: '内容', detailUrl: '/bots/video-clip-sop', tagline: '剪短视频', platform: 'OpenBot' }]
+  const text = renderLlms({ bots, squads: [] }, ['内容'])
+  expect(text).toContain(`- [百搭剪辑（OpenBot，也能装进 Grok Bot）](${SITE.url}/bots/video-clip-sop)：剪短视频`)
+  expect(text).toContain('OpenBot 小队的口令包含技能地址，发给 OpenBot 或 Grok Bot 都能建队。')
+})

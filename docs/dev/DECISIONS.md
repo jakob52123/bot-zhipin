@@ -2,6 +2,25 @@
 
 按时间倒序追加。每条写：决定了什么、为什么、放弃了什么。
 
+## 2026-12-21 OpenBot 的 Bot 和小队也能装进 Grok Bot
+
+84. **OpenBot 的 Bot 和小队，复制的那段提示词 OpenBot 和 Grok Bot 都能用；收到的 Bot 照自己所在的那一边做。** 起因是有用户反馈，OpenBot 的 Bot 导不进 Grok Bot。用户 2026-12-21 定：「open bot 也能通用到 grok bot」，并指出 Grok Bot 能用用户自己的 Mac；技能都去我们的 GitHub 读再装；三支 OpenBot 小队都做，开发专业团队的 Grok 版去掉方案复核。修订第 76 条（「装法只能是一段话：发给 OpenBot 里任意一个 Agent」、界面上的「OpenBot」平台标签）和第 80 条（组队提示词「收件人写 OpenBot」、「放弃：网站投稿收 OpenBot」不变）。
+    - **事实依据**：Grok Bot 1.11.3 能在用户电脑上执行（文档叫 Execution on this computer）：开关在设置 → 权限 → 这台电脑，那一行中文写「在这里打开文件并运行任务」、英文写 Open files and run tasks here，选项 Ask every time / Always allow / Never allow，默认每次都问，按电脑设，不按 Bot。打开后 Bot 能在用户的 Mac 上跑命令、读写文件；看屏幕、点击还没开放。例行任务只在云上跑，读不到用户电脑上的文件。云电脑和本机之间没有指定用哪台的工具，只能在提示词里写明。来源：https://docs.grok.com/grok-bot/approvals-security-and-privacy.md 、https://docs.grok.com/grok-bot/skills-routines-and-automations.md ，App 里的界面原文。11 月实测记下的「Grok Bot 只读写云电脑」已过时。
+    - **Bot 的安装提示词**（`meta.mjs` 的 `installPrompt(slug, 'OpenBot')`）：先读文件、说清楚、等确认，再新建一个 Bot。OpenBot 里写 Instructions、装本地技能；Grok Bot 里用 CreateAgent 新建，ROLE.md 写进它的长期描述（写不下就写地址），技能由收到提示词的 Bot 存进共享技能库，描述里写明用哪几个。OpenBot 的 Bot 都是照本机写的，在 Grok Bot 里一律在用户电脑上干活，动手前先确认打开了本机执行。
+    - **小队的组队提示词**（`squad-prompt.mjs` 的 `buildSquadPrompt`）：成员和技能地址只写一遍。OpenBot 建频道；Grok Bot 逐个 CreateAgent，技能由收到提示词的 Bot 逐份改写后存进共享技能库，每个新 Bot 的长期描述写明岗位和用哪个技能，再建群；存不进去的在描述里写技能全文地址，让它接活前先读。技能是照 OpenBot 写的，提示词里附一张对照表：频道就是群，`openbot.*` 工具换成 Grok Bot 的说法，「OpenBot 里登录某个模型」不用管。
+    - **在哪台电脑上干活**：`squad.yaml` 新加可选 `grokComputer`（`本机` / `云电脑`，只给 OpenBot 小队，不写是本机）。本机：「OpenBot 共享目录」换成用户电脑上的 `~/grokbot-shared`，要打开本机执行；队里有定时任务的，任务要用的内容直接写进任务。云电脑：换成 `/workspace/grokbot-shared`，例行任务也读得到。开发专业团队写本机（要动用户自己的项目、git 和 pi），AI 旅游公司、UGC 带货小组写云电脑（有每日推送，或不用本机软件，不必打开本机执行）。
+    - **群上限**：Grok Bot 一个群最多 6 个（`platform.mjs` 的 `GROK_GROUP_MAX`）。OpenBot 小队超出的部分从后往前不建可选岗位，开发专业团队不建方案复核；技能里要找它的那一步跳过，告诉用户没做。校验：OpenBot 小队超过 6 个时，可选岗位要够数。
+    - **界面**：小队页组队提示词的收件人改成「OpenBot 或 Grok Bot」，Bot 复制失败弹窗改成「……复制后发给 OpenBot 或 Grok Bot」。平台标签「OpenBot」去掉（用户 12-21 定：和 Grok Bot 条目一样不挂；标签会让 Grok Bot 用户以为自己用不了），列表卡、主推卡、详情页、小队卡、小队页都不挂，⌘K 搜「openbot」照旧能找到。百搭剪辑和开发专业团队总管的准备事项补一句 Grok Bot 要打开的开关。
+    - **为什么技能存进共享技能库**：12-21 第一轮实测（AI 旅游公司，旧版提示词让新 Bot 自己存），6 个 Bot 和群都建起来了，6 份技能却一份没存成：Grok Bot 只在用户本人开口时才给自己存技能，别的 Bot 转过去的请求会被拒（旅行总管原话「这个技能只能由你本人在这里让我保存」）。只有一位自己改存进了共享技能库，其他 Bot 都看得到。所以改成由用户亲自叫的那个 Bot 统一存进共享库。代价：共享库里的技能整个账号的 Bot 都看得到。另外，建 Bot 时不能指定模型，全队用 Grok Bot 的默认模型。
+    - **Grok Bot 实测**（12-21，用户的 Grok Bot 1.11.3，codex 操作 App，提示词发给新建的「测试·装机员」，不发给主 Bot）：
+      - UGC 带货小组（云电脑）：4 个 Bot 和群都建好，群里正好 4 位；4 份技能由装机员存进共享技能库，存时把 OpenBot 的说法换掉（生图生视频改用 Grok Bot 自带工具、交接改 SendToAgent、共享目录换 `/workspace/grokbot-shared`）；总管、导演都报对了技能名和正文第一句。
+      - 开发专业团队（本机）：建 6 个，没建方案复核，群里正好 6 位，6 份技能存进共享库，总管技能里找方案复核的几步改成跳过；装机员先在用户电脑上跑一条只读命令确认能用本机，总管报自己在用户的 MacBook Pro 上干活。
+      - AI 旅游公司：跑的是让新 Bot 自己存技能的旧版，队和群建好、技能没存上，见上一条；新版没重跑，机制和带货小组相同。
+      - 百搭剪辑（本机）：先介绍、等确认、新建 Bot、技能存进共享库都对，但新 Bot 一建好就自己醒来开装，在用户电脑上 git clone 了项目（codex 当场叫停，测试目录已移进废纸篓）。岗位说明里「第一次装好」是它的职责，安装技能又写着「项目根目录还没有 配置.json 时用」。所以新 Bot 和小队成员的长期描述最前面一律先写「建好后先待命」。改完重测（新建「百搭剪辑 2」）：建好后只发一条待命问候，5 分钟内没有任何命令，用户电脑上没再出现项目目录。
+      - 三队都不能指定模型，用 Grok Bot 的默认模型；没出现审批卡、付费卡。
+    - **没验过的**：没让任何一队在 Grok Bot 里真干一单活；用户电脑上的 `~/grokbot-shared` 要等开工时建；百搭剪辑在 Grok Bot 里只测到建 Bot、存技能和待命，没在电脑上真装项目；定时任务只有建 Bot 的那个能给自己建，替新 Bot 建不了（百搭剪辑那条默认关，没影响）；小队成员的待命句没单独重测。
+    - **放弃的做法**：每队另写一套 Grok 版岗位（两份内容会对不上）；页面加平台切换（要用户自己选，选错照样装不上）；百搭剪辑另做 Grok 简版（Grok Bot 能在用户 Mac 上跑，不必另做）。
+
 ## 2026-12-16 Grok Bot 可以按原创指令建队
 
 83. **「GEO 团队」用一条组队提示词交给已有的 Grok Bot 创建四位专员。** 用户指定由 Grok Bot 自己建 Bot。补充第 40、80 条，维护者可用 `grokSetup` 编写队内岗位。模板小队仍引用货架成员，OpenBot 仍用公开技能。

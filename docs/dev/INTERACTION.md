@@ -408,8 +408,8 @@ VitePress 默认顶栏（`.VPNavBar`）换肤，不另写导航组件，汉堡�
 
 货架上的 Bot 默认是 Grok Bot；`bot.yaml` 写了 `platform: OpenBot` 的是 OpenBot 的 Bot（决策 76）。界面上只多两样东西，不加任何说明句子：
 
-- **平台标签** `.bz-tag.platform-tag[data-testid="platform-tag"]`「OpenBot」，只挂在 OpenBot 的 Bot 上（Grok Bot 不挂）。列表卡、主推卡挂在名字右边（「作者投稿」标签后面）；详情页挂在头部分组标签右边。颜色 `#4f46e5`，和分组、来源标签一样 14% 混卡片底、字 40% 混墨色。
-- **没有「导入」**：OpenBot 没有模板链接。「复制安装提示词」`btn-prompt` 升成主按钮：列表卡、主推卡是实心小号（`.bz-btn.sm`），详情页侧栏是 `.bz-btn.primary.block`，这一屏唯一的实心主按钮。主推卡用的就是列表卡那颗（`BotActions`，埋点 `from: featured`）。复制的内容是 OpenBot 版安装提示词（`meta.mjs` 的 `installPrompt(slug, 'OpenBot')`）：发给 OpenBot 里任意一个 Agent，它先说清楚会做什么，等用户确认再新建一个 Agent 来当这个 Bot，定时任务先建好不开。读屏多一句「（发给 OpenBot）」。
+- **不挂平台标签**（决策 84，用户 12-21 定）：原来列表卡、主推卡、详情页挂一个「OpenBot」标签，Grok Bot 用户看到以为自己用不了；现在复制的那段话两边都能装，标签和 `.platform-tag` 样式一起去掉，和 Grok Bot 的条目一样。⌘K 搜「openbot」照旧能找到（别名在 `search.ts`）。
+- **没有「导入」**：OpenBot 没有模板链接。「复制安装提示词」`btn-prompt` 升成主按钮：列表卡、主推卡是实心小号（`.bz-btn.sm`），详情页侧栏是 `.bz-btn.primary.block`，这一屏唯一的实心主按钮。主推卡用的就是列表卡那颗（`BotActions`，埋点 `from: featured`）。复制的内容是 OpenBot 版安装提示词（`meta.mjs` 的 `installPrompt(slug, 'OpenBot')`），OpenBot 和 Grok Bot 都能用（决策 84）：发给 OpenBot 里任意一个 Agent 或任意一个 Grok Bot，它先说清楚会做什么，等用户确认再新建一个 Bot 来当它，定时任务先建好不开。Grok Bot 里这个 Bot 在用户自己的电脑上干活，动手前先确认打开了「在这里打开文件并运行任务」（设置 → 权限 → 这台电脑；英文界面叫 Open files and run tasks here）。读屏多一句「（发给 OpenBot 或 Grok Bot）」。
 - 外部收录的 OpenBot 也有这颗按钮（仓库里有它的 ROLE.md 和技能，摘要 `repoFiles: true`），详情页「技能」一块列的是 `skills/` 里的真文件，带「查看源码」。
 - 写了 `projectUrl` 的，详情页侧栏小字里多一行「项目」（§9.2）。
 
@@ -543,7 +543,7 @@ SSR 不访问 window/document/matchMedia；输出 `sample(0)` 静态首帧，挂
 
 ## 8. 手动复制对话框
 
-原生 dialog，data-testid=prompt-fallback。标题「复制没成功，请手动复制」，说明「全选下面的文字，复制后发给你的 Grok Bot」（OpenBot 的 Bot 是「……复制后发给 OpenBot 里的任意一个 Agent」）。只读 textarea 内容等于安装提示词，打开自动全选聚焦；「关闭」按钮、Esc、点遮罩均可关，关闭后焦点回复制按钮。
+原生 dialog，data-testid=prompt-fallback。标题「复制没成功，请手动复制」，说明「全选下面的文字，复制后发给你的 Grok Bot」（OpenBot 的 Bot 是「……复制后发给 OpenBot 或 Grok Bot」）。只读 textarea 内容等于安装提示词，打开自动全选聚焦；「关闭」按钮、Esc、点遮罩均可关，关闭后焦点回复制按钮。
 
 ## 9. 详情页
 
@@ -721,10 +721,10 @@ DOM 顺序：「返回货架」→ `.detail-layout`（头部 `header.detail-head
 | 在哪 | 文字 |
 |---|---|
 | 首页区块标题 | 「小队」 |
-| 小队卡、小队页头部 | 作者署名「by <作者名>」，复制口令建队时另标接收平台「Grok Bot」或「OpenBot」 |
+| 小队卡、小队页头部 | 作者署名「by <作者名>」，复制口令建队时另标接收平台：Grok 自建队「发给已有的 Grok Bot」，OpenBot 的队「OpenBot 或 Grok Bot」 |
 | 招募卡 | 按钮「投稿小队」 |
 | 小队页 | 「返回货架」「开始组队」；区块标题「阵容」「怎么配合」「组队步骤」「整队的代价」「要知道的事」；标签「可选」「未收录」；按钮「导入」「复制」；反馈「已复制」；进度「已导入 2 / 5」；小标题「额度」「权限」「导入前准备」；流程图节点「你」 |
-| OpenBot 的小队页 | 按钮「复制组队提示词」（复制后「已复制」）；组队提示词的收件人「OpenBot」；小标题「开工前准备」（没有「导入前准备」「导入」「开始组队」和进度） |
+| OpenBot 的小队页 | 按钮「复制组队提示词」（复制后「已复制」）；组队提示词的收件人「OpenBot 或 Grok Bot」；小标题「开工前准备」（没有「导入前准备」「导入」「开始组队」和进度） |
 | 写了参考片的小队页 | 区块标题「参考片」（不叫「作品」「案例」）；标签和台词是数据 |
 | 只给读屏 | 「没复制上，已选中文字，按 ⌘C 或 Ctrl+C 复制」「（在新标签页打开）」「交给」（流程文字版里箭头的读法）、「<成员名> 已导入」（打勾按钮的名字）、「播放参考片」「暂停参考片」（参考片画面按钮的名字） |
 
@@ -760,7 +760,7 @@ DOM 顺序：「返回货架」→ `.detail-layout`（头部 `header.detail-head
 
 - **网格** `.squad-grid`：两列、间距 16；<900px 单列。每支小队一张卡，最后补一张招募卡。
 - **小队卡** `[data-testid="squad-card"]`（带 `data-slug`）：圆角 16、内边距 12、细边 + 内高光，最小高 208。左边 250px 是合影（`card` 尺寸），右边自上而下：
-  1. 只有 OpenBot 的队有：一个标签「OpenBot」（`.bz-tag`，`squad-card-platform`，§14.4a）。Grok Bot 的队没有这一行。
+  1. 只有 Grok 自建队（带 `grokSetup`）有：一个标签「Grok Bot」（`.bz-tag`，`squad-card-platform`，§14.4c）。OpenBot 的队（决策 84 起）和 Grok 模板队没有这一行。
   2. 小队名（`h3`，h3 档 20px/600 圆体），有标签时到标签 12。
   3. 一句话介绍（15px/1.6 `--bz-text-2`，最多两行），到名字 4。
   4. 投稿人署名 `.bot-byline.squad-card-byline`（到介绍 12）：写法、样式、链接规则和列表卡的作者行一样（§3.2、「作者主页」）：有 `author.page` 的是「22px 小头像 + by 作者」，同页链到作者主页；只有外链的新标签页打开，带外链提示；都没有的是纯文字；作者页里指向本页的也是纯文字。13px `--bz-text-3`，一行，作者名太长只截名字。数据是小队摘要的 `author`（`scripts/lib/squad-summary.mjs`，和小队页同一份）。
@@ -806,10 +806,10 @@ V5-DESIGN 把口令排在接线步骤前面；现在的示范小队里，接线�
 
 数据：`squad.platform === 'OpenBot'`；成员是岗位（`custom: true`，`bot` 是队内短名，`detailUrl`、`templateUrl` 是 `null`，另有 `engine`、`face`、`wear`、`skillName`、`skillUrl`）。和上面不一样的只有这些：
 
-- **标签**：多一个「OpenBot」（`squad-platform`、`squad-card-platform`）：小队页在作者行最前面，小队卡在名字上面。
+- **标签**：不挂平台标签（决策 84：两边都能装，原来的「OpenBot」标签让 Grok Bot 用户以为用不了）。
 - **主按钮**「复制组队提示词」`squad-copy`（`copy` 图标），和组队步骤第一条的「复制」`copy-kickoff` 复制同一段 `squad.kickoff`、共用一个「已复制」状态；没有「开始组队」。
 - **阵容**：名字不是链接，行不可点；最右一格是模型名（`member-engine`，中性标签），占「导入」的位置；<900px 仍在右边，<680px 在介绍下面靠左。岗位和名字一样的只写名字（流程图里的节点也是），不一样的（队长）照写。
-- **组队步骤**：没有「导入」那一步。只有两条消息：组队提示词（收件人写「OpenBot」，发给谁都行）和发给队长的第一句。
+- **组队步骤**：没有「导入」那一步。只有两条消息：组队提示词（收件人写「OpenBot 或 Grok Bot」，发给哪边的哪个 Bot 都行，决策 84）和发给队长的第一句。
 - **参考片**：写了 `reference` 的队，标题区和阵容之间多一节，见 §14.4b。
 - 页面上没有模板链接，没有 `#` 链接；不读写 `bz-squad-<slug>`。
 - **没有脚本**：文字、模型、两条消息都在；墨镜戴好。复制按钮要脚本才能用，正文可以手动选。

@@ -28,6 +28,7 @@
       "description": "在什么平台组队（可选）。不写就是 Grok Bot；OpenBot 只写 role，不引用货架 Bot",
       "enum": ["Grok Bot", "OpenBot"]
     },
+    "grokComputer": { "description": "OpenBot 小队装进 Grok Bot 时全队在哪台电脑上干活（可选，只给 OpenBot 小队）。本机是用户自己的电脑，要在 Grok Bot 的设置 → 权限 → 这台电脑里打开「在这里打开文件并运行任务」；云电脑是 Grok Bot 自己的那台，例行任务也在那里跑。不写就是本机", "enum": ["本机", "云电脑"] },
     "grokSetup": {
       "description": "由已有的 Grok Bot 创建整队，仅供维护者编写原创岗位。第一位接收开工资料，最后一位交回跟踪表。",
       "type": "object",
@@ -88,7 +89,7 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
     },
     "members": {
-      "description": "成员，2 到 7 个。Grok Bot 小队最多 6 个。模板小队写 bot，自建岗位写 role。",
+      "description": "成员，2 到 7 个。Grok Bot 小队最多 6 个；OpenBot 小队超过 6 个时，多出来的要是可以不装的岗位（装进 Grok Bot 时不建）。模板小队写 bot，自建岗位写 role。",
       "type": "array",
       "minItems": 2,
       "maxItems": 7,
@@ -253,7 +254,7 @@
         }
       },
       "else": {
-        "properties": { "reference": false },
+        "properties": { "reference": false, "grokComputer": false },
         "if": { "required": ["grokSetup"] },
         "then": {
           "properties": {

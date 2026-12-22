@@ -17,7 +17,6 @@ import { heatState, loadHeat } from '../heat'
 import { ACCOUNT_PERMISSIONS, SELF_RUNNING_PERMISSION, SEND_PERMISSION } from '../../../../scripts/lib/bot-summary.mjs'
 // 读屏和替代文字里怎么称呼它：有中文叫法用中文叫法。
 import { displayName } from '../../../../scripts/lib/bot-name.mjs'
-import { OPENBOT } from '../../../../scripts/lib/platform.mjs'
 import BzIcon from './BzIcon.vue'
 import ExternalHint from './ExternalHint.vue'
 import AuthorAvatar from './AuthorAvatar.vue'
@@ -59,7 +58,6 @@ const skills = computed(() => realSkills.value.length
   ? realSkills.value.map((skill) => ({ name: skill.name, does: skill.description, sourceUrl: skill.sourceUrl }))
   : list(about.value.skills).filter((skill) => skill && skill.name).map((skill) => ({ name: skill.name, does: skill.does })))
 const hasRoutinesFile = computed(() => repoFiles.value && !!props.bot.hasRoutines)
-const openbot = computed(() => props.bot.platform === OPENBOT)
 // 源项目：GitHub 上的写成「owner/仓库」，别的只写域名，侧栏放得下。
 const project = computed(() => {
   const url = text(props.bot.projectUrl)
@@ -114,7 +112,7 @@ onBeforeUnmount(() => watcher?.disconnect())
         <div class="detail-info">
           <component :is="preview ? 'h2' : 'h1'"><BotName :bot="bot" wrap /></component>
           <p class="detail-tagline">{{ bot.tagline }}</p>
-          <p class="detail-tags"><span class="bz-tag category-tag" :style="categoryStyle(bot.category)">{{ bot.category }}</span><span v-if="openbot" class="bz-tag platform-tag" data-testid="platform-tag">OpenBot</span></p>
+          <p class="detail-tags"><span class="bz-tag category-tag" :style="categoryStyle(bot.category)">{{ bot.category }}</span></p>
         </div>
       </header>
 
