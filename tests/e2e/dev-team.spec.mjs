@@ -212,11 +212,11 @@ test.describe('GEO 团队', () => {
 })
 
 test.describe('T04 小队页、复制和入口', () => {
-  test('首页卡：只有 OpenBot 一个标签，名字下面是投稿人署名，没有队形、人数和名单；点进小队页', async ({ page }) => {
+  test('首页卡：不挂平台标签（决策 84：两边都能装），名字下面是投稿人署名，没有队形、人数和名单；点进小队页', async ({ page }) => {
     await page.goto('/')
     const item = card(page)
-    await expect(item.locator('.bz-tag')).toHaveText(['OpenBot'])
-    await expect(item.getByTestId('squad-card-platform')).toHaveText('OpenBot')
+    await expect(item.locator('.bz-tag')).toHaveCount(0)
+    await expect(item.getByTestId('squad-card-platform')).toHaveCount(0)
     await expect(item).not.toContainText('带队')
     await expect(item).not.toContainText(SQUAD_COPY.count(roles.length))
     await expect(item).not.toContainText('专员')
@@ -265,10 +265,10 @@ test.describe('T04 小队页、复制和入口', () => {
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto(`/squads/${squad}`)
     const detail = page.getByTestId('squad-detail')
-    await expect(page.getByTestId('squad-platform')).toHaveText('OpenBot')
-    // 名字上面那一行：OpenBot 标签、作者、来源；没有「小队」标签、队形和人数。
+    await expect(page.getByTestId('squad-platform')).toHaveCount(0)
+    // 名字上面那一行：作者、来源；不挂平台标签（决策 84），没有「小队」标签、队形和人数。
     const meta = page.getByTestId('squad-meta')
-    await expect(meta.locator('.bz-tag')).toHaveText(['OpenBot'])
+    await expect(meta.locator('.bz-tag')).toHaveCount(0)
     await expect(meta).not.toContainText(SQUAD_COPY.tag)
     await expect(meta).not.toContainText('带队')
     await expect(meta).not.toContainText(SQUAD_COPY.count(roles.length))

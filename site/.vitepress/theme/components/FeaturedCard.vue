@@ -52,7 +52,6 @@ function importBot(event: MouseEvent) {
         <div class="bot-title">
           <h3 class="bot-name"><a :href="bot.detailUrl"><BotName :bot="bot" /></a></h3>
           <span v-if="!bot.external" class="bz-tag source-tag">作者投稿</span>
-          <span v-if="bot.platform === OPENBOT" class="bz-tag platform-tag" data-testid="platform-tag">OpenBot</span>
         </div>
         <p class="bot-byline">
           <a v-if="bot.author.page" class="bot-author has-avatar" :href="bot.author.page"><AuthorAvatar class="byline-avatar" :author="{ key: bot.author.github, name: bot.author.name }" /><span class="bot-author-name">by {{ bot.author.name }}</span></a>

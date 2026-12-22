@@ -6,7 +6,6 @@ import AuthorAvatar from './AuthorAvatar.vue'
 import ExternalHint from './ExternalHint.vue'
 import { currentAuthorPage } from '../author-context'
 import type { PortraitMember } from '../avatar'
-import { OPENBOT } from '../../../../scripts/lib/platform.mjs'
 
 interface Member extends PortraitMember { title: string | null; lead: boolean }
 defineProps<{ squad: {
@@ -29,7 +28,7 @@ function leave(event: PointerEvent) { if (event.pointerType === 'mouse') hovered
   <article class="squad-card" data-testid="squad-card" :data-slug="squad.slug" @pointerenter="enter" @pointerleave="leave">
     <SquadLineup ref="photo" class="squad-card-photo" variant="card" :squad="squad.slug" :members="squad.members" :formation="squad.formation" :active="hovered" />
     <div class="squad-card-body">
-      <p v-if="squad.platform === OPENBOT || squad.grokSetup" class="squad-tags">
+      <p v-if="squad.grokSetup" class="squad-tags">
         <span class="bz-tag" data-testid="squad-card-platform">{{ squad.platform }}</span>
       </p>
       <h3 class="squad-card-name"><a :href="squad.detailUrl">{{ squad.name }}</a></h3>
