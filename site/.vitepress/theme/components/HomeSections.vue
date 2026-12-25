@@ -112,6 +112,10 @@ function chooseRole(value: string) {
   void recordFilter('shelf_role', value === ALL_ROLES ? '全部' : value)
   void settle()
 }
+function selectFromSearch(event: Event) {
+  const slug = (event as CustomEvent<string>).detail
+  if (known.collections.includes(slug)) void pickCollection(slug)
+}
 async function pickCollection(slug: string) {
   apply({ role: ALL_ROLES, collection: slug })
   void recordFilter('collection', slug)
@@ -143,6 +147,7 @@ function toggleGroup(category: string) {
 }
 
 onMounted(async () => {
+  window.addEventListener('bz-collection-pick', selectFromSearch)
   media = window.matchMedia(NARROW_QUERY)
   narrow.value = media.matches
   media.addEventListener('change', resized)
@@ -166,6 +171,7 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   alive = false
+  window.removeEventListener('bz-collection-pick', selectFromSearch)
   media?.removeEventListener('change', resized)
 })
 </script>

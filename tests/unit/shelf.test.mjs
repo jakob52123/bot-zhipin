@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ALL_ROLES, GROUP_PREVIEW, GROUP_PREVIEW_NARROW, SHELF_SORTS,
-  collectionBots, groupBots, readShelfQuery, sortBots, writeShelfQuery,
+  collectionBots, groupBots, matchCollections, readShelfQuery, sortBots, writeShelfQuery,
 } from '../../site/.vitepress/theme/shelf'
 import { SHELF_COPY } from '../../site/.vitepress/meta.mjs'
 import { loadEnums } from '../../scripts/lib/load-bots.mjs'
@@ -135,6 +135,14 @@ describe('真实货架', () => {
 
   it('推荐排序的前几位就是策展文件里置顶的那几个，顺序一致', () => {
     expect(slugs(sortBots(bots, 'rec')).slice(0, curation.picks.length)).toEqual(curation.picks)
+  })
+
+  it('完整标题、自然说法都能找到专题；空词和无关需求不插入专题', () => {
+    for (const item of curation.collections) expect(matchCollections(curation.collections, item.title)).toContain(item)
+    for (const query of ['我要做短视频', '一个人做短视频', '我想做短视频']) {
+      expect(slugs(matchCollections(curation.collections, query))).toEqual(['solo-video'])
+    }
+    for (const query of ['', '预约理发', '做', '我想']) expect(matchCollections(curation.collections, query)).toEqual([])
   })
 
   it('每个专题里的 Bot 都能在货架上找到，推荐顺序和策展文件一致', () => {

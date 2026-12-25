@@ -131,6 +131,8 @@ it.each([
   ['search', JSON.parse('{"__proto__":{"q":"bad"},"constructor":true}'), {}],
   ['search', { q: '123456 1234567 ' + 'x'.repeat(45) + '@example.test' }, { q: '【数字】 【邮箱】' }],
   ['library_search', { q: '123456789', cat: '123456789' }, { q: '【数字】', cat: '123456789' }],
+  ['search', { q: '专题', picked: true, pick_type: 'collection', pick_rank: 100000 }, { q: '专题', picked: true, pick_type: 'collection', pick_rank: 100000 }],
+  ['search', { q: '简历', pick_type: 'author', pick_rank: 100001, results: -1 }, { q: '简历' }],
 ])('字段白名单和清洗：%s %#', async (name, props, expected) => {
   await success(await send({ name, props }))
   expect((await rows())[0].props).toBe(JSON.stringify(expected))

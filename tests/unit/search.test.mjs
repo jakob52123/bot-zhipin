@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { matchWord, queryWords, searchBots, searchLibrary } from '../../site/.vitepress/theme/search'
+import { fallbackTerms } from '../../site/.vitepress/theme/search-terms'
 
 // 默认字段都不含测试用的关键词，每条用例只改它关心的那一个字段。
 const bot = (slug, fields = {}) => ({
@@ -186,7 +187,11 @@ describe('searchLibrary：匹配', () => {
     const match = entry('match', { title: '会议纪要', scenarios: ['整理周会录音'] })
     const half = entry('half', { title: '会议纪要' })
     expect(searchLibrary([half, match], '纪要 周会')).toEqual([match])
+    expect(searchLibrary([match], '纪要 缺失')).toEqual([])
+    // 三个实词缺一个时，严格检索为空才放宽；缺两个仍不中。放宽要传入拆词函数。
     expect(searchLibrary([match], '纪要 周会 不存在')).toEqual([])
+    expect(searchLibrary([match], '纪要 周会 不存在', 4, fallbackTerms)).toEqual([match])
+    expect(searchLibrary([match], '纪要 没有 不存在', 4, fallbackTerms)).toEqual([])
   })
 
   it('全角、大小写不影响', () => {

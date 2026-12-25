@@ -67,11 +67,11 @@ export const EVENTS = {
   search: {
     // ⌘K 全站搜索面板：面板关闭或选中结果时记一次，没输入不记
     q: str(40),
-    results: int(0, 100000),
+    results: int(0, 100000), // 各组完整命中总数；两库索引加载中或失败时不带
     via: oneOf('shortcut', 'slash', 'button'),
     picked: bool,
-    pick_type: oneOf('bot', 'squad', 'prompt', 'skill'),
-    pick_rank: int(0, 50),
+    pick_type: oneOf('bot', 'squad', 'prompt', 'skill', 'collection'),
+    pick_rank: int(0, 100000),
   },
   // 投稿漏斗：一个事件名，step 区分步骤，方便按步骤数会话
   submit_step: {

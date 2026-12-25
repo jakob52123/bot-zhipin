@@ -2,7 +2,8 @@
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { track } from '../track'
 import { categoriesFor, fieldsFor, listQuery, readQuery, type LibraryCard } from '../library'
-import { matchWord, queryWords } from '../search'
+import { filterByText } from '../search'
+import { fallbackTerms } from '../search-terms'
 import { markFor, tint } from '../library-marks'
 import LibraryCopy from './LibraryCopy.vue'
 import PromptSnippet from './PromptSnippet.vue'
@@ -14,11 +15,8 @@ const kind = computed(() => props.title === 'Prompt' ? 'prompt' : 'skill')
 const categories = computed(() => categoriesFor(kind.value).filter(c => props.items.some(i => i.category === c)))
 const q = ref(''), cat = ref(''), search = ref<HTMLInputElement>()
 const index = computed(() => props.items.map(item => ({ item, values: fieldsFor(item) })))
-const matches = computed(() => {
-  // 和全站搜索面板同一套拆词和比对：中英文不打空格也行（「做PPT」等于「做 PPT」，「B站」能命中「B 站」）。
-  const words = queryWords(q.value)
-  return index.value.filter(({ values }) => words.every(w => values.some(v => matchWord(v, w)))).map(row => row.item)
-})
+// 先搜整个库（含 Prompt 正文），再按分类过滤。原检索为空才与全站面板一样拆词重试，严格重试仍空且实词不少于 3 个时再放宽一档。
+const matches = computed(() => filterByText(index.value, row => row.values, q.value, fallbackTerms).map(row => row.item))
 const counts = computed(() => matches.value.reduce((acc, i) => acc.set(i.category, (acc.get(i.category) || 0) + 1), new Map<string, number>()))
 const visible = computed(() => matches.value.filter(item => !cat.value || item.category === cat.value))
 const suffix = computed(() => listQuery(q.value, cat.value))

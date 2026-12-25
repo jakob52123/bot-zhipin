@@ -1,0 +1,252 @@
+// 按任务搜索：展开全部、失败重试、示例任务、专题跳转、键盘和跳走后接着挑。
+import { test, expect } from '@playwright/test'
+
+const palette = (page) => page.getByTestId('search-palette')
+const input = (page) => page.getByTestId('search-input')
+const isLibraryData = (url) => new URL(url).pathname.includes('library-search.data')
+const isSearchTerms = (url) => /search-terms[^/]*\.js(?:$|\?)/.test(new URL(url).pathname)
+
+async function openPalette(page, url = '/') {
+  await page.goto(url)
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__)
+  if (await page.getByTestId('search-trigger').count()) await page.getByTestId('search-trigger').click()
+  else await page.keyboard.press('ControlOrMeta+k')
+  await expect(input(page)).toBeFocused()
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/stats', (route) => route.fulfill({ json: { ok: true, heat: {}, byKind: {}, squads: {} } }))
+})
+
+test('空面板三个示例任务可点，点了就按这个词搜', async ({ page }) => {
+  await openPalette(page)
+  await expect(page.getByTestId('search-task')).toHaveText(['剪视频', '改简历', '旅游攻略'])
+  await page.getByTestId('search-task').filter({ hasText: '剪视频' }).click()
+  await expect(input(page)).toHaveValue('剪视频')
+  await expect(input(page)).toBeFocused()
+  await expect(page.getByTestId('search-task')).toHaveCount(0)
+  await expect.poll(async () => {
+    const empty = await page.getByTestId('search-empty').count()
+    const hits = await page.locator('[data-testid="search-panel"] [role="option"]').count()
+    return empty + hits
+  }).toBeGreaterThan(0)
+})
+
+test('某组超出上限时能展开全部，键盘也能展开', async ({ page }) => {
+  await openPalette(page)
+  await input(page).fill('写作')
+  const expand = page.getByTestId('search-expand').filter({ hasText: 'Prompt' })
+  await expect(expand).toBeVisible()
+  await expect(expand).toHaveAttribute('role', 'option')
+  const before = await page.getByTestId('search-prompt').count()
+  expect(before).toBe(4)
+  const total = Number((await expand.textContent()).match(/\d+/)[0])
+  expect(total).toBeGreaterThan(4)
+  await expect(expand).toContainText(`全部 ${total} 条 Prompt`)
+  await expect(page.locator('.sp-more')).toHaveCount(0)
+  await expand.click()
+  await expect(page.getByTestId('search-prompt')).toHaveCount(total)
+  await expect(page.getByTestId('search-expand').filter({ hasText: 'Prompt' })).toHaveCount(0)
+  await expect(page.getByTestId('search-prompt').nth(4)).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.sp-sr')).not.toContainText('全部')
+
+  await input(page).fill('')
+  await input(page).fill('写作')
+  await expect(page.getByTestId('search-prompt')).toHaveCount(4)
+  const expandAgain = page.getByTestId('search-expand').filter({ hasText: 'Prompt' })
+  await expect(expandAgain).toBeVisible()
+  for (let i = 0; i < 40; i++) {
+    if (await expandAgain.getAttribute('aria-selected') === 'true') break
+    await page.keyboard.press('ArrowDown')
+  }
+  await expect(expandAgain).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('search-prompt')).toHaveCount(total)
+  await expect(page.getByTestId('search-prompt').nth(4)).toHaveAttribute('aria-selected', 'true')
+  await expect(input(page)).toBeFocused()
+})
+
+test('索引失败显示重试，不当成没结果；点重试后能搜到', async ({ page }) => {
+  let allow = false
+  await page.route((url) => isLibraryData(url.href), (route) => allow ? route.continue() : route.fulfill({ status: 404, body: 'gone' }))
+  await page.route('**/data/index.json', (route) => allow ? route.continue() : route.fulfill({ status: 500, body: 'down' }))
+  await openPalette(page)
+  await input(page).fill('写作')
+  await expect(page.getByTestId('search-library-fail')).toContainText('Prompt 和 Skills 暂时无法搜索')
+  await expect(page.getByTestId('search-retry')).toBeVisible()
+  await expect(page.getByTestId('search-empty')).toHaveCount(0)
+  allow = true
+  await page.getByTestId('search-retry').click()
+  await expect(page.getByTestId('search-prompt').first()).toBeVisible()
+  await expect(page.getByTestId('search-library-fail')).toHaveCount(0)
+})
+
+test('输入命中专题标题时出现专题，首页点了直接切过去', async ({ page }) => {
+  await openPalette(page)
+  await input(page).fill('示例·上手')
+  const topic = page.getByTestId('search-collection')
+  await expect(topic).toHaveAttribute('data-slug', 'demo-starter')
+  await expect(topic.locator('[data-part="name"]')).toHaveText('示例·上手')
+  await topic.click()
+  await expect(palette(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/[?&]c=demo-starter/)
+  await expect(page.getByTestId('filter-bar')).toContainText('示例·上手')
+})
+
+test('从其他页点专题进首页并带上筛选', async ({ page }) => {
+  await openPalette(page, '/prompts/')
+  await input(page).fill('示例·全部')
+  await page.getByTestId('search-collection').click()
+  await expect(page).toHaveURL(/\/\?c=demo-all/)
+  await expect(page.getByTestId('filter-bar')).toContainText('示例·全部')
+})
+
+test('键盘：方向键跨组、回车打开；Tab 能到示例任务', async ({ page }) => {
+  await openPalette(page)
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: '关闭搜索' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByTestId('search-task').first()).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(input(page)).toHaveValue('剪视频')
+  await expect(input(page)).toBeFocused()
+
+  await input(page).fill('示例·上手')
+  await expect(page.getByTestId('search-collection')).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/[?&]c=demo-starter/)
+
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(input(page)).toBeFocused()
+  await input(page).fill('示例')
+  await expect(page.getByTestId('search-item').first()).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('ArrowDown')
+  const selected = page.locator('[data-testid="search-panel"] [aria-selected="true"]')
+  await expect(selected).toHaveCount(1)
+  await expect(page.getByTestId('search-item').first()).toHaveAttribute('aria-selected', 'false')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByTestId('search-item').first()).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/bots\//)
+})
+
+test('在当前页选中自己后，后退仍会收起面板', async ({ page }) => {
+  await page.goto('/bots/demo-prd-reviewer')
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__)
+  await page.goto('/bots/demo-weekly-digest')
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__)
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(input(page)).toBeFocused()
+  await input(page).fill('示例·周报')
+  await expect(page.locator('[data-testid="search-item"][data-slug="demo-weekly-digest"]')).toBeVisible()
+  await page.locator('[data-testid="search-item"][data-slug="demo-weekly-digest"]').click()
+  await expect(palette(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/bots\/demo-weekly-digest$/)
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(palette(page)).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/bots\/demo-prd-reviewer$/)
+  await expect(palette(page)).toHaveCount(0)
+})
+
+test('跳走后再打开接着上次的结果；Esc 关掉则清空', async ({ page }) => {
+  await openPalette(page)
+  await input(page).fill('示例·PRD')
+  await expect(page.getByTestId('search-item').first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/bots\/demo-prd-reviewer$/)
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(palette(page)).toBeVisible()
+  await expect(input(page)).toHaveValue('示例·PRD')
+  await expect(page.getByTestId('search-item').first()).toBeVisible()
+  await input(page).press('Escape')
+  await expect(palette(page)).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(palette(page)).toBeVisible()
+  await expect(input(page)).toHaveValue('')
+  await expect(page.getByTestId('search-task')).toHaveCount(3)
+})
+
+test('⌘K 后立刻连续输入，开头的字不丢', async ({ page }) => {
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__)
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type('剪视频')
+  await expect(input(page)).toHaveValue('剪视频')
+})
+
+test('焦点在示例任务上按空格会填入该任务', async ({ page }) => {
+  await openPalette(page)
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: '关闭搜索' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByTestId('search-task').first()).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(input(page)).toHaveValue('剪视频')
+  await expect(input(page)).toBeFocused()
+})
+
+test('Tab 到示例任务后收录库数据才到，焦点不动', async ({ page }) => {
+  let release
+  const held = new Promise((done) => { release = done })
+  await page.route((url) => isLibraryData(url.href), async (route) => { await held; await route.continue() })
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__)
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(palette(page)).toBeVisible()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  const task = page.getByTestId('search-task').first()
+  await expect(task).toBeFocused()
+  release()
+  await expect.poll(async () => page.evaluate(() => performance.getEntriesByType('resource').some((entry) => entry.name.includes('library-search.data')))).toBe(true)
+  await page.waitForTimeout(300)
+  await expect(task).toBeFocused()
+})
+
+test('拆词晚到时不先闪没找到，到了再出结果', async ({ page }) => {
+  let release
+  const held = new Promise((done) => { release = done })
+  await page.route((url) => isSearchTerms(url.href), async (route) => { await held; await route.continue() })
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__)
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(palette(page)).toBeVisible()
+  await expect(page.getByTestId('search-item')).toHaveCount(4)
+  await input(page).fill('改简历')
+  await page.waitForTimeout(400)
+  await expect(page.getByTestId('search-empty')).toHaveCount(0)
+  release()
+  await expect(page.getByTestId('search-skill').first()).toBeVisible()
+  await expect(page.getByTestId('search-empty')).toHaveCount(0)
+})
+
+test('拆词加载失败时面板仍能按原检索搜索，没有失败提示', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route((url) => isSearchTerms(url.href), (route) => route.abort())
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__)
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(palette(page)).toBeVisible()
+  await expect(input(page)).toBeFocused()
+  await expect(page.getByTestId('search-item')).toHaveCount(4)
+  await input(page).fill('示例·周报整理员')
+  await expect(page.locator('[data-testid="search-item"][data-slug="demo-weekly-digest"]')).toBeVisible()
+  await expect(page.getByTestId('search-retry')).toHaveCount(0)
+  await expect(page.getByTestId('search-library-fail')).toHaveCount(0)
+  await expect(page.getByTestId('search-empty')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('390 宽：示例任务和展开行不横向撑破面板', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openPalette(page)
+  const box = await page.getByTestId('search-panel').boundingBox()
+  expect(box.x).toBeGreaterThanOrEqual(15)
+  expect(box.x + box.width).toBeLessThanOrEqual(375)
+  await input(page).fill('写作')
+  await expect(page.getByTestId('search-expand').first()).toBeVisible()
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow).toBe(0)
+})

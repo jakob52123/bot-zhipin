@@ -506,7 +506,7 @@ test.describe('搜索面板里的小队', () => {
     await expect(page.getByTestId('search-palette')).toHaveCount(0)
 
     await open(page)
-    // 三个 Bot 之后是小队；从第一个往上翻一格，绕到最后的小队。
+    // 四个 Bot 之后是小队；从第一个往上翻一格，绕到最后的小队。
     await page.keyboard.press('ArrowUp')
     await expect(page.getByTestId('search-squad')).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('ArrowDown')

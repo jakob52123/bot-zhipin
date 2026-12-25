@@ -131,6 +131,7 @@ test('搜索面板：点击打开、输入后 Esc，只记最终词，不带选�
   const input = page.getByTestId('search-input')
   await input.fill('先前的词')
   await input.fill(`  找   ${'🔎'.repeat(41)}  `)
+  await expect(page.getByTestId('search-empty')).toBeVisible()
   await input.press('Escape')
   await expect(page.getByTestId('search-panel')).toHaveCount(0)
   expect(await history(page, 'search')).toEqual([
@@ -142,6 +143,7 @@ test('搜索面板：斜杠打开、输入后点关闭', async ({ page }) => {
   await page.keyboard.press('/')
   const q = '全站无此查询词'
   await page.getByTestId('search-input').fill(q)
+  await expect(page.getByTestId('search-empty')).toBeVisible()
   await page.getByRole('button', { name: '关闭搜索' }).click()
   await expect(page.getByTestId('search-panel')).toHaveCount(0)
   const searches = await history(page, 'search')

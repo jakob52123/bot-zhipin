@@ -78,7 +78,7 @@ test.describe('样例站', () => {
         await expect(page.locator('.sp-sr')).toHaveText('找到 4 个 Bot，1 支小队，7 条 Prompt（列出前 4 条），3 个 Skill')
         const order = await page.locator('[data-testid="search-panel"] [role="option"]').evaluateAll((nodes) => nodes.map((node) => node.dataset.testid))
         expect(order).toEqual([
-          ...Array(4).fill('search-item'), 'search-squad', ...Array(4).fill('search-prompt'), ...Array(3).fill('search-skill'),
+          ...Array(4).fill('search-item'), 'search-squad', ...Array(4).fill('search-prompt'), 'search-expand', ...Array(3).fill('search-skill'),
         ])
         await expect(page.locator('.sp-group .sp-heading')).toHaveText(['Bot', '小队', 'Prompt', 'Skills'])
         expect(await page.locator('.sp-group').evaluateAll((groups) => groups.map((g) => `${g.getAttribute('role')}:${g.getAttribute('aria-label')}`)))
@@ -89,7 +89,7 @@ test.describe('样例站', () => {
         await expect(prompts(page).first()).toHaveAttribute('aria-selected', 'true')
         await expect(input(page)).toHaveAttribute('aria-activedescendant', 'bz-search-prompt-demo-code-review-checklist')
         await expect(prompts(page).first().locator('.sp-enter')).toBeVisible()
-        for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
+        for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown')
         await expect(skills(page).first()).toHaveAttribute('aria-selected', 'true')
         await expect(selected(page)).toHaveCount(1)
         // 从最后一条往下绕回第一个 Bot，再往上绕回最后一个 Skill。
@@ -137,10 +137,14 @@ test.describe('样例站', () => {
           }
         })
         const total = await page.locator('[data-testid="search-panel"] [role="option"]').count()
+        const settled = async () => {
+          await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+          return look()
+        }
         let scrolledOnce = false
         for (let i = 0; i < total; i++) {
           if (i) await page.keyboard.press('ArrowDown')
-          const state = await look()
+          const state = await settled()
           scrolledOnce ||= state.scrolled
           expect(state.head, `第 ${i + 1} 条`).toBe(state.group)
           expect(state.leaks, `第 ${i + 1} 条：组名上露出了条目`).toEqual([])
@@ -151,7 +155,7 @@ test.describe('样例站', () => {
         // 再一路往上翻回第一条：组名跟着换回来。
         for (let i = total - 1; i > 0; i--) {
           await page.keyboard.press('ArrowUp')
-          const state = await look()
+          const state = await settled()
           expect(state.head, `往上第 ${i} 条`).toBe(state.group)
           expect(state.leaks, `往上第 ${i} 条：组名上露出了条目`).toEqual([])
           expect(state.covered, `往上第 ${i} 条被组名挡住`).toBe(false)
@@ -316,8 +320,10 @@ test.describe('构建站：数据块拿不到时的退路', () => {
     })
     await openPalette(page, '/')
     await input(page).fill('退路探针')
-    // 第一次：数据块 404、清单 500，真的失败了，照旧显示「没找到」。
-    await expect(page.getByTestId('search-empty')).toBeVisible()
+    // 数据块、清单同时失败不是没有结果，允许重试。
+    await expect(palette(page).getByRole('alert')).toContainText('Prompt 和 Skills 暂时无法搜索')
+    await expect(palette(page).getByRole('button', { name: '重试' })).toBeVisible()
+    await expect(page.getByTestId('search-empty')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await page.keyboard.press('ControlOrMeta+k')
     await expect(input(page)).toBeFocused()
