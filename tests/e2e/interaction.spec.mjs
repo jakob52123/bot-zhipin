@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { installPrompt } from '../../site/.vitepress/meta.mjs'
+const weeklyPrompt = installPrompt('demo-weekly-digest', 'Grok Bot', { skills: [{}], hasRoutines: false })
 
 const reviewer = 'demo-prd-reviewer'
 const weekly = 'demo-weekly-digest'
@@ -191,7 +192,7 @@ for (const dark of [false, true]) {
       for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5)
       for (const link of await page.locator('.shelf-page a[target="_blank"]').all()) {
         await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-        const isImport = await link.getAttribute('data-testid') === 'btn-import'
+        const isImport = ['btn-import', 'featured-import'].includes(await link.getAttribute('data-testid'))
         await expect(link).toContainText(isImport ? '（打开 Grok Bot）' : '（在新标签页打开）')
         // 导入按钮是「图标 + 动词」，用图标库里的右上箭头；其余外链沿用文字后面的「↗」。两种都对读屏隐藏。
         await expect(link.locator('.external-icon[aria-hidden="true"], svg[data-icon="arrow-up-right"][aria-hidden="true"]')).toHaveCount(1)
@@ -353,8 +354,8 @@ test('复制成功单一播报区、1.8 秒恢复；失败 dialog 全选/焦点/
     expect(await dialog.evaluate((el) => el.tagName)).toBe('DIALOG')
     const textarea = dialog.locator('textarea')
     await expect(textarea).toBeFocused()
-    await expect(textarea).toHaveValue(installPrompt(weekly))
-    expect(await textarea.evaluate((el) => el.selectionEnd - el.selectionStart)).toBe(installPrompt(weekly).length)
+    await expect(textarea).toHaveValue(weeklyPrompt)
+    expect(await textarea.evaluate((el) => el.selectionEnd - el.selectionStart)).toBe(weeklyPrompt.length)
     if (method === 'Escape') await page.keyboard.press('Escape')
     else if (method === 'backdrop') await page.mouse.click(4, 4)
     else await dialog.getByRole('button', { name: '关闭' }).click()

@@ -254,9 +254,9 @@ VitePress 默认顶栏（`.VPNavBar`）换肤，不另写导航组件，汉堡�
 - **主推卡** `[data-testid="featured-card"]`（带 `data-slug`、class `bz-bot-scope`，**不带** `data-testid="bot-card"`）：圆角 12、细边 + 内高光、内边距 24，深色底色透明、浅色 `--bz-surface-1`；左上常驻一团 Bot 色柔光（`::before`，深色 22%、浅色 16%，不透明度 .7），悬停时更亮、细边染 Bot 色（42%）。**左对齐**，三张等高，底行贴底；不带编辑点评（决策 79）：
   1. 头行：72px 头像砖（`.featured-tile.bz-tile`，活 Bot 占砖 68%，`aria-hidden`，点它是戳）+ 右边名字（`h3.bot-name > a`，链到详情页，title 档 16px/600 圆体；有中文叫法的写成「中文叫法 + 原名」，只占一行，§3.4）和作者行（13px `--bz-text-3`：`by 作者`，链接规则见「作者主页」；不写来源，决策 78）。作者自己投稿的，名字右边一个「作者投稿」标签。
   2. 介绍 `.bot-tagline`（15px/1.6，`--bz-text-2`，固定两行高，多了省略），到头行 16。
-  3. 底行 `.featured-foot`：左边分组标签（前面一只 12px 的分组吉祥物）+ 额度（`bolt` +「额度 低/中/高」，「高」用 `--bz-quota-high`）；右边「导入」`[data-testid="featured-import"]`（`.bz-btn.sm`，`arrow-up-right` + 文字，上报和动画逻辑同列表）；OpenBot 的 Bot 换成「复制安装提示词」（§3.5）。
+  3. 底行 `.featured-foot`：左边分组标签（前面一只 12px 的分组吉祥物）+ 额度（`bolt` +「额度 低/中/高」，「高」用 `--bz-quota-high`）；右边导入区与列表卡、详情页共用 `BotActions`。可用的 Grok Bot 只放「导入」`[data-testid="featured-import"]`（`.bz-btn.sm`，`arrow-up-right` + 文字）；OpenBot 的 Bot 换成「复制安装提示词」（§3.5）。模板暂不可用时没有导入，显示「模板暂不可用」，有仓库文件的把复制升为主按钮（§3.6）。
 - **整张卡可点进详情**，做法和层级同列表卡（§3.2「整卡可点」）：砖、作者链接、「导入」在链接上面。
-- 悬停主推卡：Bot `wide`，不显示气泡；点砖 = 戳（和列表、详情共用同一个 slug 的戳历史）；点「导入」：上报、Bot 播 `comet`、新标签打开。
+- 悬停主推卡：Bot `wide`，不显示气泡；点砖 = 戳（和列表、详情共用同一个 slug 的戳历史）；点「导入」：上报（`from: featured`）、Bot 播 `comet`、复制试跑句、桌面唤起 App，行为和列表卡相同（§3.6）。
 
 **小队**区块排在主推和专题之间（`<section id="squads">`，组件 `HomeSquads.vue`），规格见小队那一节。
 
@@ -334,7 +334,7 @@ VitePress 默认顶栏（`.VPNavBar`）换肤，不另写导航组件，汉堡�
 | 区域 | 规格 |
 |---|---|
 | 外壳 `.bot-card` | 保留 `data-slug`、`bz-bot-scope`。圆角 **12**，`--bz-hairline` 细边 + 内高光，不带投影；深色底色透明，浅色 `--bz-surface-1`。article 是容器查询的容器，版式网格在里面的 `.bot-card-body`：三列 `52px / 1fr / auto`，三行，间距 12，内边距 20×24 |
-| 第一行 | 左：52 的格子里一只 44 的 Bot（头像按钮 `[data-testid=avatar]`，不用方砖）。中：名字 `h3.bot-name > a[data-testid="detail-link"]`（title 档 16px/600 圆体；有中文叫法的写成「中文叫法 + 原名」，只占一行，放不下先截原名，§3.4）；作者自己投稿的，名字右边一个「作者投稿」标签（橙）。名字下面是**作者行** `.bot-byline`（13px `--bz-text-3`，只占一行）：「by 作者」（`author-link` 或纯文字，见「作者主页」），不写来源（决策 78）；作者名太长就省略。**右上角**：「导入」`btn-import`（`.bz-btn.sm`，`arrow-up-right` + 文字） |
+| 第一行 | 左：52 的格子里一只 44 的 Bot（头像按钮 `[data-testid=avatar]`，不用方砖）。中：名字 `h3.bot-name > a[data-testid="detail-link"]`（title 档 16px/600 圆体；有中文叫法的写成「中文叫法 + 原名」，只占一行，放不下先截原名，§3.4）；作者自己投稿的，名字右边一个「作者投稿」标签（橙）。名字下面是**作者行** `.bot-byline`（13px `--bz-text-3`，只占一行）：「by 作者」（`author-link` 或纯文字，见「作者主页」），不写来源（决策 78）；作者名太长就省略。**右上角**：「导入」`btn-import`（`.bz-btn.sm`，`arrow-up-right` + 文字）；模板暂不可用时换成「模板暂不可用」（§3.6） |
 | 第二行 | 介绍 `.bot-tagline`（15px/1.6，`--bz-text-2`），固定两行高（48px），多了省略；气泡也落在这一格 |
 | 第三行 | 左 `.bot-stats`（**属性**，13px `--bz-text-3`，图标 16，项间距 16，tabular-nums）：分组标签（前面一只 12px 的分组吉祥物；**首页按分组分段、选中单个分组时不出现**，专题筛选和投稿预览里出现，由 `BotCard` 的 `showCategory` 控制，默认显示）→ 额度（`bolt` +「额度 低/中/高」，「高」用 `--bz-quota-high`）→ 门槛（`plug` +「要连账号」或 `plug-off` +「不用连账号」）→「会自己跑」（`clock`，有才显示）→ 热度（`flame` + 数字，大于 0 才显示，「热度」两个字只给读屏）。门槛和「会自己跑」在组件里从 `bot.permissions` 现算：含「外部账号」或「浏览器 Cookie」算要连账号，含「定时自动运行」算会自己跑。右：「复制安装提示词」`btn-prompt`（`.bz-btn.ghost.sm`，`copy` + 文字；外部收录没有这个按钮） |
 | 窄卡片 | 卡片自己窄于 400px 时（手机、/submit 预览；用 `@container`，不看视口）：内边距 20px，「导入」挪到第四行，和「复制安装提示词」并排，各自撑开、高 44；窄于 320px 各占一行 |
@@ -413,6 +413,15 @@ VitePress 默认顶栏（`.VPNavBar`）换肤，不另写导航组件，汉堡�
 - 外部收录的 OpenBot 也有这颗按钮（仓库里有它的 ROLE.md 和技能，摘要 `repoFiles: true`），详情页「技能」一块列的是 `skills/` 里的真文件，带「查看源码」。
 - 写了 `projectUrl` 的，详情页侧栏小字里多一行「项目」（§9.2）。
 
+### 3.6 导入，以及模板暂不可用
+
+列表卡、主推卡、详情页的导入都走 `BotActions.vue`，行为只有一种：
+
+- 点「导入」或「一键导入」：先复制试跑句（没写就用第一条开场白），桌面端用隐藏 iframe 唤起 Grok Bot，手机开 x.ai 模板页。3 秒内窗口没有失焦，按钮下给出下载入口。按住 ⌘ / Ctrl / Shift 或中键，照旧新标签打开模板页。
+- 读屏在导入按钮上多一句「（打开 Grok Bot）」。主推卡的埋点来源是 `featured`，列表卡是 `card`，详情页是 `detail`。
+- 「复制安装提示词」复制的内容按仓库里真实存在的文件生成（`meta.mjs` 的 `installPrompt`）：没有技能就不提 `SKILL.md`，没有 `routines.md` 就完全不提它；有日程文件时写明定时任务先建好但不开。网页、`catalog.json`、`/data/bots/<slug>.json` 用同一条。
+- `bot.yaml` 写了 `templateUnavailable: true` 的 Grok Bot：三处都没有导入，状态文字是「模板暂不可用」（`data-testid="template-unavailable"`）。仓库里有文件的，把「复制安装提示词」升成主按钮，样式和 OpenBot 相同。不另加解释句。机读数据里 `templateUrl` 为 null，原地址在 `originalTemplateUrl`。
+
 ## 4. 活体头像与接口
 
 常驻动作由引擎 liveliness 提供：呼吸、自然眨眼、视线漂移。所有 LiveBot 初始化及减少动效重置时，均在 `new BotEngine` 第四参数传 `EXPRESSION_BY_ID.get('attentif')`，正脸竖胶囊眼，不再用默认往右上的 neutre。临时表情与鼠标跟随保持原行为。渲染方式参考 jeremy-prt/bloub `BloubBot.vue`（MIT，b4bb3c1），保留 mask 挖眼及粒子、圆环前后层次，不修改 vendor。
@@ -469,7 +478,7 @@ SSR 不访问 window/document/matchMedia；输出 `sample(0)` 静态首帧，挂
 | Tab 到头像 / Enter / 空格 / Esc / 失焦 | Tab 说一句；Enter/空格换一句并重新跳；Esc 关闭；失焦关闭 |
 | 点击或点按头像（「戳」） | 从 wink, burst, orbit, play, comet, egg, hexagon, thinking 随机选一个，不与上次重复；按引擎 duration 播完回 rest，换戳台词且不连续重复；滚动 3 秒内第 5 次触发 alert，说「别戳啦！」并清零计数。卡片/精选/详情按 slug 共享历史；球池里的 Bot 和货架上同一个 slug 共用历史；组头的分组吉祥物使用独立的 `mascot:<分组名>` 历史，不污染货架 |
 | 点卡片上头像、作者、按钮以外的任何地方（列表卡、主推卡） | 进这个 Bot 的详情页（整卡可点，§3.2） |
-| 点「导入」（列表、主推）或「一键导入」（详情） | 该卡 Bot 播 comet（「嗖」一下），新标签打开模板页 |
+| 点「导入」（列表、主推）或「一键导入」（详情） | 该卡 Bot 播 comet（「嗖」一下），复制试跑句；桌面唤起 App，手机开模板页；修饰键仍新标签打开 |
 | 复制成功 | wink |
 | 30 秒没有任何输入（减少动效时不触发） | data-running=true 的 Bot 依次进入 sleep，整波次错开 0–800ms；一个全局超时器管理整波 |
 | 睡着后有任何输入 | 取消待睡队列；睡着的 Bot 里只有离输入点最近的一只 exclaim（键盘、滚动这类没坐标的输入取第一只），按 2 秒 duration 回 rest；其余的安静睁眼（`idle`、hold 0，下一帧回 rest）。不让全体一起冒感叹号：满屏感叹号太瘆人（用户 2026-11-15） |
@@ -491,7 +500,7 @@ SSR 不访问 window/document/matchMedia；输出 `sample(0)` 静态首帧，挂
 
 气泡打字消费共享时钟，完成、关闭或失去全页唯一所有权时注销；减少动效时立即显示全文（包括中途切换）。卡片/详情以 provide/inject 把动作按钮接到自身头像，复制失败不 wink。
 
-输入按每次事件 pointerType 判断，不存全局「触摸过」标记；鼠标点击不依赖浏览器是否赋焦点。全页单气泡、触摸再次点按换一句保留；鼠标转触摸时释放旧视线，后续鼠标仍能跟随。导入仍正常新标签打开、点击正常上报，动画不阻塞业务；复制成功按钮显示对勾图标 +「已复制」，文字和边框 success 色，1.8 秒恢复，唯一读屏播报区播报「已复制安装提示词」。失败按 §8。
+输入按每次事件 pointerType 判断，不存全局「触摸过」标记；鼠标点击不依赖浏览器是否赋焦点。全页单气泡、触摸再次点按换一句保留；鼠标转触摸时释放旧视线，后续鼠标仍能跟随。导入仍按 §3.6 唤起 App 或打开模板页、点击正常上报，动画不阻塞业务；复制成功按钮显示对勾图标 +「已复制」，文字和边框 success 色，1.8 秒恢复，唯一读屏播报区播报「已复制安装提示词」。失败按 §8。
 
 ## 6. 官方真脸
 
@@ -569,7 +578,7 @@ DOM 顺序：「返回货架」→ `.detail-layout`（头部 `header.detail-head
 
 一张卡：圆角 12、内边距 20、细边 + 内高光，底色 `--bz-surface-1`（深色透明、浅色白）。自上而下三段，段与段之间一条细线：
 
-1. **按钮**（`BotActions`，都撑满、高 44、间距 8）：「一键导入」`btn-import`（`.bz-btn.primary`，`arrow-up-right` + 文字，**这一屏唯一的实心主按钮**）；不是外部收录的，下面一枚「复制安装提示词」`btn-prompt`（`.bz-btn`，`copy` + 文字，复制后变 `check` +「已复制」）。OpenBot 的 Bot 只有「复制安装提示词」一枚，是实心主按钮（§3.5）。按钮下面不放说明小字。
+1. **按钮**（`BotActions`，都撑满、高 44、间距 8）：「一键导入」`btn-import`（`.bz-btn.primary`，`arrow-up-right` + 文字，**这一屏唯一的实心主按钮**）；不是外部收录的，下面一枚「复制安装提示词」`btn-prompt`（`.bz-btn`，`copy` + 文字，复制后变 `check` +「已复制」）。OpenBot 的 Bot 只有「复制安装提示词」一枚，是实心主按钮（§3.5）。模板暂不可用时没有「一键导入」，先写「模板暂不可用」，有仓库文件的把复制升成实心主按钮（§3.6）。按钮下面不放说明小字。
 2. **三项属性**（`dl.rail-facts`，三格并排，中间两条细线；每格上面一行 12px 的名称，下面一行 15px/600 的图标 + 值）。每格按自己内容的宽度起步、多出来的宽度三格平分，所以每格的字到下一条细线的留白一样宽。
    - **额度**：`[data-testid="quota-meter"]`，三根由矮到高的小柱（4 宽，高 6、10、14，像信号格）加一个字「低 / 中 / 高」。低亮 1 根、中亮 2 根、高亮 3 根；没亮的是 `--bz-border-strong`，亮的是 `--bz-ink`，只有「高」把柱子和字都换成 `--bz-quota-high`。档位的含义（`quotaCopy`）在 `title` 和 `.bz-sr-only` 里。
    - **账号**（`fact-account`）：权限里有「外部账号」或「浏览器 Cookie」是 `plug` +「要连」，否则 `plug-off` +「不用连」。和列表卡同一套判断。

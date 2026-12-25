@@ -478,7 +478,7 @@ test.describe('搜索面板里的小队', () => {
 
   test('没输入时：Bot 后面单独一组「小队」', async ({ page }) => {
     await open(page)
-    await expect(page.getByTestId('search-item')).toHaveCount(3)
+    await expect(page.getByTestId('search-item')).toHaveCount(4)
     const item = page.getByTestId('search-squad')
     await expect(item).toHaveCount(1)
     await expect(item.locator('[data-part="name"]')).toHaveText('示例·周会小队')
@@ -491,7 +491,7 @@ test.describe('搜索面板里的小队', () => {
     await expect(page.getByTestId('search-panel').locator('.sp-group[data-group="squad"] .sp-heading')).toHaveText(SQUAD_COPY.title)
     // 排在所有 Bot 后面。
     const tops = await page.locator('[data-testid="search-item"], [data-testid="search-squad"]').evaluateAll((nodes) => nodes.map((node) => node.dataset.testid))
-    expect(tops).toEqual(['search-item', 'search-item', 'search-item', 'search-squad'])
+    expect(tops).toEqual(['search-item', 'search-item', 'search-item', 'search-item', 'search-squad'])
   })
 
   test('按名字搜到小队，回车进小队页；上下键能从 Bot 走到小队', async ({ page }) => {

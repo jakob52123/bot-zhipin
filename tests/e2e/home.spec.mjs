@@ -212,7 +212,8 @@ test('排序：推荐 / 最新 / 最热三项；专题里「推荐」是编辑�
   await mockStats(page, { [last]: 99 })
   await page.goto(`/?c=${slug}`)
   await expect(cards(page).first()).toBeVisible()
-  expect(await slugsOf(cards(page))).toEqual(curated)
+  // 静态页先列出全部，脚本接管后才按专题筛。
+  await expect.poll(() => slugsOf(cards(page))).toEqual(curated)
   await page.getByTestId('sort-hot').click()
   await expect(page.getByTestId('sort-hot')).toHaveAttribute('aria-pressed', 'true')
   expect((await slugsOf(cards(page)))[0]).toBe(last)

@@ -1,7 +1,7 @@
 # 测试用的策展文件：3 个主推、2 个专题，都指向 tests/fixtures/bots/ 里的示例 Bot。
 featured:
   - bot: demo-prd-reviewer
-  - bot: demo-weekly-digest
+  - bot: demo-unavailable
   - bot: demo-external
 picks: [demo-weekly-digest, demo-prd-reviewer]
 collections:
@@ -12,6 +12,6 @@ collections:
   - slug: demo-all
     title: 示例·全部
     blurb: 把三个示例都放进来
-    bots: [demo-prd-reviewer, demo-weekly-digest, demo-external]
+    bots: [demo-prd-reviewer, demo-weekly-digest, demo-external, demo-unavailable]
 editorNotes:
   demo-prd-reviewer: 示例点评：问题按严重程度排好了，先看前三条就够。

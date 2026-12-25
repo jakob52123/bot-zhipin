@@ -61,31 +61,31 @@ test.describe('样例站', () => {
         await expect(page.locator('.sp-sr')).toHaveText('找到 1 条 Prompt')
         // 数据已经到了，清空后两组照样不出现。
         await input(page).fill('')
-        await expect(page.getByTestId('search-item')).toHaveCount(3)
+        await expect(page.getByTestId('search-item')).toHaveCount(4)
         await expect(prompts(page)).toHaveCount(0)
         await expect(skills(page)).toHaveCount(0)
         await expect(page.locator('.sp-group[data-group="prompt"], .sp-group[data-group="skill"]')).toHaveCount(0)
         await expect(page.locator('.sp-group .sp-heading')).toHaveText(['全部 Bot', '小队'])
-        await expect(page.locator('.sp-sr')).toHaveText('共 3 个 Bot，1 支小队')
+        await expect(page.locator('.sp-sr')).toHaveText('共 4 个 Bot，1 支小队')
       })
 
       await test.step('分组顺序 Bot → 小队 → Prompt（≤4）→ Skills；上下键走完全部，回车进 Skill 详情', async () => {
         await input(page).fill('示例')
         await expect(skills(page)).toHaveCount(3)
-        await expect(page.getByTestId('search-item')).toHaveCount(3)
+        await expect(page.getByTestId('search-item')).toHaveCount(4)
         await expect(page.getByTestId('search-squad')).toHaveCount(1)
         await expect(prompts(page)).toHaveCount(4)
-        await expect(page.locator('.sp-sr')).toHaveText('找到 3 个 Bot，1 支小队，7 条 Prompt（列出前 4 条），3 个 Skill')
+        await expect(page.locator('.sp-sr')).toHaveText('找到 4 个 Bot，1 支小队，7 条 Prompt（列出前 4 条），3 个 Skill')
         const order = await page.locator('[data-testid="search-panel"] [role="option"]').evaluateAll((nodes) => nodes.map((node) => node.dataset.testid))
         expect(order).toEqual([
-          ...Array(3).fill('search-item'), 'search-squad', ...Array(4).fill('search-prompt'), ...Array(3).fill('search-skill'),
+          ...Array(4).fill('search-item'), 'search-squad', ...Array(4).fill('search-prompt'), ...Array(3).fill('search-skill'),
         ])
         await expect(page.locator('.sp-group .sp-heading')).toHaveText(['Bot', '小队', 'Prompt', 'Skills'])
         expect(await page.locator('.sp-group').evaluateAll((groups) => groups.map((g) => `${g.getAttribute('role')}:${g.getAttribute('aria-label')}`)))
           .toEqual(['group:Bot', 'group:小队', 'group:Prompt', 'group:Skills'])
 
         await expect(page.getByTestId('search-item').first()).toHaveAttribute('aria-selected', 'true')
-        for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
+        for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown')
         await expect(prompts(page).first()).toHaveAttribute('aria-selected', 'true')
         await expect(input(page)).toHaveAttribute('aria-activedescendant', 'bz-search-prompt-demo-code-review-checklist')
         await expect(prompts(page).first().locator('.sp-enter')).toBeVisible()
@@ -190,7 +190,7 @@ test.describe('样例站', () => {
         // Bot 和小队照常能选；选中小队后数据到了，选中的还是小队。
         await input(page2).fill('示例')
         await expect(page2.getByTestId('search-squad')).toHaveCount(1)
-        for (let i = 0; i < 3; i++) await page2.keyboard.press('ArrowDown')
+        for (let i = 0; i < 4; i++) await page2.keyboard.press('ArrowDown')
         await expect(page2.getByTestId('search-squad')).toHaveAttribute('aria-selected', 'true')
         const before = await page2.getByTestId('search-squad').boundingBox()
         release()

@@ -64,7 +64,7 @@ function skillDetail(s) {
 function botDetail(b) {
   return {
     kind: 'bot', title: b.nameZh ?? b.name, ...b,
-    credit: creditLine({ author: b.author?.name, sourceUrl: b.templateUrl ?? b.projectUrl ?? undefined, detailUrl: b.detailUrl }),
+    credit: creditLine({ author: b.author?.name, sourceUrl: b.templateUrl ?? b.originalTemplateUrl ?? b.projectUrl ?? undefined, detailUrl: b.detailUrl }),
   }
 }
 
@@ -96,7 +96,11 @@ export function buildAgentData({ prompts, skills, bots, squads = [] }) {
       ? { ...common(d), name: d.name, agents: d.agents, hasExamples: d.examples.length > 0 }
       : d.kind === 'squad'
         ? { ...common({ ...d, purpose: d.tagline, scenarios: [], tags: [d.platform, ...(d.grokSetup ? d.members.map(m => m.title) : [])].filter(Boolean) }), platform: d.platform }
-        : { ...common({ ...d, purpose: d.tagline, scenarios: [], tags: [] }), name: d.name, nameZh: d.nameZh, platform: d.platform, starters: d.starters })
+        : {
+            ...common({ ...d, purpose: d.tagline, scenarios: [], tags: [] }), name: d.name, nameZh: d.nameZh, platform: d.platform, starters: d.starters,
+            // 搜索时就能识别暂不可用的模板；安装提示词全文只放详情。
+            ...(d.originalTemplateUrl ? { templateUrl: null, originalTemplateUrl: d.originalTemplateUrl } : {}),
+          })
   const index = {
     name: SITE.name,
     url,

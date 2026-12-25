@@ -195,7 +195,7 @@ it('slugs.json 与网站使用同一口径：排除坏 YAML、非法/不匹配 s
   const out = join(temp, 'assets'), apiData = join(temp, 'api')
   syncAssets({ botsDir, out, apiData })
   const slugs = JSON.parse(readFileSync(join(apiData, 'slugs.json'), 'utf8'))
-  expect(slugs).toEqual(['demo-external', slug, 'demo-weekly-digest'])
+  expect(slugs).toEqual(['demo-external', slug, 'demo-unavailable', 'demo-weekly-digest'])
   expect(slugs).toEqual(loadAllBots(botsDir).filter(isPublicBot).map((bot) => bot.slug))
   expect(readFileSync(join(ROOT, 'site/.vitepress/data/bots.mjs'), 'utf8')).toContain('isPublicBot(bot)')
 })

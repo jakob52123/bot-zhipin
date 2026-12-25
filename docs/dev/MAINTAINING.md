@@ -96,9 +96,11 @@ squads/<slug>/media/<文件名>.jpg         # 参考片封面
 每天北京时间 09:17 核对一次，待复核项集中在带 `upstream-watch` 标签的 issue；本地只读核对用 `npm run upstream`。不会自动下架。
 
 - Bot `changed`：官方市场看 `https://x.ai/bot/marketplace/bots/<slug>` 的公开内容；社区模板在 Grok Bot 里导入新版，读一遍配置（可让 Codex computer use 代劳，只导入，不改已有 Bot，读完删除刚导入的副本）。没问题就提 PR 把 `templateVersion` 改为新版本；有问题按下节下架。带敏感权限的先看。
-- Bot `missing`：按 `npm run upstream -- --json` 的 `current` 补上版本。`gone`、`unpublished`：下架。
+- Bot `missing`：按 `npm run upstream -- --json` 的 `current` 补上版本。`gone`、`unpublished`：先在无痕窗口打开 `templateUrl` 复核。确认已经打不开、但仓库里还有 `ROLE.md` 可以靠安装提示词装上的，不要先下架：在该 Bot 的 `bot.yaml` 里加上 `templateUnavailable: true`，**不要删** `templateUrl`、作者和说明。页面会收起导入，改显示「模板暂不可用」。确认条目本身也不该再挂着，再按下节下架。
+- Bot `restored`：已经标了 `templateUnavailable` 的模板重新公开了。打开模板页，核对照旧的版本和权限；没问题就删掉 `templateUnavailable` 这一行，导入按钮会回来。脚本不会自动改文件。
 - Skill `changed`：打开对比页，读落在该 Skill 路径下的改动，复核通过后将 `source.url` 的提交号换为复核过的新 SHA。`gone` 下架；`moved` 核实新地址；`archived` 判断是否仍适合安装；`unparsed` 补成固定提交的 tree 链接。
-- `error` 不是上游变动的证据，不改基线。重跑确认网络、限流和接口格式；任一类至少半数失败也会开 issue。
+- `error` 不是上游变动的证据，不改基线，也不据此标 `templateUnavailable`。重跑确认网络、限流和接口格式；任一类至少半数失败也会开 issue。
+- 标不可用、恢复可用，都只由维护者改 `bots/<slug>/bot.yaml`。投稿人不能填 `templateUnavailable`；OpenBot 的 Bot 也不能填。
 
 ## 下架
 

@@ -51,9 +51,9 @@ test('工作区外 BOTS_DIR：首页及动态详情自动刷新，坏 YAML 跳�
       await expect.poll(() => log, { timeout: 15_000 }).toContain('跳过 bots/broken-bot/bot.yaml')
     })
     await page.goto('http://127.0.0.1:4183/')
-    await expect(page.getByTestId('bot-card')).toHaveCount(3, firstRender)
+    await expect(page.getByTestId('bot-card')).toHaveCount(4, firstRender)
     // 仅清理本测试的临时数据，覆盖空货架的真实数据加载路径。
-    for (const slug of ['demo-weekly-digest', 'demo-prd-reviewer', 'demo-external']) {
+    for (const slug of ['demo-weekly-digest', 'demo-prd-reviewer', 'demo-external', 'demo-unavailable']) {
       await rm(join(bots, slug), { recursive: true })
     }
     await expect(page.getByTestId('empty-state')).toContainText('货架上还没有 Bot', { timeout: 15_000 })

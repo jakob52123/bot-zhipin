@@ -241,7 +241,7 @@ describe('网站数据：bots、squads、curation 三份对得上', () => {
   it('fixtures：一支小队、三个主推、两个专题', () => {
     const data = fixtureData()
     consistent(data)
-    expect(data.bots.map((item) => item.slug)).toEqual(['demo-external', 'demo-prd-reviewer', 'demo-weekly-digest'])
+    expect(data.bots.map((item) => item.slug)).toEqual(['demo-external', 'demo-prd-reviewer', 'demo-unavailable', 'demo-weekly-digest'])
     const [squad] = data.squads
     expect(data.squads).toHaveLength(1)
     expect(squad).toMatchObject({
@@ -267,9 +267,9 @@ describe('网站数据：bots、squads、curation 三份对得上', () => {
     expect(squad.missing).toEqual([{ name: '示例·排期员', does: '原本负责把评审意见排进迭代计划' }])
     expect(squad.kickoff).toContain('你是这支小队的队长')
     expect(squad.tryout).toContain('PRD')
-    expect(data.curation.featured.map((item) => item.bot)).toEqual(['demo-prd-reviewer', 'demo-weekly-digest', 'demo-external'])
+    expect(data.curation.featured.map((item) => item.bot)).toEqual(['demo-prd-reviewer', 'demo-unavailable', 'demo-external'])
     expect(data.curation.picks).toEqual(['demo-weekly-digest', 'demo-prd-reviewer'])
-    expect(data.curation.collections.map((item) => [item.slug, item.bots.length])).toEqual([['demo-starter', 2], ['demo-all', 3]])
+    expect(data.curation.collections.map((item) => [item.slug, item.bots.length])).toEqual([['demo-starter', 2], ['demo-all', 4]])
     expect(data.curation.editorNotes).toEqual({ 'demo-prd-reviewer': '示例点评：问题按严重程度排好了，先看前三条就够。' })
   })
   it('真实数据：一个人的市场部能出页面，策展一个 slug 都没丢', () => {
@@ -312,7 +312,7 @@ describe('网站数据：bots、squads、curation 三份对得上', () => {
     consistent(two)
     expect(two.squads[0].members.map((member) => member.bot)).toEqual(['demo-prd-reviewer', 'demo-weekly-digest'])
     expect(two.curation.featured).toHaveLength(2)
-    expect(two.curation.collections.map((item) => item.bots)).toEqual([['demo-weekly-digest'], ['demo-prd-reviewer', 'demo-weekly-digest']])
+    expect(two.curation.collections.map((item) => item.bots)).toEqual([['demo-weekly-digest'], ['demo-prd-reviewer', 'demo-weekly-digest', 'demo-unavailable']])
     const one = shelfData(bots.filter((item) => item.slug === 'demo-prd-reviewer'), sources)
     consistent(one)
     expect(one.squads).toEqual([])
@@ -349,9 +349,9 @@ describe('网站数据：bots、squads、curation 三份对得上', () => {
   it('sync-assets 另写一份 squad-slugs.json，和能出页面的小队一致', () => {
     const temp = mkdtempSync(join(tmpdir(), 'squad-sync-')); temps.push(temp)
     const result = syncAssets({ botsDir: join(fixtures, 'bots'), out: join(temp, 'assets'), apiData: join(temp, 'api') })
-    expect(result).toMatchObject({ bots: 3, squads: 1 })
+    expect(result).toMatchObject({ bots: 4, squads: 1 })
     expect(JSON.parse(readFileSync(join(temp, 'api/squad-slugs.json'), 'utf8'))).toEqual(['demo-squad'])
-    expect(JSON.parse(readFileSync(join(temp, 'api/slugs.json'), 'utf8'))).toEqual(['demo-external', 'demo-prd-reviewer', 'demo-weekly-digest'])
+    expect(JSON.parse(readFileSync(join(temp, 'api/slugs.json'), 'utf8'))).toEqual(['demo-external', 'demo-prd-reviewer', 'demo-unavailable', 'demo-weekly-digest'])
     // 旁边没有 squads/ 的 Bot 目录：清单是空数组，不报错。
     const lonely = syncAssets({ botsDir: join(fixtures, 'bots'), squadsDir: join(temp, 'no-squads'), out: join(temp, 'assets2'), apiData: join(temp, 'api2') })
     expect(lonely.squads).toBe(0)

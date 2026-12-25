@@ -2,6 +2,7 @@
 import { inject, onBeforeUnmount, ref } from 'vue'
 import { previewMode } from '../submit/preview-mode'
 import { announce } from '../announce'
+import { writeClipboard } from '../clipboard'
 import { track } from '../track'
 import { reportClick } from '../heat'
 import { useBotAction } from '../live/scope'
@@ -15,29 +16,11 @@ const play = useBotAction()
 const copied = ref(-1)
 let timer: ReturnType<typeof setTimeout> | undefined
 
-async function write(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    // 剪贴板接口用不了（权限、旧浏览器）：退回到选中一个临时文本框再复制。
-    const field = document.createElement('textarea')
-    field.value = text
-    field.setAttribute('readonly', '')
-    field.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
-    document.body.append(field)
-    field.select()
-    let ok = false
-    try { ok = document.execCommand('copy') } catch { ok = false }
-    field.remove()
-    return ok
-  }
-}
 async function copy(index: number, text: string, event: MouseEvent) {
   if (preview) return
   reportClick(props.slug, 'starter')
   const button = event.currentTarget as HTMLElement
-  const ok = await write(text)
+  const ok = await writeClipboard(text)
   track('bot_copy_starter', { index, ok }, { slug: props.slug })
   if (!ok) {
     // 两条路都不通：把这句话选中，按 ⌘C / Ctrl+C 就能带走。

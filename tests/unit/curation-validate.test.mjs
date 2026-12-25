@@ -64,7 +64,7 @@ describe('合法的策展', () => {
     const fixture = loadCuration(join(ROOT, 'tests/fixtures/curation/shelf.yaml'))
     expect(fixture.data.featured).toHaveLength(3)
     expect(fixture.data.collections).toHaveLength(2)
-    expect(validateCuration(fixture, { botSlugs: ['demo-prd-reviewer', 'demo-weekly-digest', 'demo-external'] })).toEqual({ errors: [], warnings: [] })
+    expect(validateCuration(fixture, { botSlugs: ['demo-prd-reviewer', 'demo-weekly-digest', 'demo-external', 'demo-unavailable'] })).toEqual({ errors: [], warnings: [] })
   })
 })
 
@@ -252,8 +252,8 @@ describe('全量校验（Bot + 小队 + 策展）', () => {
     const result = validateAll({ botsDir: join(fixtures, 'bots'), now })
     expect(result.errors).toEqual([])
     expect(result.warnings).toEqual([])
-    expect(formatResult(result)).toBe(`✓ 校验通过：3 个 Bot（其中 1 个外部收录），1 支小队，${promptCount} 条 Prompt，3 个 Skill`)
-    expect(formatResult(validateBots({ botsDir: join(fixtures, 'bots'), now }))).toBe('✓ 校验通过：3 个 Bot（其中 1 个外部收录）')
+    expect(formatResult(result)).toBe(`✓ 校验通过：4 个 Bot（其中 1 个外部收录），1 支小队，${promptCount} 条 Prompt，3 个 Skill`)
+    expect(formatResult(validateBots({ botsDir: join(fixtures, 'bots'), now }))).toBe('✓ 校验通过：4 个 Bot（其中 1 个外部收录）')
   })
   it('Bot 下架后，引用它的小队和策展都报错，汇总里分开数', () => {
     const dir = sandbox()
@@ -294,7 +294,7 @@ describe('全量校验（Bot + 小队 + 策展）', () => {
     expect(result.squads).toEqual([])
     expect(result.curation.exists).toBe(false)
     // 沙盒只复制了 Bot、小队、策展，旁边没有 prompts/、skills/，也都当空。
-    expect(formatResult(result)).toBe('✓ 校验通过：3 个 Bot（其中 1 个外部收录），0 支小队，0 条 Prompt，0 个 Skill')
+    expect(formatResult(result)).toBe('✓ 校验通过：4 个 Bot（其中 1 个外部收录），0 支小队，0 条 Prompt，0 个 Skill')
   })
   it('显式传入的小队目录和策展文件优先', () => {
     const dir = sandbox()
@@ -312,9 +312,9 @@ describe('全量校验（Bot + 小队 + 策展）', () => {
     expect(real.stdout).toMatch(/✓ 校验通过：\d+ 个 Bot（其中 \d+ 个外部收录），[1-9]\d* 支小队，\d+ 条 Prompt，\d+ 个 Skill/)
     const fixture = cli([], { BOTS_DIR: 'tests/fixtures/bots' })
     expect(fixture.status).toBe(0)
-    expect(fixture.stdout.trim()).toBe(`✓ 校验通过：3 个 Bot（其中 1 个外部收录），1 支小队，${promptCount} 条 Prompt，3 个 Skill`)
+    expect(fixture.stdout.trim()).toBe(`✓ 校验通过：4 个 Bot（其中 1 个外部收录），1 支小队，${promptCount} 条 Prompt，3 个 Skill`)
     const viaDir = cli(['--dir', join(fixtures, 'bots')])
-    expect(viaDir.stdout.trim()).toBe(`✓ 校验通过：3 个 Bot（其中 1 个外部收录），1 支小队，${promptCount} 条 Prompt，3 个 Skill`)
+    expect(viaDir.stdout.trim()).toBe(`✓ 校验通过：4 个 Bot（其中 1 个外部收录），1 支小队，${promptCount} 条 Prompt，3 个 Skill`)
   })
   it('CLI：SQUADS_DIR、CURATION_FILE 可以单独覆盖；小队或策展出错退出 1', () => {
     const dir = sandbox()
@@ -332,6 +332,6 @@ describe('全量校验（Bot + 小队 + 策展）', () => {
     // 覆盖成空目录：没有小队，照样通过。
     const empty = cli([], { BOTS_DIR: 'tests/fixtures/bots', SQUADS_DIR: join(temporary(), 'none'), CURATION_FILE: join(temporary(), 'none.yaml') })
     expect(empty.status).toBe(0)
-    expect(empty.stdout.trim()).toBe(`✓ 校验通过：3 个 Bot（其中 1 个外部收录），0 支小队，${promptCount} 条 Prompt，3 个 Skill`)
+    expect(empty.stdout.trim()).toBe(`✓ 校验通过：4 个 Bot（其中 1 个外部收录），0 支小队，${promptCount} 条 Prompt，3 个 Skill`)
   })
 })

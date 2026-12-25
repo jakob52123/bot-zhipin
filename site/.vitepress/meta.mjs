@@ -124,20 +124,25 @@ export const botRepoUrl = (slug) => `${SITE.repo}/tree/${SITE.branch}/bots/${slu
  * Grok Bot 里 Bot 只在用户本人开口时才给自己存技能，所以技能由收到这段话的 Bot 存进共享技能库。
  * 新 Bot 建好会自己醒一次，岗位说明里写着「第一次装好」就会直接在用户电脑上开装（12-21 实测 git clone 了），所以描述最前面先写待命。
  */
-export const installPrompt = (slug, platform = 'Grok Bot') =>
-  (platform === 'OpenBot' ? [
+export function installPrompt(slug, platform = 'Grok Bot', { skills = [], hasRoutines = false } = {}) {
+  // 只看文件摘要，不从权限或 about 中推断要安装的内容。
+  const hasSkills = skills.length > 0
+  const files = `ROLE.md${hasSkills ? '、skills/ 下的所有 SKILL.md' : ''}${hasRoutines ? ' 和 routines.md' : ''}`
+  const grokSkills = hasSkills ? '技能由你来存：Grok Bot 只在我本人开口时才给自己存技能，所以不要让新 Bot 自己存；你把每个技能存进共享技能库，再在它的长期描述里写明用哪几个。' : ''
+  return (platform === 'OpenBot' ? [
     `请帮我装上这个 Bot：${botRepoUrl(slug)}。OpenBot 和 Grok Bot 都照这段话装，两边做法不同的地方分开写了，照你所在的那一边做。`,
-    '1. 先读里面的 bot.yaml、ROLE.md、skills/ 下的所有 SKILL.md 和 routines.md，用几句话告诉我它会做什么、需要哪些权限、会访问哪些外部服务、要我先准备什么。',
-    '2. 等我确认后，新建一个 Bot 来当它，名字和简介用 bot.yaml 的 name 和 tagline。routines.md 里的定时任务先建好但不开，等我说开再开。',
-    '   - 在 OpenBot 里：把 ROLE.md 写进它的 Instructions；把每个技能存进本地技能库并装给它。',
-    `   - 在 Grok Bot 里：用 CreateAgent 或当前可用的等效工具新建。它的长期描述最前面写：「建好后先待命，等用户本人来找你再动手；没有用户本人的话，不下载、不安装、不改用户电脑上的文件。」后面接 ROLE.md 全文，写不下就写上 ROLE.md 的地址，让它接活前先读。技能由你来存：Grok Bot 只在我本人开口时才给自己存技能，所以不要让新 Bot 自己存；你把每个技能存进共享技能库，再在它的长期描述里写明用哪几个。它在我这台电脑上干活，不用你的云电脑：动手前先确认我打开了${GROK_LOCAL_SETTING}，没开就停下告诉我去开。`,
+    `1. 先读里面的 bot.yaml、${files}，用几句话告诉我它会做什么、需要哪些权限、会访问哪些外部服务、要我先准备什么。`,
+    `2. 等我确认后，新建一个 Bot 来当它，名字和简介用 bot.yaml 的 name 和 tagline。${hasRoutines ? 'routines.md 里的定时任务先建好但不开，等我说开再开。' : ''}`,
+    `   - 在 OpenBot 里：把 ROLE.md 写进它的 Instructions${hasSkills ? '；把每个技能存进本地技能库并装给它' : ''}。`,
+    `   - 在 Grok Bot 里：用 CreateAgent 或当前可用的等效工具新建。它的长期描述最前面写：「建好后先待命，等用户本人来找你再动手；没有用户本人的话，不下载、不安装、不改用户电脑上的文件。」后面接 ROLE.md 全文，写不下就写上 ROLE.md 的地址，让它接活前先读。${grokSkills}它在我这台电脑上干活，不用你的云电脑：动手前先确认我打开了${GROK_LOCAL_SETTING}，没开就停下告诉我去开。`,
     '3. 装完告诉我装了什么、第一句话该跟它说什么。',
   ] : [
     `请帮我安装一个 Bot：${botRepoUrl(slug)}`,
-    '1. 先读里面的 ROLE.md、skills/ 下的所有 SKILL.md 和 routines.md，用几句话告诉我它会做什么、需要哪些权限、会访问哪些外部服务。',
-    '2. 等我确认后，把这些技能保存为你的技能，按 routines.md 创建定时任务，并记住 ROLE.md 里的岗位职责。',
+    `1. 先读里面的 ${files}，用几句话告诉我它会做什么、需要哪些权限、会访问哪些外部服务。`,
+    `2. 等我确认后，${hasSkills ? '把这些技能保存为你的技能，' : ''}记住 ROLE.md 里的岗位职责。${hasRoutines ? '按 routines.md 配置定时任务，先建好但不开，等我说开再开。' : ''}`,
     '3. 装完告诉我装了什么、怎么用。',
   ]).join('\n')
+}
 
 /** 没写 pitch 的 Bot，悬停时从这里随机挑一句。都是本站自己写的。 */
 export const DEFAULT_PITCHES = [

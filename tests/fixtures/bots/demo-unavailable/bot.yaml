@@ -1,0 +1,16 @@
+slug: demo-unavailable
+name: 示例·模板停用
+tagline: 模板页已经打不开，改用仓库里的文件来装
+category: 生活
+author:
+  name: 示例作者
+  github: example-user
+templateUrl: https://x.ai/bot/demo-unavailable-000
+templateUnavailable: true
+addedAt: 2026-11-09
+prerequisites: 无
+quotaCost: 低
+permissions:
+  - 联网
+  - 代我发消息
+pitch: 模板页打不开时，把安装提示词发给我。

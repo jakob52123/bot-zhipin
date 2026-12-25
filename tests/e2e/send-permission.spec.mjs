@@ -2,16 +2,24 @@ import { expect, test } from '@playwright/test'
 
 const weekly = 'demo-weekly-digest'
 const reviewer = 'demo-prd-reviewer'
+const unavailable = 'demo-unavailable'
+const external = 'demo-external'
 const description = '会以你的名义发送消息或发布内容'
 
 test('普通卡和精选卡仅在 Bot 有代发权限时显示标识', async ({ page }) => {
   await page.goto('/')
-  for (const [kind, previous] of [['bot-card', 'stat-auto'], ['featured-card', 'stat-quota']]) {
-    const mark = page.locator(`[data-testid="${kind}"][data-slug="${weekly}"] .${previous} + .stat-send`)
-    await expect(mark).toBeVisible()
-    await expect(mark).toHaveText('会代你发消息')
-    await expect(mark.locator('svg')).toHaveAttribute('data-icon', 'send')
-    const other = page.locator(`[data-testid="${kind}"][data-slug="${reviewer}"]`)
+  const mark = page.locator(`[data-testid="bot-card"][data-slug="${weekly}"] .stat-auto + .stat-send`)
+  await expect(mark).toBeVisible()
+  await expect(mark).toHaveText('会代你发消息')
+  await expect(mark.locator('svg')).toHaveAttribute('data-icon', 'send')
+  await expect(page.locator(`[data-testid="bot-card"][data-slug="${reviewer}"]`)).toBeVisible()
+  await expect(page.locator(`[data-testid="bot-card"][data-slug="${reviewer}"] .stat-send`)).toHaveCount(0)
+  const featured = page.locator(`[data-testid="featured-card"][data-slug="${unavailable}"] .stat-quota + .stat-send`)
+  await expect(featured).toBeVisible()
+  await expect(featured).toHaveText('会代你发消息')
+  await expect(featured.locator('svg')).toHaveAttribute('data-icon', 'send')
+  for (const slug of [reviewer, external]) {
+    const other = page.locator(`[data-testid="featured-card"][data-slug="${slug}"]`)
     await expect(other).toBeVisible()
     await expect(other.locator('.stat-send')).toHaveCount(0)
   }
