@@ -82,9 +82,9 @@ test('主页 handle 外链，自己卡片的署名是纯文字', async ({ page }
   await expect(handle).toHaveAttribute('href', 'https://github.com/example-user')
   await expectExternal(handle)
   for (const kind of ['bot-card', 'squad-card']) {
-    const card = page.getByTestId(kind)
-    await expect(card.getByTestId('author-link')).toHaveCount(0)
-    await expect(card.locator('span.bot-author')).toHaveText('by 示例作者')
+    const cards = page.getByTestId(kind)
+    await expect(cards.getByTestId('author-link')).toHaveCount(0)
+    await expect(cards.locator('span.bot-author')).toHaveText(Array(await cards.count()).fill('by 示例作者'))
   }
 })
 
@@ -92,7 +92,7 @@ test('作者页的页面标题、描述和分享元数据', async ({ page }) => 
   await page.goto(path)
   const title = '示例作者 的 Bot 和小队'
   await expect(page).toHaveTitle(`${title} | Bot 直聘`)
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', '示例作者（@example-user）在 Bot 直聘上架的 1 个 Bot、1 支小队。')
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', '示例作者（@example-user）在 Bot 直聘上架的 2 个 Bot、1 支小队。')
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://bot.jiachengbo.com${path}`)
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', title)
 })

@@ -15,7 +15,6 @@ import { generateHeaders } from '../../scripts/gen-headers.mjs'
 import { skillMedia } from './skill-media.mjs'
 import { botWatch } from './bot-watch.mjs'
 import { fullName } from '../../scripts/lib/bot-name.mjs'
-import { OPENBOT } from '../../scripts/lib/platform.mjs'
 import { safeJsonLd, structuredData } from '../../scripts/lib/structured-data.mjs'
 import { sitemapItems } from '../../scripts/lib/sitemap.mjs'
 
@@ -112,7 +111,7 @@ export default defineConfig({
     let shareTitle: string | undefined
     if (share.SEO_LISTINGS.includes(path)) {
       const seo = share.listingMetadata(path, {
-        grok: path === '/' ? shelfData().bots.filter((item) => item.platform !== OPENBOT).length : 0,
+        grok: path === '/' ? shelfData().bots.filter((item) => item.templateUrl).length : 0,
         prompts: path === '/' ? promptData().length : path === '/prompts/' ? items.length : 0,
         skills: path === '/' ? skillData().length : path === '/skills/' ? items.length : 0,
       })!

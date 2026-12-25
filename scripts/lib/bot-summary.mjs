@@ -52,6 +52,9 @@ export function summarizeBot(bot, { asset, names = new Map(), namesZh = new Map(
   const has = (permission) => Array.isArray(permissions) && permissions.includes(permission)
   const platform = platformOf(data)
   const external = data.external === true
+  const original = text(data.templateUrl)
+  const unavailable = platform !== OPENBOT && data.templateUnavailable === true
+  const templateUrl = unavailable ? null : original
   return {
     slug: bot.slug,
     name: data.name,
@@ -63,13 +66,14 @@ export function summarizeBot(bot, { asset, names = new Map(), namesZh = new Map(
       page: authorPagePath(author.github),
       github: author.github || null,
       url: author.url || null,
-      link: author.github ? `https://github.com/${author.github}` : author.url || text(data.templateUrl) || text(data.projectUrl),
+      link: author.github ? `https://github.com/${author.github}` : author.url || templateUrl || text(data.projectUrl),
     },
     platform,
     // 穿戴跟着这个 Bot 走：没写就是 null，不从小队继承。
     wear: text(data.wear),
-    // OpenBot 的 Bot 没有模板链接，是 null。
-    templateUrl: text(data.templateUrl),
+    // 原地址仅供核对，不再作为导入或作者链接的退路。
+    templateUrl,
+    ...(unavailable ? { originalTemplateUrl: original } : {}),
     projectUrl: text(data.projectUrl),
     // 仓库里有这个 Bot 的文件（ROLE.md、skills/、routines.md），「复制安装提示词」就是让 AI 来读它们：
     // 作者投稿的都有；外部收录的只有 OpenBot 有（Grok Bot 的外部收录只收链接）。

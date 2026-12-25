@@ -112,7 +112,7 @@ describe('摘要和机读数据', () => {
   it('catalog：OpenBot 带安装提示词，Grok Bot 的是 null', () => {
     const openbot = { ...bot(openbotData()), detailUrl: '/bots/local-helper' }
     const [entry] = buildCatalog({ bots: [openbot] }).bots
-    expect(entry).toMatchObject({ platform: OPENBOT, templateUrl: null, installPrompt: installPrompt('local-helper', OPENBOT), projectUrl: null })
+    expect(entry).toMatchObject({ platform: OPENBOT, templateUrl: null, installPrompt: installPrompt('local-helper', OPENBOT, openbot), projectUrl: null })
   })
 })
 
@@ -122,7 +122,7 @@ describe('安装提示词', () => {
     expect(installPrompt('x', GROK_BOT)).toBe(installPrompt('x'))
   })
   it('OpenBot：OpenBot 和 Grok Bot 共用一段，先说清楚再装，定时任务先不开（决策 84）', () => {
-    const text = installPrompt('x', OPENBOT)
+    const text = installPrompt('x', OPENBOT, { skills: [{}], hasRoutines: true })
     expect(text.split('\n')[0]).toBe(`请帮我装上这个 Bot：${botRepoUrl('x')}。OpenBot 和 Grok Bot 都照这段话装，两边做法不同的地方分开写了，照你所在的那一边做。`)
     expect(text).toContain('等我确认后，新建一个 Bot 来当它')
     expect(text).toContain('先建好但不开')

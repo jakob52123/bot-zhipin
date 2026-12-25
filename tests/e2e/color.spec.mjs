@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { CATEGORY_COLORS } from '../../site/.vitepress/theme/color.ts'
 
 const weekly = 'demo-weekly-digest'
+const reviewer = 'demo-prd-reviewer'
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/stats', (route) => route.fulfill({ json: { ok: true, heat: {}, byKind: {} } }))
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -55,8 +56,8 @@ for (const scheme of ['light', 'dark']) {
     await page.goto('/')
     // 首页按分组分段时列表卡不带分组标签（组头已经说了），主推卡带。
     await expect(page.locator(`[data-testid="bot-card"][data-slug="${weekly}"] .category-tag`)).toHaveCount(0)
-    const homeColor = await page.locator(`[data-testid="featured-card"][data-slug="${weekly}"] .category-tag`).evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor])
-    await page.goto(`/bots/${weekly}`)
+    const homeColor = await page.locator(`[data-testid="featured-card"][data-slug="${reviewer}"] .category-tag`).evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor])
+    await page.goto(`/bots/${reviewer}`)
     expect(await page.locator('.category-tag').evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor])).toEqual(homeColor)
     await page.goto('/')
     const colors = await page.locator('.category-tag').first().evaluate((el, palette) => {

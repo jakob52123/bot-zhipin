@@ -235,7 +235,7 @@ test('键盘顺序：返回 → 头像 → 导入 → 复制安装提示词 → 
 for (const width of [1440, 1000, 999, 768, 390, 320]) {
   test(`${width}px：三个示例 Bot 的详情页都不横向滚动`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
-    for (const slug of [reviewer, weekly, external]) {
+    for (const slug of [reviewer, weekly, external, 'demo-unavailable']) {
       await page.goto(`/bots/${slug}`)
       await expect(page.getByTestId('detail-rail')).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth), slug).toBeLessThanOrEqual(width)

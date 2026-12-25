@@ -22,7 +22,7 @@
    鼠标在卡上任何地方都是手型。DOM 里仍然只有这一个指向详情的链接，键盘顺序和读屏文本不变。
    头像砖（戳、气泡）、作者链接、按钮抬到它上面，各管各的，互不误触。悬停的反馈是整张卡的光晕，名字不再加下划线。 */
 :is(.bot-card, .featured-card) .bot-name a::after { content: ''; position: absolute; inset: 0; z-index: 0; border-radius: calc(var(--bz-r-card) - 1px); }
-:is(.bot-card, .featured-card) :is(.avatar-stage, .featured-tile, a.bot-author, .bz-btn) { position: relative; z-index: 1; }
+:is(.bot-card, .featured-card) :is(.avatar-stage, .featured-tile, a.bot-author, .bz-btn, .bot-actions-note) { position: relative; z-index: 1; }
 /* 卡里的介绍不接鼠标事件：气泡打开时介绍淡到透明，透明度一变它就自成一层、盖到整卡链接上面，
    会把落在介绍和气泡位置的点击吃掉（鼠标悬停时整张卡最大的一块点不进详情）。 */
 :is(.bot-card, .featured-card) .bot-tagline { pointer-events: none; }
@@ -86,6 +86,8 @@ img.bot-still { display: block; flex: none; border-radius: 50%; object-fit: cove
 .featured-tile svg, .featured-tile img { display: block; width: 68%; height: 68%; }
 .featured-card .bot-tagline { margin-top: var(--bz-sp-4); }
 .featured-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--bz-sp-3); margin-top: auto; padding-top: var(--bz-sp-5); }
+.featured-card .bot-actions { justify-content: flex-end; align-items: center; }
+.featured-card .template-unavailable { white-space: nowrap; }
 @media (hover: hover) {
   .featured-card:hover { border-color: color-mix(in srgb, var(--bz-bot-color) 42%, var(--bz-hairline)); }
   .featured-card:hover::before { opacity: 1; }
@@ -229,6 +231,7 @@ img.bot-still { display: block; flex: none; border-radius: 50%; object-fit: cove
 /* 幽灵按钮比这一行高，用负边距收回去，不把卡片撑高 */
 .bot-card .action-prompt { grid-area: prompt; justify-self: end; margin-block: -5px; margin-right: calc(-1 * var(--bz-sp-3)); }
 .bot-card .bot-actions-note { grid-column: 1 / -1; }
+.bot-card .template-unavailable { grid-area: import; justify-self: end; align-self: start; margin-top: var(--bz-sp-2); white-space: nowrap; }
 /* 气泡：绝对定位在介绍那一格里（左上对齐），不占高度，长了就往下盖住元信息；尖角指着头像 */
 .bot-card .pitch-bubble { position: absolute; grid-area: pitch; top: 0; left: 0; max-width: 100%; transform-origin: 26px top; }
 .bot-card .pitch-bubble::after { left: 20px; }
@@ -237,6 +240,7 @@ img.bot-still { display: block; flex: none; border-radius: 50%; object-fit: cove
   .bot-card-body { grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; grid-template-areas: "avatar head" "pitch pitch" "stats stats" "actions actions"; padding: 20px; }
   .bot-card .bot-actions { display: flex; grid-area: actions; gap: var(--bz-sp-2); margin-top: var(--bz-sp-1); }
   .bot-card .bot-actions > .bz-btn { flex: 1 1 0; min-width: 0; height: 44px; margin: 0; }
+  .bot-card .template-unavailable { align-self: center; margin-top: 0; }
 }
 @container (max-width: 319px) {
   .bot-card .bot-actions > .bz-btn { flex-basis: 100%; }

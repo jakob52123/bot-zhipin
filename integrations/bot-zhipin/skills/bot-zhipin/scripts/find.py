@@ -264,6 +264,8 @@ def search(args):
             extra.append('仅摘要')
         if kind == 'prompt' and item.get('lang') == 'en':
             extra.append('英文原文')
+        if kind == 'bot' and item.get('originalTemplateUrl'):
+            extra.append('模板暂不可用')
         if kind == 'squad' and item.get('platform'):
             extra.append(item['platform'])
         if kind == 'squad' and item.get('platform'):
@@ -369,8 +371,10 @@ def show_bot(data):
     print('一句话：' + data.get('tagline', ''))
     if openbot:
         print('导入：没有模板链接，把最后那段「安装提示词」发给 OpenBot 里任意一个 Agent 或任意一个 Grok Bot（Grok Bot 要先在设置 → 权限 → 这台电脑里打开「在这里打开文件并运行任务」）')
+    elif data.get('templateUrl'):
+        print('导入：在 Grok Bot App 里打开这个模板页导入 → ' + data['templateUrl'])
     else:
-        print('导入：在 Grok Bot App 里打开这个模板页导入 → ' + (data.get('templateUrl') or ''))
+        print('模板暂不可用')
     if data.get('projectUrl'):
         print('源项目：' + data['projectUrl'])
     print('详情页：' + data.get('detailUrl', ''))
@@ -388,8 +392,7 @@ def show_bot(data):
         section('导入后可以直接发给它', '\n'.join('- ' + line for line in data['starters']))
     section('编辑点评', data.get('editorNote'))
     section('署名', data.get('credit'))
-    if openbot:
-        section('安装提示词', data.get('installPrompt'))
+    section('安装提示词', data.get('installPrompt'))
 
 
 

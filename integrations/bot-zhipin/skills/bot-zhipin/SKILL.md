@@ -9,7 +9,7 @@ Bot 直聘是一个中文 AI 资源货架，收了四样东西：
 
 - **Prompt**：能直接复制去用的提示词，英文的配了中文版
 - **Skill**：给 Claude Code、Codex、Cursor 这类 agent 装的技能
-- **Bot**：大多是 x.ai Grok Bot App 里一键导入的岗位模板；也有少数 OpenBot 的 Bot，没有模板链接，靠一段安装提示词装，这段话 OpenBot 和 Grok Bot 都能用
+- **Bot**：大多能从 x.ai 导入。模板暂不可用时，有安装提示词的可以发给已有的 Grok Bot；OpenBot 的 Bot 没有模板链接，安装提示词 OpenBot 和 Grok Bot 都能用。
 - **小队**可按成员导入，也能把整条组队口令发给指定平台建队。
 
 所有数据都来自线上的 `https://bot.jiachengbo.com/data/`，用本目录的 `scripts/find.py` 来查，要能联网；在沙箱里连不上时，请用户放行网络。本 skill 的两个文件也能直接下载：`https://bot.jiachengbo.com/skill/bot-zhipin/SKILL.md` 和 `https://bot.jiachengbo.com/skill/bot-zhipin/scripts/find.py`，按这个目录结构放进你的 skills 目录就装好了。
@@ -58,7 +58,8 @@ Bot 直聘是一个中文 AI 资源货架，收了四样东西：
 - 有「作者给的示例」时，挑一个和用户需求最近的讲给他听，让他知道装上以后大概怎么用；示例是原作者给的，照实转述，别自己编。
 
 **Grok Bot**
-- 给出模板页链接，告诉用户：在 Grok Bot App 里打开这个链接就能导入，不是在当前这个 agent 里装。
+- 有 `templateUrl` 才给出模板页链接，告诉用户在 Grok Bot App 里打开它导入。没有时说明「模板暂不可用」，不要把 `originalTemplateUrl` 当成导入链接。
+- 有「安装提示词」就用代码块原样交给用户，发给已有的 Grok Bot；没有就不要编造装法。
 - 附上「导入后可以直接发给它」的开场白；有权限、额度、国内能不能用的说明，也一起带上。
 
 **OpenBot 的 Bot**（详情里「类型」写着 OpenBot）
@@ -95,7 +96,7 @@ Windows 的 PowerShell 里写 `curl.exe -s ...`，或者用 `Invoke-RestMethod h
 
 - Prompt：`text`（要给用户的正文）、`usage`、`models`、`images`（效果图）、`credit`；给英文原文 `body` 时署名用 `creditOriginal`
 - Skill：`install`（数组，每项有 `agent`、`command`、`note`）、`requires`、`examples`（作者给的示例）、`credit`
-- Bot：`platform`（`Grok Bot` 或 `OpenBot`）、`starters`、`credit`；Grok Bot 用 `templateUrl` 导入，OpenBot 的没有模板链接，把 `installPrompt` 原样发给 OpenBot 里任意一个 Agent 或任意一个 Grok Bot
+- Bot：`platform`（`Grok Bot` 或 `OpenBot`）、`starters`、`credit`；`templateUrl` 在模板暂不可用或 OpenBot 时为 null，`originalTemplateUrl` 仅供核对。仓库有文件才提供 `installPrompt`，Grok Bot 的发给已有的 Grok Bot，OpenBot 的发给 OpenBot 里任意一个 Agent 或任意一个 Grok Bot。
 - 小队有 `platform`、`name`、`tagline`、`members`、`kickoff`、`tryout`、`author` 和 `credit`。Grok 自建队的 `grokSetup` 可带 `intake` 和 `tracker`，模板队的链接在成员上，OpenBot 的成员含 `skillName` 和 `skillUrl`。
 
 索引一共二三百条，别整份塞给用户，筛完再说。

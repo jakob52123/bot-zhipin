@@ -69,7 +69,13 @@ for (const [name, event, options, count] of [
   await expect.poll(imported).toEqual([expect.objectContaining({ props: { from: 'card', direct: false, mod: true } })])
   expect(wire.clicks).toEqual(count ? [{ slug, kind: 'import' }] : [])
 })
-test('主推导入', async ({ page }) => { await go(page, '/'); await link(page.getByTestId('featured-import').first()); await recorded(page, 'bot_import', { from: 'featured', direct: false }) })
+test('主推导入', async ({ page, wire }) => {
+  await page.addInitScript(() => { const append = document.body?.append || Element.prototype.append; Element.prototype.append = function (...nodes) { for (const n of nodes) if (n instanceof HTMLIFrameElement && n.src.startsWith('grokbot:')) n.src = 'about:blank'; return append.apply(this, nodes) } })
+  await go(page, '/')
+  await page.getByTestId('featured-import').first().click()
+  await recorded(page, 'bot_import', { from: 'featured', direct: true, mod: false, trial: 'copied' })
+  expect(wire.clicks).toEqual([{ slug: 'demo-prd-reviewer', kind: 'import' }])
+})
 test('开场白', async ({ page }) => { await go(page, botPath); await page.getByTestId('starter').first().click(); await recorded(page, 'bot_copy_starter', { ok: true, index: 0 }) })
 test('小队阵容和步骤成员', async ({ page }) => { await go(page, squadPath); for (const [id, from] of [['member-import','squad_lineup'], ['setup-import','squad_setup']]) { const a = page.getByTestId(id).first(); const member = await a.evaluate(a => a.closest('[data-slug]').dataset.slug); await link(a); await recorded(page, 'bot_import', { from, squad }, { slug: member }) } })
 test('小队阵容中键导入不报热度', async ({ page, wire }) => {

@@ -8,24 +8,23 @@ import AuthorAvatar from './AuthorAvatar.vue'
 import RoleMascot from './RoleMascot.vue'
 import { portraitColor } from '../avatar'
 import { botPalette, categoryStyle } from '../color'
-import { track } from '../track'
-import { reportClick } from '../heat'
+import { provideBotAction } from '../live/scope'
 import { nextPoke } from '../pitch'
 import { SEND_PERMISSION } from '../../../../scripts/lib/bot-summary.mjs'
-import { OPENBOT } from '../../../../scripts/lib/platform.mjs'
 import BotActions from './BotActions.vue'
 
 // 主推卡：活 Bot、名字、作者、介绍、分组和额度、导入。不带台词气泡，也不参与筛选。
-// OpenBot 的 Bot 没有导入：右下角换成和列表卡同一颗「复制安装提示词」（BotActions，埋点记 featured）。
+// 导入和列表卡、详情页共用 BotActions（埋点记 featured）；点导入时这只 Bot 仍播 comet。
 // 整张卡可点进详情：名字那个链接用伪元素铺满整卡（样式在 home.css），砖（戳）、作者、导入在它上面。
 const props = defineProps<{
   bot: {
     slug: string; name: string; nameZh?: string | null; tagline: string; avatar: string | null; category: string; quotaCost: string; permissions: string[]
-    templateUrl: string | null; detailUrl: string; author: { name: string; github?: string | null; link: string | null; page: string | null }; external?: boolean; official?: boolean
+    templateUrl: string | null; originalTemplateUrl?: string | null; detailUrl: string; author: { name: string; github?: string | null; link: string | null; page: string | null }; external?: boolean; official?: boolean
     platform?: string; repoFiles?: boolean; wear?: string | null
+    skills?: unknown[]; hasRoutines?: boolean; trial?: string | null; about?: { trial?: string | null; starters?: string[] } | null
   }
 }>()
-const portrait = ref<InstanceType<typeof BotPortrait>>()
+const portrait = provideBotAction()
 const hovered = ref(false)
 const palette = computed(() => botPalette(portraitColor(props.bot)))
 function enter(event: PointerEvent) {
@@ -35,11 +34,6 @@ function enter(event: PointerEvent) {
 }
 function leave(event: PointerEvent) { if (event.pointerType === 'mouse') hovered.value = false }
 function poke() { portrait.value?.play({ state: nextPoke(props.bot.slug).state }) }
-function importBot(event: MouseEvent) {
-  portrait.value?.play({ state: 'comet' })
-  if (event.type !== 'auxclick') reportClick(props.bot.slug, 'import')
-  track('bot_import', { from: 'featured', direct: false, trial: 'none', mod: event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1 }, { slug: props.bot.slug })
-}
 </script>
 
 <template>
@@ -67,8 +61,7 @@ function importBot(event: MouseEvent) {
         <span class="bot-stat stat-quota" :data-quota="bot.quotaCost"><BzIcon name="bolt" />额度 {{ bot.quotaCost }}</span>
         <span v-if="bot.permissions.includes(SEND_PERMISSION)" class="bot-stat stat-send"><BzIcon name="send" />会代你发消息</span>
       </div>
-      <BotActions v-if="bot.platform === OPENBOT" :bot="bot" compact from="featured" />
-      <a v-else data-testid="featured-import" class="bz-btn sm" :href="bot.templateUrl ?? undefined" target="_blank" rel="noopener noreferrer" data-track-own @click="importBot" @auxclick.middle="importBot"><BzIcon name="arrow-up-right" />导入<span class="bz-sr-only">（在新标签页打开）</span></a>
+      <BotActions :bot="bot" compact from="featured" />
     </div>
   </article>
 </template>

@@ -46,12 +46,12 @@ it('真实 bots/ 通过', () => {
   // 真实 Bot 用真实时钟：写死日期会把之后上架的投稿都判成「addedAt 不能晚于今天」（PR #44）
   expect(validateBots({ botsDir: join(ROOT, 'bots') }).errors).toEqual([])
 })
-it('三个合法示例通过，外部收录不要求正文、技能、截图和 github', () => {
+it('四个合法示例通过，外部收录不要求正文、技能、截图和 github', () => {
   const result = validateBots({ botsDir: fixtureDir, now })
-  expect(result.bots).toHaveLength(3)
+  expect(result.bots).toHaveLength(4)
   expect(result.errors).toEqual([])
   expect(result.warnings).toEqual([])
-  expect(formatResult(result)).toBe('✓ 校验通过：3 个 Bot（其中 1 个外部收录）')
+  expect(formatResult(result)).toBe('✓ 校验通过：4 个 Bot（其中 1 个外部收录）')
 })
 it('bot.yaml 缺失也报告 YAML 格式错误和行号', () => {
   remove('bot.yaml')
@@ -381,7 +381,7 @@ it('CLI 默认目录通过、环境变量有效、--dir 优先于环境变量', 
   expect(cli().status).toBe(0)
   const environment = cli([], { BOTS_DIR: 'tests/fixtures/bots' })
   expect(environment.status).toBe(0)
-  expect(environment.stdout).toContain('3 个 Bot（其中 1 个外部收录），1 支小队')
+  expect(environment.stdout).toContain('4 个 Bot（其中 1 个外部收录），1 支小队')
   remove('bot.yaml')
   expect(cli([], { BOTS_DIR: botsDir }).status).toBe(1)
   expect(cli(['--dir', fixtureDir], { BOTS_DIR: botsDir }).status).toBe(0)
@@ -392,7 +392,7 @@ it('CLI 错误退出 1，只有提醒退出 0 且先列提醒', () => {
   expect(warning.status).toBe(0)
   expect(warning.stdout.startsWith('! bots/')).toBe(true)
   // CLI 做全量校验，成功时同时报 Bot、小队、Prompt、Skill 的数量；临时目录旁边没有这几个目录，所以都是 0。
-  expect(warning.stdout.trim().endsWith('✓ 校验通过：3 个 Bot（其中 1 个外部收录），0 支小队，0 条 Prompt，0 个 Skill')).toBe(true)
+  expect(warning.stdout.trim().endsWith('✓ 校验通过：4 个 Bot（其中 1 个外部收录），0 支小队，0 条 Prompt，0 个 Skill')).toBe(true)
   remove('bot.yaml')
   const failure = cli(['--dir', botsDir])
   expect(failure.status).toBe(1)

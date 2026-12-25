@@ -2,6 +2,17 @@
 
 按时间倒序追加。每条写：决定了什么、为什么、放弃了什么。
 
+## 2026-12-26 导入只有一种行为，死链不再让人白点
+
+86. **主推卡、列表卡、详情页的导入走同一份代码；模板复核为不可用时，页面不再出现导入。** 起因有两件：首页「本周主推」的 Grok Bot 点「导入」只打开 x.ai 英文页，列表卡和详情页却会复制试跑句并唤起 App，因为 `FeaturedCard.vue` 自己写了一份导入；《爱情三十六计》的模板从 12-06 起每天核对都找不到，页面上却还挂着「一键导入」。编号 85 留给另一个 PR。
+    - **导入**：三处共用 `BotActions.vue`。点下去先复制试跑句（没写就用第一条开场白），桌面端用隐藏 iframe 唤起 `grokbot://app/v1/bot-template?id=`，手机开 x.ai 模板页，3 秒内没唤起就给出下载入口。按住 ⌘ / Ctrl / Shift 或中键，照旧开新标签页。主推卡埋点仍记 `from: featured`，热度照记、中键不重复上报；点导入时这只 Bot 仍播 `comet`。主推卡上可用的 Grok Bot 仍只放「导入」，不露出「复制安装提示词」。
+    - **不可用**：`bot.yaml` 新增可选字段 `templateUnavailable`，只有维护者复核后才填，原来的 `templateUrl` 留着给每天的上游核对。填了以后，列表卡、主推卡、详情页都不再出现导入，只显示「模板暂不可用」；仓库里有文件的，把「复制安装提示词」升为主按钮。界面上不另加解释。
+    - **机读口径**：`catalog.json`、`/data/*.json`、`llms.txt` 和 `integrations/bot-zhipin` 的 skill 一致：不可用时 `templateUrl` 为 null，原地址放 `originalTemplateUrl`（只供核对，不当导入链接），有文件的给 `installPrompt`。
+    - **谁能填**：OpenBot 的 Bot 不许写这个字段。网站投稿和 Issue 投稿也不许投稿人填。
+    - **安装提示词**：按仓库里真实存在的文件生成，网页、catalog、`/data` 用同一条。没有 `routines.md` 就完全不提它，也不另写日程说明；有的话，定时任务先建好但不开。OpenBot 那段话除了「有没有技能、有没有 routines.md」以外，逐字保留决策 84，「建好后先待命」不动。
+    - **恢复**：`npm run upstream` 发现已标不可用的模板重新公开时，报告里提醒维护者复核版本和权限后删掉 `templateUnavailable`，不自动改文件。单次超时不当成恢复。
+    - **放弃的做法**：主推卡继续单独打开 x.ai；模板打不开就直接下架（仓库里还有 ROLE.md 和技能，安装提示词仍能装）；页面上解释为什么不能导入。
+
 ## 2026-12-21 OpenBot 的 Bot 和小队也能装进 Grok Bot
 
 84. **OpenBot 的 Bot 和小队，复制的那段提示词 OpenBot 和 Grok Bot 都能用；收到的 Bot 照自己所在的那一边做。** 起因是有用户反馈，OpenBot 的 Bot 导不进 Grok Bot。用户 2026-12-21 定：「open bot 也能通用到 grok bot」，并指出 Grok Bot 能用用户自己的 Mac；技能都去我们的 GitHub 读再装；三支 OpenBot 小队都做，开发专业团队的 Grok 版去掉方案复核。修订第 76 条（「装法只能是一段话：发给 OpenBot 里任意一个 Agent」、界面上的「OpenBot」平台标签）和第 80 条（组队提示词「收件人写 OpenBot」、「放弃：网站投稿收 OpenBot」不变）。

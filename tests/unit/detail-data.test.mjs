@@ -86,6 +86,10 @@ describe('详情页「所在小队」的成员小头像', () => {
     for (const item of data.bots) {
       expect(relatedBots(data.bots, item)).toEqual([])
       const lineups = squadLineups(data.squads, item)
+      if (item.slug === 'demo-unavailable') {
+        expect(lineups).toEqual({})
+        continue
+      }
       expect(Object.keys(lineups)).toEqual(['demo-squad'])
       expect(lineups['demo-squad'].map((member) => member.slug)).toEqual(['demo-prd-reviewer', 'demo-weekly-digest', 'demo-external'])
       expect(lineups['demo-squad'][0].avatar).toBe('/bot-assets/demo-prd-reviewer/avatar.png')

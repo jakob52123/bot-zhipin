@@ -425,12 +425,13 @@ async function checkHome(page) {
     await expectWorn(bot(geometric), `${testid} 画脸的`)
     await expectWorn(bot(raster), `${testid} 位图换成脸`)
     await expect(bot(raster).locator('img')).toHaveCount(0)
-    await expectBare(bot(plain), `${testid} 不戴的`)
   }
+  // 周报整理员不在主推里，不戴墨镜只在列表卡上核对。
+  await expectBare(page.locator(`[data-testid="bot-card"][data-slug="${plain}"] .bz-tile`).first(), 'bot-card 不戴的')
   for (const role of roles) await (role === bare ? expectBare : expectWorn)(actor(card(page), role), `小队卡 ${role}`)
   for (const slug of [geometric, raster]) await expectWorn(actor(card(page, old), slug), `Grok 小队卡 ${slug}`)
   await expectBare(actor(card(page, old), plain), 'Grok 小队卡里不戴的')
-  expect(await page.locator('[data-slug="demo-all"] .collection-faces svg').evaluateAll((svgs) => svgs.map((svg) => svg.querySelectorAll('[data-part="lens"]').length))).toEqual([2, 0, 2])
+  expect(await page.locator('[data-slug="demo-all"] .collection-faces svg').evaluateAll((svgs) => svgs.map((svg) => svg.querySelectorAll('[data-part="lens"]').length))).toEqual([2, 0, 2, 0])
 }
 
 test.describe('T05 谁戴、戴在哪', () => {
@@ -769,7 +770,7 @@ test.describe('T07 球池里的七个岗位', () => {
       }
       await allWorn(pit(page))
       // 货架数量不变，旧 Bot 仍是名片。
-      await expect(page.getByTestId('bot-card')).toHaveCount(3)
+      await expect(page.getByTestId('bot-card')).toHaveCount(4)
       const shelf = page.locator(`.pit-body[data-slug="${plain}"]`)
       await shelf.getByTestId('pit-bot').click()
       await expect(shelf.getByTestId('pit-card').locator('a')).toHaveAttribute('href', `/bots/${plain}`)

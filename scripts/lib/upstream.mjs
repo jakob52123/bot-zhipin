@@ -21,7 +21,9 @@ async function checkBot(data, lookup) {
     sensitive: permissions.some(p => sensitivePermissions.includes(p)) }
   const meta = await lookupVersion(templateUrl, lookup)
   if (!meta.ok) return { ...base, kind: meta.kind === 'not_found' ? 'gone' : 'error', message: meta.message }
-  const kind = meta.published === false ? 'unpublished' : reviewed === null ? 'missing' : reviewed !== meta.version ? 'changed' : null
+  const kind = meta.published === false ? 'unpublished'
+    : data.templateUnavailable && meta.published === true ? 'restored'
+    : reviewed === null ? 'missing' : reviewed !== meta.version ? 'changed' : null
   return kind && { ...base, kind, current: meta.version, updatedAt: meta.updatedAt }
 }
 
@@ -103,6 +105,7 @@ function findingLine(type, f) {
       }
       case 'missing': return `${prefix}没记审过的版本，现在是 v${f.current}${links}`
       case 'gone': return `${prefix}x.ai 上找不到这个模板了${site}`
+      case 'restored': return `${prefix}模板重新公开（v${f.current}），复核版本和权限后移除 templateUnavailable${links}`
       case 'unpublished': return `${prefix}作者把模板设成不公开了${links}`
     }
   } else {
@@ -127,7 +130,7 @@ export function report(result) {
   const sections = headings.map(() => [])
   for (const type of TYPES) for (const f of findingsOf(result, type)) {
     const bot = type === 'bots'
-    const section = f.kind === 'error' ? 5 : ['gone', 'unpublished'].includes(f.kind) || (bot && f.kind === 'changed' && f.sensitive) ? 0
+    const section = f.kind === 'error' ? 5 : ['gone', 'unpublished', 'restored'].includes(f.kind) || (bot && f.kind === 'changed' && f.sensitive) ? 0
       : type === 'projects' ? 4 : !bot ? 3 : f.kind === 'missing' ? 2 : 1
     sections[section].push(findingLine(type, f))
   }

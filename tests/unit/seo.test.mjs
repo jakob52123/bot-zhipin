@@ -1,9 +1,29 @@
 import { expect, it } from 'vitest'
+import { join } from 'node:path'
 import config from '../../site/.vitepress/config.mts'
 import { SITE } from '../../site/.vitepress/meta.mjs'
 import { listingMetadata } from '../../scripts/lib/share.mjs'
 import { safeJsonLd, structuredData } from '../../scripts/lib/structured-data.mjs'
 import { sitemapItems } from '../../scripts/lib/sitemap.mjs'
+import { ROOT, loadAllBots } from '../../scripts/lib/load-bots.mjs'
+import { summarizeBot } from '../../scripts/lib/bot-summary.mjs'
+import { shelfData } from '../../site/.vitepress/data/bots.mjs'
+
+it('首页可一键导入数量只数有导入链接的 Bot，标了不可用的不计入', () => {
+  const real = shelfData().bots
+  const unavailable = real.find((bot) => bot.slug === 'love-36-strategies')
+  expect(unavailable?.templateUrl).toBeNull()
+  const grok = real.filter((bot) => bot.templateUrl).length
+  // 不写死数量：货架每上架一个 Bot 都会变，只核对没有导入链接的都是 OpenBot 或标了不可用的。
+  expect(real.filter((bot) => !bot.templateUrl).every((bot) => bot.platform === 'OpenBot' || bot.originalTemplateUrl)).toBe(true)
+  const page = { relativePath: 'index.md', title: '旧标题', frontmatter: { title: '旧标题' } }
+  config.transformPageData(page)
+  expect(page.description).toContain(`收录 ${grok} 个可一键导入的 Grok Bot 模板`)
+
+  const fixtures = loadAllBots(join(ROOT, 'tests/fixtures/bots')).map((bot) => summarizeBot(bot))
+  expect(fixtures.find((bot) => bot.slug === 'demo-unavailable')?.templateUrl).toBeNull()
+  expect(fixtures.filter((bot) => bot.templateUrl)).toHaveLength(3)
+})
 
 it('三页标题和描述从传入数量算，其他页没有新文案', () => {
   const counts = { grok: 3, prompts: 11, skills: 17 }

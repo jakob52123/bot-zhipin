@@ -80,7 +80,7 @@ export function validateModels(bots, { template, now = new Date(), others = [], 
       // 平台：OpenBot 没有模板链接；两种「文件」权限各归各的平台（枚举和类型由 schema 报告）。
       const openbot = platformOf(data) === OPENBOT
       if (openbot) {
-        for (const field of ['templateUrl', 'templateVersion']) {
+        for (const field of ['templateUrl', 'templateVersion', 'templateUnavailable']) {
           if (data[field] !== undefined) report(bot.yamlPath, field, `OpenBot 的 Bot 不写 ${field}`, `删掉 ${field} 这一行；OpenBot 没有模板链接，别人用页面上的「复制安装提示词」来装。`)
         }
       }
@@ -104,6 +104,7 @@ export function validateModels(bots, { template, now = new Date(), others = [], 
       if (policy.submission) {
         if (openbot) report(bot.yamlPath, 'platform', '网站投稿暂时只收 Grok Bot', '投 Grok Bot 就删掉 platform 这一行；OpenBot 的 Bot 暂时只由维护者收录，想上架就在主仓库开一个普通 Issue，贴上 Bot 的地址。')
         if (data.external === true) report(bot.yamlPath, 'external', '网站投稿不允许 external: true', '删除 external 字段；外部收录只能由维护者处理。')
+        if (!openbot && data.templateUnavailable !== undefined) report(bot.yamlPath, 'templateUnavailable', '模板是否不可用只能由维护者复核后标记', '删除 templateUnavailable 这一行，确认模板公开可用后再投稿。')
         if (typeof data.author?.github !== 'string' || data.author.github.toLowerCase() !== String(policy.submission.login).toLowerCase()) {
           report(bot.yamlPath, 'author.github', 'author.github 必须等于当前登录的 GitHub 用户名（忽略大小写）', '使用实际作者的 GitHub 账号登录，并将 author.github 改为该账号。')
         }

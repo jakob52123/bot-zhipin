@@ -48,6 +48,10 @@
       "type": "string",
       "pattern": "^https://x\\.ai/bot/[A-Za-z0-9_-]+$"
     },
+    "templateUnavailable": {
+      "description": "仅限维护者复核后标记不可用的 Grok Bot 模板。保留 templateUrl 供每日核对，确认恢复后删掉本字段。",
+      "type": "boolean"
+    },
     "templateVersion": {
       "description": "审过的模板版本号（x.ai 模板的 activeVersion）。网站投稿和 Issue 投稿自动填，维护者复核后改；投稿人不用填。",
       "type": "integer",

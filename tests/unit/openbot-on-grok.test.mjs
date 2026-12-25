@@ -78,7 +78,7 @@ describe('真实货架', () => {
   })
   it('百搭剪辑：安装提示词两边都能用，准备事项写了 Grok Bot 的开关', () => {
     const bot = bots.find((item) => item.slug === 'video-clip-sop')
-    expect(installPrompt(bot.slug, bot.platform)).toContain('在 Grok Bot 里：用 CreateAgent')
+    expect(installPrompt(bot.slug, bot.platform, bot)).toContain('在 Grok Bot 里：用 CreateAgent')
     expect(bot.prerequisites.join('\n')).toContain('「在这里打开文件并运行任务」')
   })
   it('小队页收件人写两个平台', () => {

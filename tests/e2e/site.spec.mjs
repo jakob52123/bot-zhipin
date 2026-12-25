@@ -4,9 +4,12 @@ import { join } from 'node:path'
 import { CONTRIBUTE_URL, DEFAULT_PITCHES, FOOTER, SITE, installPrompt } from '../../site/.vitepress/meta.mjs'
 import { renderDesigns } from '../../site/.vitepress/data/design-renderer.mjs'
 
+const weeklyPrompt = installPrompt('demo-weekly-digest', 'Grok Bot', { skills: [{}], hasRoutines: false })
+
 const weekly = 'demo-weekly-digest'
 const reviewer = 'demo-prd-reviewer'
 const external = 'demo-external'
+const unavailable = 'demo-unavailable'
 const card = (page, slug) => page.locator(`[data-testid="bot-card"][data-slug="${slug}"]`)
 const order = (page) => page.getByTestId('bot-card').evaluateAll((nodes) => nodes.map((node) => node.dataset.slug))
 const stats = { ok: true, heat: { [external]: 5, [reviewer]: 2 }, byKind: {} }
@@ -26,7 +29,7 @@ test('接口失败：排序留在推荐、热度不占位、链接与外部收�
   // 默认是「推荐」，它不靠热度（先排编辑置顶的），拿不到热度也不用换排序。
   await expect(page.getByTestId('sort-rec')).toHaveAttribute('aria-pressed', 'true')
   // 默认按分组分段：分组顺序跟 schema 走（产品、内容、管家）。
-  expect(await order(page)).toEqual([reviewer, weekly, external])
+  expect(await order(page)).toEqual([reviewer, weekly, external, unavailable])
   // 列表卡只在热度大于 0 时显示热度；拿不到热度就不占位。
   await expect(card(page, weekly).getByTestId('heat')).toHaveCount(0)
   await expect(page.getByTestId('contribute-link')).toHaveAttribute('href', CONTRIBUTE_URL)
@@ -64,25 +67,25 @@ test('热度更新不跳位、切换后重排、复制反馈与导入上报', as
     clicks.push(route.request().postDataJSON())
     return route.fulfill({ json: { ok: true, counted: true, heat: 99 } })
   })
-  // 三个示例 Bot 各在一个分组里，分组显示时看不出排序；进「示例·全部」专题（三个都在、不分组）来看。
+  // 示例 Bot 各在一个分组里，分组显示时看不出排序；进「示例·全部」专题（都在、不分组）来看。
   await page.goto('/?c=demo-all')
   await expect(card(page, external).getByTestId('heat')).toHaveText('热度 5')
   // 推荐 = 编辑在专题里排的顺序；切到最热才按热度排。
-  expect(await order(page)).toEqual([reviewer, weekly, external])
+  expect(await order(page)).toEqual([reviewer, weekly, external, unavailable])
   await page.getByTestId('sort-hot').click()
-  expect(await order(page)).toEqual([external, reviewer, weekly])
+  expect(await order(page)).toEqual([external, reviewer, weekly, unavailable])
   await expect(card(page, weekly).getByTestId('heat')).toHaveCount(0)
   await card(page, weekly).getByTestId('btn-prompt').click()
   // 复制成功：文字换成「已复制」，前面的图标从 copy 换成对勾。
   await expect(card(page, weekly).getByTestId('btn-prompt')).toHaveText('已复制')
   await expect(card(page, weekly).getByTestId('btn-prompt').locator('svg')).toHaveAttribute('data-icon', 'check')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(installPrompt(weekly))
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(weeklyPrompt)
   await expect(card(page, weekly).getByTestId('heat')).toHaveText('热度 99')
-  expect(await order(page)).toEqual([external, reviewer, weekly])
+  expect(await order(page)).toEqual([external, reviewer, weekly, unavailable])
   expect(clicks).toContainEqual({ slug: weekly, kind: 'prompt' })
   await page.getByTestId('sort-new').click()
   await page.getByTestId('sort-hot').click()
-  expect(await order(page)).toEqual([weekly, external, reviewer])
+  expect(await order(page)).toEqual([weekly, external, reviewer, unavailable])
   const link = card(page, reviewer).getByTestId('btn-import')
   await expect(link).toHaveAttribute('target', '_blank')
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
@@ -107,7 +110,7 @@ test('剪贴板和上报失败时仍可手动复制，不报页面错误', async
   await card(page, weekly).getByTestId('btn-prompt').click()
   const fallback = card(page, weekly).getByTestId('prompt-fallback')
   await expect(fallback).toBeVisible()
-  await expect(fallback.locator('textarea')).toHaveValue(installPrompt(weekly))
+  await expect(fallback.locator('textarea')).toHaveValue(weeklyPrompt)
   await expect(fallback.locator('textarea')).toBeFocused()
   await fallback.locator('textarea').press('Escape')
   await expect(fallback).toHaveCount(0)
@@ -215,11 +218,11 @@ test('详情、SSR 头像一致性、技能和任务源码链接、外部隐藏�
 test('界面上没有解释性的句子：首屏、区块、页尾、404、搜索占位字', async ({ page }) => {
   await mockStats(page)
   await page.goto('/')
-  // 首屏的字只有站名和搜索框（其余是球池里的 Bot）；tagline 只留在 meta description 里。
+  // 首屏的字只有站名和搜索框（其余是球池里的 Bot）；首页描述按实际上架数量写（listingMetadata）。
   await expect(page.locator('.pit-copy > *')).toHaveCount(2)
   await expect(page.getByTestId('ballpit').locator('h1')).toHaveCount(1)
   await expect(page.getByTestId('ballpit').locator('p')).toHaveCount(0)
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Grok Bot 模板货架/)
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /收录 3 个可一键导入的 Grok Bot 模板/)
   await expect(page.getByTestId('search-trigger').locator('.search-trigger-text')).toHaveText('搜索')
   // 区块只有标题；列表区右侧保留计数。
   await expect(page.locator('.bz-section-head p')).toHaveCount(0)
@@ -227,7 +230,7 @@ test('界面上没有解释性的句子：首屏、区块、页尾、404、搜�
   await expect(page.locator('#squads-title')).toHaveText('小队')
   await expect(page.locator('#collections-title')).toHaveText('专题')
   await expect(page.locator('#all-title')).toHaveText('全部 Bot')
-  await expect(page.locator('.bot-count')).toHaveText('共 3 个')
+  await expect(page.locator('.bot-count')).toHaveText('共 4 个')
   // 分组的组头只有吉祥物、分组名和数量，没有分组说明。
   await expect(page.locator('.role-head p')).toHaveCount(0)
   await expect(page.locator('.role-head').first()).toHaveText('产品1 个')
