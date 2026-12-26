@@ -22,13 +22,13 @@ install:
   command: /add-plugin superpowers
   note: 在 Cursor 的 Agent 对话框输入。
 source:
-  url: https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-plans
+  url: https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195/skills/writing-plans
   name: obra/superpowers
 author:
   name: Jesse Vincent
   url: https://github.com/obra
 license: MIT
-licenseUrl: https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/LICENSE
+licenseUrl: https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/LICENSE
 addedAt: '2026-11-20'
 
 examples:
