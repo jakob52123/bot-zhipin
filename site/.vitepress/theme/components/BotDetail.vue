@@ -17,6 +17,7 @@ import { heatState, loadHeat } from '../heat'
 import { ACCOUNT_PERMISSIONS, SELF_RUNNING_PERMISSION, SEND_PERMISSION } from '../../../../scripts/lib/bot-summary.mjs'
 // 读屏和替代文字里怎么称呼它：有中文叫法用中文叫法。
 import { displayName } from '../../../../scripts/lib/bot-name.mjs'
+import { trialPrompt } from '../../meta.mjs'
 import BzIcon from './BzIcon.vue'
 import ExternalHint from './ExternalHint.vue'
 import AuthorAvatar from './AuthorAvatar.vue'
@@ -42,7 +43,8 @@ const text = (value) => typeof value === 'string' && value ? value : ''
 const about = computed(() => props.bot.about && typeof props.bot.about === 'object' ? props.bot.about : {})
 const intro = computed(() => text(about.value.intro))
 const does = computed(() => list(about.value.does))
-const starters = computed(() => [text(about.value.trial), ...list(about.value.starters)].filter(Boolean))
+const trial = computed(() => text(about.value.trial))
+const starters = computed(() => [trial.value, ...list(about.value.starters)].filter(Boolean))
 const routines = computed(() => list(about.value.routines).filter((item) => item && (item.what || item.when)))
 const prerequisites = computed(() => list(props.bot.prerequisites))
 const permissions = computed(() => list(props.bot.permissions))
@@ -187,7 +189,7 @@ onBeforeUnmount(() => watcher?.disconnect())
 
         <section v-if="starters.length" data-testid="section-starters">
           <h2>开场白</h2>
-          <DetailStarters :slug="bot.slug" :lines="starters" />
+          <DetailStarters :slug="bot.slug" :lines="starters" :first-copy="trial && trialPrompt(trial, bot)" />
         </section>
 
         <!-- 截图可选（DECISIONS 第 43 条）：投稿不收截图，只有仓库里放了截图的 Bot 才显示这一区。 -->

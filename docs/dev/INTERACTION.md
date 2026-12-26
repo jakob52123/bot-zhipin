@@ -417,7 +417,7 @@ VitePress 默认顶栏（`.VPNavBar`）换肤，不另写导航组件，汉堡�
 
 列表卡、主推卡、详情页、小队页的导入都走 `BotActions.vue`，行为只有一种：
 
-- 点「导入」或「一键导入」：先复制试跑句（没写就用第一条开场白），桌面端用隐藏 iframe 唤起 Grok Bot，手机开 x.ai 模板页。3 秒内窗口没有失焦，按钮旁给出下载入口。按住 ⌘ / Ctrl / Shift 或中键，照旧新标签打开模板页。复制成功后按钮短暂显示「已复制」。
+- 点「导入」或「一键导入」：先复制试跑句（没写就用第一条开场白；会定时运行的 Bot，复制出去的比页面上多一句说给 Bot 听的话，页面不显示，见决策 89），桌面端用隐藏 iframe 唤起 Grok Bot，手机开 x.ai 模板页。3 秒内窗口没有失焦，按钮旁给出下载入口。按住 ⌘ / Ctrl / Shift 或中键，照旧新标签打开模板页。复制成功后按钮短暂显示「已复制」。
 - 读屏在导入按钮上多一句「（打开 Grok Bot）」；小队页还带上这个成员的名字。主推卡的埋点来源是 `featured`，列表卡是 `card`，详情页是 `detail`，小队阵容是 `squad_lineup`，小队步骤是 `squad_setup`。
 - 「复制安装提示词」复制的内容按仓库里真实存在的文件生成（`meta.mjs` 的 `installPrompt`）：没有技能就不提 `SKILL.md`，没有 `routines.md` 就完全不提它；有日程文件时写明定时任务先建好但不开。网页、`catalog.json`、`/data/bots/<slug>.json` 用同一条。复制成功后按钮约 8 秒显示该发给谁，下面露出下载入口（§3.2、决策 88）。主推卡和小队页平时不露出这颗按钮。
 - `bot.yaml` 写了 `templateUnavailable: true` 的 Grok Bot：四处都没有导入，状态文字是「模板暂不可用」（`data-testid="template-unavailable"`）。仓库里有文件的，把「复制安装提示词」升成主按钮，样式和 OpenBot 相同。不另加解释句。机读数据里 `templateUrl` 为 null，原地址在 `originalTemplateUrl`。页面上不出现空链接。

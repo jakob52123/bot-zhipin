@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, ref } from 'vue'
 import { previewMode } from '../submit/preview-mode'
 const preview = inject(previewMode, false)
-import { installPrompt, SQUAD_COPY } from '../../meta.mjs'
+import { installPrompt, SQUAD_COPY, trialPrompt } from '../../meta.mjs'
 import { OPENBOT } from '../../../../scripts/lib/platform.mjs'
 import { track } from '../track'
 import { reportClick } from '../heat'
@@ -21,7 +21,7 @@ import BzIcon from './BzIcon.vue'
 const props = defineProps<{
   bot: {
     slug: string; templateUrl: string | null; originalTemplateUrl?: string | null; external?: boolean; platform?: string; repoFiles?: boolean
-    skills?: unknown[]; hasRoutines?: boolean
+    skills?: unknown[]; hasRoutines?: boolean; selfRunning?: boolean
     trial?: string | null; about?: { trial?: string | null; starters?: string[] } | null
   }
   compact?: boolean
@@ -130,7 +130,7 @@ async function importBot(event: MouseEvent) {
   const direct = !mod && Boolean(appUrl.value) && !isTouch()
   if (direct) event.preventDefault()
   // 先复制再唤起：浏览器弹「打开 Grok Bot？」以后页面失焦，剪贴板就写不进去了。
-  const result = mod ? undefined : !trial.value ? 'none' : await writeClipboard(trial.value) ? 'copied' : 'failed'
+  const result = mod ? undefined : !trial.value ? 'none' : await writeClipboard(trialPrompt(trial.value, props.bot)) ? 'copied' : 'failed'
   track('bot_import', { from: from.value, ...(props.squad ? { squad: props.squad } : {}), direct, ...(mod ? {} : { trial: result }), mod }, { slug: props.bot.slug })
   if (mod) { emit('opened'); return }
   if (result === 'copied') {

@@ -10,7 +10,8 @@ import BzIcon from './BzIcon.vue'
 
 // 开场白：导入后可以直接发给 Bot 的第一句话。每条是一个聊天气泡样子的按钮，点一下复制，
 // 图标换成对勾、旁边出现「已复制」，1.8 秒后恢复；Bot 眨一下眼。投稿预览里不可点。
-const props = defineProps<{ slug: string; lines: string[] }>()
+// firstCopy：第一条是试跑句时，复制出去的那份（可能比显示的多一句说给 Bot 听的话）。
+const props = defineProps<{ slug: string; lines: string[]; firstCopy?: string }>()
 const preview = inject(previewMode, false)
 const play = useBotAction()
 const copied = ref(-1)
@@ -20,7 +21,7 @@ async function copy(index: number, text: string, event: MouseEvent) {
   if (preview) return
   reportClick(props.slug, 'starter')
   const button = event.currentTarget as HTMLElement
-  const ok = await writeClipboard(text)
+  const ok = await writeClipboard((index === 0 && props.firstCopy) || text)
   track('bot_copy_starter', { index, ok }, { slug: props.slug })
   if (!ok) {
     // 两条路都不通：把这句话选中，按 ⌘C / Ctrl+C 就能带走。

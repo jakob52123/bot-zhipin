@@ -21,7 +21,7 @@ const props = defineProps<{
     slug: string; name: string; nameZh?: string | null; tagline: string; avatar: string | null; category: string; quotaCost: string; permissions: string[]
     templateUrl: string | null; originalTemplateUrl?: string | null; detailUrl: string; author: { name: string; github?: string | null; link: string | null; page: string | null }; external?: boolean; official?: boolean
     platform?: string; repoFiles?: boolean; wear?: string | null
-    skills?: unknown[]; hasRoutines?: boolean; trial?: string | null; about?: { trial?: string | null; starters?: string[] } | null
+    skills?: unknown[]; hasRoutines?: boolean; selfRunning?: boolean; trial?: string | null; about?: { trial?: string | null; starters?: string[] } | null
   }
 }>()
 const portrait = provideBotAction()
