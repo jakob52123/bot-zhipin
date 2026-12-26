@@ -23,10 +23,10 @@ description: 第一次在这台 Mac 上下载、配置、检查并试跑开源�
 ## 3. 配置
 
 - 根目录已经有 `配置.json` 就跳过这一步，告诉我在用哪份配置。
-- 没有：参考 `配置.example.json` 问我，一次只问一两个，用提问工具给选项，把默认值放第一个。要问的是：驱动 AI、发哪些平台、成片时长、封面怎么做、代理。其他用默认值。
-- 「驱动AI」：后台干活用的命令行 AI，能选 Codex、Claude Code、Cursor CLI、Pi、Grok CLI、GitHub Copilot、Antigravity，要另外装好、登录。推荐 Codex 或 Claude Code，这两个在后台跑时有权限范围；我选其他几个，先告诉我它们会跳过批准直接执行命令。
+- 没有：参考 `配置.example.json` 问我，一次只问一两个，用提问工具给选项，把默认值放第一个（驱动 AI 把 Claude Code 放第一个）。要问的是：驱动 AI、发哪些平台、成片时长、封面怎么做、代理。其他用默认值。
+- 「驱动AI」：后台干活用的命令行 AI，能选 Codex、Claude Code、Cursor CLI、Pi、Grok CLI、GitHub Copilot、Antigravity，要另外装好、登录。推荐 Claude Code，项目给它配好了放行清单，会扣积分的 ChatCut 工具也禁了。Codex 也能用，但它在后台跑不了项目的生图命令，得自己绕路，接 ChatCut 还要多补两行（见第 4 步）。我选其他几个，先告诉我它们会跳过批准直接执行命令。封面默认用 Codex 生图，选了 Claude Code 也要装好、登录 Codex。
 - 「驱动命令」保持 `python3 框架/sop.py run-ai {prompt}`。
-- 「生图方式」：默认 `Codex`，花我 ChatGPT 的额度。我不想用就写成 `模板`，封面改用 `covers fallback` 拼图；不改这一项，模板封面到发布时会被拦下。
+- 「生图方式」：默认 `Codex`，花我 ChatGPT 的额度。我不想用就写成 `模板`，并新建 `标准/学习/我的偏好.md`，写上「封面不用 AI 生图，竖版、横版都直接用 `covers fallback` 拼图」。只改配置不够，AI 照样会去生图。这句要写在单独一行的 `<!-- 以下是你自己写的偏好:工作台不会覆盖,AI 会一起读 -->` 下面，不然工作台整理时会冲掉。
 - 「代理」：先查这台电脑上网走不走代理（`scutil --proxy`、终端里的 `HTTPS_PROXY`），把查到的地址当一个选项给我。后台定时任务不会自己带上终端里的代理。
 - 「发布自动重试」写成 `false`（示例里是 `true`）。「自动执行」「工作台局域网」和「AI代审」的四个开关保持 `false`。这几项不用问，最后告诉我就行。
 - 问完生成 `配置.json`，告诉我哪些是我确认的、哪些用了默认值。
@@ -35,6 +35,9 @@ description: 第一次在这台 Mac 上下载、配置、检查并试跑开源�
 
 - 驱动选了 Claude Code：先运行 `claude mcp add -s user chatcut_desktop -e CHATCUT_MCP_CLIENT=claude_code -- "$HOME/Library/Application Support/ChatCut/chatcut-mcp"` 接好 ChatCut。项目自带的命令会把客户端名写成 `claude`，而作者的说明要求是 `claude_code`，名字不对 ChatCut 会断开。要先打开过一次 ChatCut 并登录，才有这个程序。
 - 运行 `python3 框架/sop.py check --fix`。它会建好文件夹，并在我选的那个 AI 的全局配置里加一条 ChatCut 接入，跑之前先告诉我。
+- 驱动选了 Codex：`check --fix` 只接上 ChatCut，没有禁掉会扣积分的工具（Claude Code 那边项目自己禁了）；我的 Codex 配置里要是写了 `approval_policy = "never"`，后台剪辑还会直接被拒。所以接好后再补两行，先告诉我「以后我自己用 Codex 也只能调这份清单里的 ChatCut 工具」，我同意了再改。改 `~/.codex/config.toml`，加在 `[mcp_servers.chatcut_desktop]` 下面、`[mcp_servers.chatcut_desktop.env]` 之前，其他内容不动：
+  - `default_tools_approval_mode = "approve"`
+  - `enabled_tools = [...]`：填项目 `.claude/settings.json` 的 `allow` 里所有 `mcp__chatcut_desktop__` 开头的工具名，去掉这个前缀，不要自己往里加。
 - 标 AI 能处理的缺失项（uv、ffmpeg、本机转写工具等）你直接装，装完再查一次。
 - 提示数据库没建好：运行 `python3 框架/sop.py init`。已经有数据库时它不会覆盖。
 - 要我动手的（安装或登录 ChatCut、登录 AI 账号）：一句大白话告诉我做什么，等我说好了再查。ChatCut 要 0.12.14 以上。
