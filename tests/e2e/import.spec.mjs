@@ -5,7 +5,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
-import { installPrompt } from '../../site/.vitepress/meta.mjs'
+import { installPrompt, trialPrompt } from '../../site/.vitepress/meta.mjs'
 
 const reviewer = 'demo-prd-reviewer'
 const liveFeatured = 'demo-external'
@@ -142,7 +142,7 @@ test('手机上小队导入打开模板页', async ({ browser, baseURL }) => {
   await context.close()
 })
 
-test('模板暂不可用的小队成员：两处都不出现导入，可复制安装提示词，仍能自己打勾', async ({ browser }) => {
+test('临时货架：不可用的小队成员没有导入；说给 Bot 听的话只在复制时带上，页面不显示', async ({ browser }) => {
   test.setTimeout(180_000)
   const temp = await mkdtemp(join(tmpdir(), 'squad-unavailable-'))
   const data = (path) => join(temp, 'data', path)
@@ -156,6 +156,8 @@ test('模板暂不可用的小队成员：两处都不出现导入，可复制�
     optional: true
 flow:`,
   ))
+  const plain = '把下面这份示例聊天整理成周报。'
+  await writeFile(data(`bots/${weekly}/bot.yaml`), `${await readFile(data(`bots/${weekly}/bot.yaml`), 'utf8')}\nabout:\n  trial: ${plain}\n  starters:\n    - 以后每周五下午发我一份周报\n`)
   const env = { ...process.env, BOTS_DIR: data('bots'), PROMPTS_DIR: 'prompts', SKILLS_DIR: 'skills' }
   const dist = join(temp, 'dist')
   const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2', txt: 'text/plain', md: 'text/markdown', xml: 'application/xml' }
@@ -196,6 +198,29 @@ flow:`,
     await check.click()
     await expect(check).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('setup-progress')).toHaveText('必选已导入 0 / 2 · 可选 1 / 2')
+
+    // 会定时运行的 Bot：页面上只有原文，复制出去的前面多一句说给 Bot 听的话；普通开场白照抄原文。
+    await mockImport(page)
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText())
+    const sent = trialPrompt(plain, { selfRunning: true })
+    expect(sent).not.toBe(plain)
+    for (const [url, button] of [
+      ['/', () => card(page, weekly).getByTestId('btn-import')],
+      [`/squads/${squad}`, () => member(page, weekly).getByTestId('member-import')],
+      [`/bots/${weekly}`, () => page.getByTestId('btn-import')],
+    ]) {
+      await open(page, url)
+      await page.evaluate(() => navigator.clipboard.writeText(''))
+      await button().click()
+      await expect.poll(clipboard).toBe(sent)
+      await expect(page.locator('body')).not.toContainText('例行任务一个都别建')
+    }
+    const lines = page.getByTestId('starter')
+    await expect(lines.nth(0)).toContainText(plain)
+    await lines.nth(0).click()
+    await expect.poll(clipboard).toBe(sent)
+    await lines.nth(1).click()
+    await expect.poll(clipboard).toBe('以后每周五下午发我一份周报')
     await context.close()
   } finally {
     await new Promise((done) => { server?.close(done) ?? done(); server?.closeAllConnections() })

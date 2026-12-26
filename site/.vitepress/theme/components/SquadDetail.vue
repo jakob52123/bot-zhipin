@@ -37,7 +37,7 @@ interface Member extends PortraitMember {
   title: string | null; does: string | null; lead: boolean; optional: boolean
   /** 自建岗位没有详情页和模板链接，OpenBot 岗位另有示例模型。 */
   slug?: string; detailUrl: string | null; templateUrl: string | null; originalTemplateUrl?: string | null
-  engine?: string | null; quotaCost: string; platform?: string; repoFiles?: boolean; skills?: unknown[]; hasRoutines?: boolean
+  engine?: string | null; quotaCost: string; platform?: string; repoFiles?: boolean; skills?: unknown[]; hasRoutines?: boolean; selfRunning?: boolean
   trial?: string | null; external?: boolean
 }
 interface Squad {

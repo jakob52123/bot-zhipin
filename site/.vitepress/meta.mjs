@@ -144,6 +144,14 @@ export function installPrompt(slug, platform = 'Grok Bot', { skills = [], hasRou
   ]).join('\n')
 }
 
+/**
+ * 复制出去的试跑句。带定时任务的 Bot 装好后会先弹「允许保存例行任务吗？」，不点就不回答，所以前面多带一句。
+ * 这句是说给 Bot 听的，只在复制时带上，页面上不显示（决策 89）。要拦的是「建」，写「先别开」拦不住（12-26 实测）。
+ */
+export const trialPrompt = (trial, { selfRunning = false } = {}) => trial && selfRunning
+  ? `先跳过所有设置，例行任务一个都别建，关着的也别建，直接做下面这件事。\n\n${trial}`
+  : trial
+
 /** 没写 pitch 的 Bot，悬停时从这里随机挑一句。都是本站自己写的。 */
 export const DEFAULT_PITCHES = [
   '挑我吧，上岗不用培训。',
