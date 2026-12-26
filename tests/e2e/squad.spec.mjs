@@ -13,10 +13,29 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
 /** 页面上正在跑的 CSS 动画数（过渡不算）。 */
 const running = (page) => page.evaluate(() => document.getAnimations().filter((item) => item instanceof CSSAnimation && item.playState === 'running').length)
 
-test.beforeEach(async ({ context, page }) => {
+const progress0 = '必选已导入 0 / 2 · 可选 0 / 1'
+const ready = (page) => page.waitForFunction(() => document.querySelector('#app')?.__vue_app__)
+async function mockImport(page) {
+  await page.addInitScript(() => {
+    const append = Element.prototype.append
+    Element.prototype.append = function (...nodes) {
+      for (const node of nodes) {
+        if (node instanceof HTMLIFrameElement && String(node.src).startsWith('grokbot:')) {
+          node.dataset.launch = node.src
+          node.src = 'about:blank'
+        }
+      }
+      return append.apply(this, nodes)
+    }
+  })
+}
+
+test.beforeEach(async ({ context, page, baseURL }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
   await context.route('https://x.ai/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>模拟导入页面</p>' }))
   await page.route('**/api/stats', (route) => route.fulfill({ json: { ok: true, heat: {}, byKind: {}, squads: {} } }))
   await page.route('**/api/click', (route) => route.fulfill({ json: { ok: true, counted: true, heat: route.request().postDataJSON().kind === 'kickoff' ? 0 : 1 } }))
+  await mockImport(page)
 })
 
 test.describe('首页的小队区块', () => {
@@ -202,7 +221,9 @@ test.describe('小队详情页', () => {
     await expect(steps).toHaveCount(5)
     expect(await steps.evaluateAll((nodes) => nodes.map((node) => node.dataset.step))).toEqual(['import', 'setup', 'setup', 'kickoff', 'tryout'])
     await expect(steps.locator('.step-no')).toHaveText(['1', '2', '3', '4', '5'])
-    await expect(page.getByTestId('setup-progress')).toHaveText('已导入 0 / 3')
+    await expect(page.getByTestId('setup-progress')).toHaveText(progress0)
+    await expect(page.locator(`[data-testid="setup-member"][data-slug="${external}"]`).getByTestId('setup-optional')).toHaveText(SQUAD_COPY.optional)
+    await expect(page.locator('.progress-track > i.opt')).toHaveCount(1)
     await expect(steps.nth(1).locator('.step-title')).toHaveText('放进同一个分区')
     await expect(page.getByTestId('squad-kickoff').locator('.message-text')).toHaveText(kickoff)
     await expect(page.getByTestId('squad-kickoff').locator('.message-to')).toContainText('示例·PRD 评审员')
@@ -217,34 +238,45 @@ test.describe('小队详情页', () => {
     expect(errors).toEqual([])
   })
 
-  test('导入一个成员：照常上报、打开模板页、进度加一，刷新后还记得；打勾可以自己取消', async ({ page, context }) => {
+  test('导入一个成员：照常上报、复制试跑句并唤起 App；进度只认自己打的勾，刷新后还记得', async ({ page }) => {
     const clicks = []
     await page.route('**/api/click', (route) => {
       clicks.push(route.request().postDataJSON())
       return route.fulfill({ json: { ok: true, counted: true, heat: 1 } })
     })
     await page.goto(`/squads/${squad}`)
-    const [popup] = await Promise.all([context.waitForEvent('page'), member(page, weekly).getByTestId('member-import').click()])
-    await expect(popup).toHaveURL(`https://x.ai/bot/${weekly}-000`)
-    await popup.close()
-    expect(clicks).toContainEqual({ slug: weekly, kind: 'import' })
-    await expect(page.getByTestId('setup-progress')).toHaveText('已导入 1 / 3')
-    await expect(member(page, weekly).getByTestId('member-import')).toHaveAttribute('data-done', 'true')
-    await expect(member(page, weekly).getByTestId('member-import').locator('svg')).toHaveAttribute('data-icon', 'check')
-    const check = page.locator(`[data-testid="setup-member"][data-slug="${weekly}"]`).getByTestId('member-check')
+    await ready(page)
+    await member(page, lead).getByTestId('member-import').click()
+    expect(clicks).toContainEqual({ slug: lead, kind: 'import' })
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('帮我评审这份 PRD：（贴正文或文档链接）')
+    await expect(page.locator('body > iframe[data-launch^="grokbot://app/v1/bot-template?id="]')).toHaveCount(1)
+    await expect(member(page, lead).getByTestId('member-import')).toContainText('已复制')
+    // 点导入不算已导入：没唤起成功之前也不记已打开。
+    await expect(page.getByTestId('setup-progress')).toHaveText(progress0)
+    await expect(member(page, lead).getByTestId('member-import')).toHaveAttribute('data-done', 'false')
+    const check = page.locator(`[data-testid="setup-member"][data-slug="${lead}"]`).getByTestId('member-check')
+    await expect(check).toHaveAttribute('aria-pressed', 'false')
+
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await expect(page.locator(`[data-testid="setup-member"][data-slug="${lead}"]`)).toHaveClass(/is-opened/)
+    await expect(check).toHaveCSS('border-top-style', 'dashed')
+    await expect(page.getByTestId('setup-progress')).toHaveText(progress0)
+
+    await check.click()
+    await expect(page.getByTestId('setup-progress')).toHaveText('必选已导入 1 / 2 · 可选 0 / 1')
+    await expect(member(page, lead).getByTestId('member-import')).toHaveAttribute('data-done', 'true')
+    await expect(member(page, lead).getByTestId('member-import').locator('svg')).toHaveAttribute('data-icon', 'check')
     await expect(check).toHaveAttribute('aria-pressed', 'true')
-    expect(await page.evaluate((key) => localStorage.getItem(key), `bz-squad-${squad}`)).toBe(JSON.stringify([weekly]))
+    expect(JSON.parse(await page.evaluate((key) => localStorage.getItem(key), `bz-squad-${squad}`))).toEqual({ confirmed: [lead], opened: [lead] })
 
     await page.reload()
-    await expect(page.getByTestId('setup-progress')).toHaveText('已导入 1 / 3')
+    await ready(page)
+    await expect(page.getByTestId('setup-progress')).toHaveText('必选已导入 1 / 2 · 可选 0 / 1')
     await expect(check).toHaveAttribute('aria-pressed', 'true')
 
-    // 步骤里的「导入」同样算数；全部导完，第一步的编号变成对勾。
-    for (const slug of [lead, external]) {
-      const [tab] = await Promise.all([context.waitForEvent('page'), page.locator(`[data-testid="setup-member"][data-slug="${slug}"]`).getByTestId('setup-import').click()])
-      await tab.close()
-    }
-    await expect(page.getByTestId('setup-progress')).toHaveText('已导入 3 / 3')
+    // 步骤里自己打勾同样算数；必选的都勾上，第一步的编号变成对勾。可选的不勾也算完成。
+    await page.locator(`[data-testid="setup-member"][data-slug="${weekly}"]`).getByTestId('member-check').click()
+    await expect(page.getByTestId('setup-progress')).toHaveText('必选已导入 2 / 2 · 可选 0 / 1')
     await expect(page.locator('.setup-step').first()).toHaveClass(/is-complete/)
     await expect(page.locator('.setup-step').first().locator('.step-no svg')).toHaveAttribute('data-icon', 'check')
 
@@ -253,8 +285,23 @@ test.describe('小队详情页', () => {
     await expect(check).toBeFocused()
     await page.keyboard.press('Space')
     await expect(check).toHaveAttribute('aria-pressed', 'false')
-    await expect(page.getByTestId('setup-progress')).toHaveText('已导入 2 / 3')
+    await expect(page.getByTestId('setup-progress')).toHaveText('必选已导入 1 / 2 · 可选 0 / 1')
     await expect(page.locator('.setup-step').first()).not.toHaveClass(/is-complete/)
+    await expect(member(page, lead).getByTestId('member-import')).toHaveAttribute('data-done', 'false')
+  })
+
+  test('旧数据降级：以前点过导入的只算已打开，刷新后圆圈是虚线', async ({ page }) => {
+    await page.goto(`/squads/${squad}`)
+    await ready(page)
+    await page.evaluate(([key, slug]) => localStorage.setItem(key, JSON.stringify([slug])), [`bz-squad-${squad}`, weekly])
+    await page.reload()
+    await ready(page)
+    await expect(page.getByTestId('setup-progress')).toHaveText(progress0)
+    const item = page.locator(`[data-testid="setup-member"][data-slug="${weekly}"]`)
+    await expect(item).toHaveClass(/is-opened/)
+    await expect(item.getByTestId('member-check')).toHaveAttribute('aria-pressed', 'false')
+    await expect(item.getByTestId('member-check')).toHaveCSS('border-top-style', 'dashed')
+    await expect(member(page, weekly).getByTestId('member-import')).toHaveAttribute('data-done', 'false')
   })
 
   test('「开始组队」滚到组队步骤；口令一键复制，反馈「已复制」', async ({ page, context, baseURL }) => {

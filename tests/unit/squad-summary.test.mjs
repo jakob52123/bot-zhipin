@@ -9,7 +9,7 @@ import { loadAllSquads } from '../../scripts/lib/load-squads.mjs'
 import { loadCuration } from '../../scripts/lib/load-curation.mjs'
 import { buildSquadModel } from '../../scripts/lib/squad-model.mjs'
 import { summarizeSquad } from '../../scripts/lib/squad-summary.mjs'
-import { shelfData, shelfWatch, listSummaries, readBots, readSquads, readCuration } from '../../site/.vitepress/data/bots.mjs'
+import { shelfData, shelfWatch, listSummaries, listSquads, readBots, readSquads, readCuration } from '../../site/.vitepress/data/bots.mjs'
 import { syncAssets } from '../../scripts/sync-assets.mjs'
 import { OPENBOT } from '../../scripts/lib/platform.mjs'
 const teamPrompt = `请为我建一支「开发专业团队」。OpenBot 和 Grok Bot 都照这段话建，两边做法不同的地方分开写了，照你所在的那一边做。先检查已有的 Bot、频道或群和可用模型。遇到同名的 Bot、频道或群，先问我如何处理，保留原有配置。示例模型不可用时，从我已有的模型里选适合该岗位的，告诉我实际用了哪个。不要替我购买服务。
@@ -40,13 +40,14 @@ const enums = loadEnums()
 const bot = (slug, extra = {}) => ({
   slug, name: `名字-${slug}`, nameZh: null, tagline: `介绍-${slug}`, category: '产品', detailUrl: `/bots/${slug}`, templateUrl: `https://x.ai/bot/${slug}`,
   quotaCost: '低', permissions: [], prerequisites: ['无'], wear: null, avatar: null, needsAccount: false, selfRunning: false,
+  platform: 'Grok Bot', repoFiles: true, skills: [], hasRoutines: false, external: false, originalTemplateUrl: null,
   // 下面这些不该被带进成员里。
-  author: { name: '作者' }, addedAt: '2026-11-01', about: null, pitches: [], screenshots: [], skills: [],
+  author: { name: '作者' }, addedAt: '2026-11-01', about: null, pitches: [], screenshots: [],
   ...extra,
 })
 const shelf = () => new Map([
-  bot('lead-bot', { nameZh: '带队的', quotaCost: '中', permissions: ['联网', '云电脑文件'], prerequisites: ['一个飞书账号', '无'], avatar: '/bot-assets/lead-bot/avatar.png' }),
-  bot('second-bot', { quotaCost: '高', permissions: ['定时自动运行', '联网', '外部账号'], prerequisites: ['一份名单'], needsAccount: true, selfRunning: true, category: '市场' }),
+  bot('lead-bot', { nameZh: '带队的', quotaCost: '中', permissions: ['联网', '云电脑文件'], prerequisites: ['一个飞书账号', '无'], avatar: '/bot-assets/lead-bot/avatar.png', about: { trial: '帮我评审这份 PRD', starters: ['另一句'] }, skills: [{ name: 'review' }], hasRoutines: true }),
+  bot('second-bot', { quotaCost: '高', permissions: ['定时自动运行', '联网', '外部账号'], prerequisites: ['一份名单'], needsAccount: true, selfRunning: true, category: '市场', about: { starters: ['整理本周周报'] } }),
   bot('third-bot'),
   bot('unused-bot', { quotaCost: '高', permissions: ['代我发消息'] }),
 ].map((item) => [item.slug, item]))
@@ -84,17 +85,25 @@ describe('小队摘要', () => {
     expect(summary((d) => { d.author = { name: '作者', url: 'https://example.com' } }).author).toEqual({ name: '作者', github: null, url: 'https://example.com', link: 'https://example.com', page: null })
     expect(summary((d) => { d.author = { name: '作者' } }).author.link).toBe(null)
   })
-  it('成员并入对应 Bot 摘要的 12 个字段（含中文叫法），不多带别的', () => {
+  it('成员并入对应 Bot 摘要的字段（含中文叫法和导入要用的），不多带别的', () => {
     const [lead, second, third] = summary().members
     expect(lead).toEqual({
-      bot: 'lead-bot', title: '队长', does: '把活分给两位帮手', lead: true, optional: false,
-      name: '名字-lead-bot', nameZh: '带队的', tagline: '介绍-lead-bot', category: '产品', detailUrl: '/bots/lead-bot', templateUrl: 'https://x.ai/bot/lead-bot', wear: null,
+      bot: 'lead-bot', slug: 'lead-bot', title: '队长', does: '把活分给两位帮手', lead: true, optional: false,
+      name: '名字-lead-bot', nameZh: '带队的', tagline: '介绍-lead-bot', category: '产品', detailUrl: '/bots/lead-bot', templateUrl: 'https://x.ai/bot/lead-bot', originalTemplateUrl: null, wear: null,
       quotaCost: '中', permissions: ['联网', '云电脑文件'], prerequisites: ['一个飞书账号', '无'], avatar: '/bot-assets/lead-bot/avatar.png',
-      needsAccount: false, selfRunning: false,
+      needsAccount: false, selfRunning: false, platform: 'Grok Bot', repoFiles: true, skills: [{ name: 'review' }], hasRoutines: true, external: false,
+      trial: '帮我评审这份 PRD',
     })
-    expect(second).toMatchObject({ bot: 'second-bot', nameZh: null, lead: false, optional: false, category: '市场', quotaCost: '高', needsAccount: true, selfRunning: true })
-    expect(third).toMatchObject({ bot: 'third-bot', title: '替补', lead: false, optional: true })
-    for (const member of [lead, second, third]) expect(Object.keys(member)).toHaveLength(18)
+    expect(second).toMatchObject({ bot: 'second-bot', slug: 'second-bot', nameZh: null, lead: false, optional: false, category: '市场', quotaCost: '高', needsAccount: true, selfRunning: true, trial: '整理本周周报' })
+    expect(third).toMatchObject({ bot: 'third-bot', title: '替补', lead: false, optional: true, trial: null })
+    for (const member of [lead, second, third]) expect(Object.keys(member)).toHaveLength(26)
+    expect(lead).not.toHaveProperty('about')
+    expect(lead).not.toHaveProperty('author')
+  })
+  it('模板暂不可用的成员带上 originalTemplateUrl，templateUrl 是 null', () => {
+    const bots = shelf()
+    bots.set('lead-bot', { ...bots.get('lead-bot'), templateUrl: null, originalTemplateUrl: 'https://x.ai/bot/lead-bot' })
+    expect(summary(() => {}, bots).members[0]).toMatchObject({ templateUrl: null, originalTemplateUrl: 'https://x.ai/bot/lead-bot', repoFiles: true, trial: '帮我评审这份 PRD' })
   })
   it('leader 是队长的 slug；没有队长是 null', () => {
     expect(summary().leader).toBe('lead-bot')
@@ -218,9 +227,12 @@ describe('网站数据：bots、squads、curation 三份对得上', () => {
         }
         const source = by.get(member.bot)
         expect(source, `${squad.slug} 的成员 ${member.bot}`).toBeDefined()
-        for (const field of ['name', 'tagline', 'category', 'detailUrl', 'templateUrl', 'wear', 'quotaCost', 'permissions', 'prerequisites', 'avatar', 'needsAccount', 'selfRunning']) {
+        for (const field of ['name', 'tagline', 'category', 'detailUrl', 'templateUrl', 'wear', 'quotaCost', 'permissions', 'prerequisites', 'avatar', 'needsAccount', 'selfRunning', 'platform', 'repoFiles', 'skills', 'hasRoutines', 'external']) {
           expect(member[field], `${member.bot}.${field}`).toEqual(source[field])
         }
+        expect(member.slug).toBe(member.bot)
+        expect(member.originalTemplateUrl).toBe(source.originalTemplateUrl ?? null)
+        expect(member.trial).toBe(source.about?.trial || source.about?.starters?.[0] || null)
         // 反过来：成员 Bot 的摘要上也挂着这支队。
         expect(source.squads).toContainEqual({ slug: squad.slug, name: squad.name, title: member.title, lead: member.lead, detailUrl: squad.detailUrl })
       }
@@ -336,11 +348,22 @@ describe('网站数据：bots、squads、curation 三份对得上', () => {
     expect(list).toEqual(listSummaries())
     for (const bot of list) expect(bot).not.toHaveProperty('about')
     expect(data.bots.some((bot) => bot.about !== null)).toBe(true)
-    expect(squads.default.load()).toEqual(data.squads)
+    expect(squads.default.load()).toEqual(listSquads())
+    expect(squads.default.load()).toEqual(data.squads.map((squad) => ({
+      ...squad,
+      members: squad.members.map(({ trial, skills, originalTemplateUrl, repoFiles, hasRoutines, external, templateUrl, platform, ...member }) => member),
+    })))
+    for (const squad of squads.default.load()) for (const member of squad.members) {
+      expect(member).not.toHaveProperty('skills')
+      expect(member).not.toHaveProperty('trial')
+    }
     expect(curation.default.load()).toEqual(data.curation)
     const routes = paths.default.paths()
     expect(routes.map((route) => route.params.slug)).toEqual(data.squads.map((squad) => squad.slug))
     expect(routes[0].params.squad).toEqual(data.squads[0])
+    const grok = routes.find((route) => route.params.squad.members.some((member) => !member.custom))
+    expect(grok.params.squad.members[0]).toHaveProperty('trial')
+    expect(grok.params.squad.members[0]).toHaveProperty('skills')
     expect(Object.keys(routes[0].params.copy)).toEqual(['permissions', 'quota'])
     const watch = shelfWatch()
     expect(watch).toEqual([join(ROOT, 'bots/**/*'), join(ROOT, 'squads/**/*'), join(ROOT, 'curation/shelf.yaml')])

@@ -234,11 +234,12 @@ test.describe('小队页', () => {
 
   test('阵容和导入清单：中文叫法 + 原名；清单、读屏文本只用中文叫法', async ({ page }) => {
     await page.goto('/squads/demo-squad')
+    await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__)
     const row = member(page, external)
     await expect(row.getByTestId('member-link')).toHaveText(both)
     await expect(row.locator('.bz-name')).toHaveAttribute('title', original)
     expect(await px(row.locator('.bz-name-orig'), 'fontSize')).toBe(13)
-    await expect(row.getByTestId('member-import')).toContainText(`${zh}（在新标签页打开）`)
+    await expect(row.getByTestId('member-import')).toContainText(`${zh}（打开 Grok Bot）`)
     await expect(member(page, reviewer).getByTestId('member-link')).toHaveText('示例·PRD 评审员')
     await expect(member(page, reviewer).locator('.bz-name')).toHaveCount(0)
 

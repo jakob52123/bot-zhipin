@@ -456,10 +456,12 @@ export function flowLayout(squad: { formation: string; members: readonly LineupM
   return chain(squad.members, steps, canvas)
 }
 
-/* ------------------------------------------------------- 已导入的成员（本机记住） */
+/* ------------------------------------------------------- 组队进度（本机记住） */
+// 页面看不到 App 里装没装成：点「导入」只记「已打开」，用户自己打勾才算「已导入」。
+// 新存法：{ confirmed, opened }。旧数据是字符串数组，只代表点过导入，读进来当「已打开」。
 
 export const squadStorageKey = (slug: string) => `bz-squad-${slug}`
-/** 读出来的东西只认「字符串数组」，并且只留这支队里真有的成员。 */
+/** 旧存法：读出来的东西只认「字符串数组」，并且只留这支队里真有的成员。 */
 export function parseImported(raw: string | null, members: readonly string[]): string[] {
   if (!raw) return []
   try {
@@ -467,4 +469,46 @@ export function parseImported(raw: string | null, members: readonly string[]): s
     if (!Array.isArray(value)) return []
     return members.filter((slug) => value.includes(slug))
   } catch { return [] }
+}
+
+export interface SquadProgress { confirmed: string[]; opened: string[] }
+export const emptyProgress = (): SquadProgress => ({ confirmed: [], opened: [] })
+const only = (value: unknown, members: readonly string[]) => Array.isArray(value) ? members.filter((slug) => value.includes(slug)) : []
+
+/** 读本机记录：新存法照读；旧数组全部当「已打开」；别的都当没有。按成员顺序，只留这支队里的。 */
+export function parseProgress(raw: string | null, members: readonly string[]): SquadProgress {
+  if (!raw) return emptyProgress()
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (Array.isArray(value)) return { confirmed: [], opened: only(value, members) }
+    if (!value || typeof value !== 'object') return emptyProgress()
+    const record = value as Record<string, unknown>
+    return { confirmed: only(record.confirmed, members), opened: only(record.opened, members) }
+  } catch { return emptyProgress() }
+}
+export const serializeProgress = (progress: SquadProgress) => JSON.stringify({ confirmed: progress.confirmed, opened: progress.opened })
+
+/** 导入真的打开了：只记「已打开」，不打勾。 */
+export function openMember(progress: SquadProgress, slug: string, members: readonly string[]): SquadProgress {
+  if (progress.opened.includes(slug) || !members.includes(slug)) return progress
+  return { confirmed: progress.confirmed, opened: members.filter((item) => item === slug || progress.opened.includes(item)) }
+}
+/** 用户自己打勾或取消：只改「已导入」；打开过的记录留着。 */
+export function confirmMember(progress: SquadProgress, slug: string, value: boolean, members: readonly string[]): SquadProgress {
+  if (!members.includes(slug) || progress.confirmed.includes(slug) === value) return progress
+  return { confirmed: members.filter((item) => item === slug ? value : progress.confirmed.includes(item)), opened: progress.opened }
+}
+
+/** 必选和可选分开数；必选的都勾上才算第一步完成。队长即使标了可选也算必选。 */
+export function progressCount(members: readonly { bot: string; optional?: boolean; lead?: boolean }[], progress: SquadProgress) {
+  const need = members.filter((member) => member.optional !== true || member.lead === true)
+  const extra = members.filter((member) => !need.includes(member))
+  const done = (list: typeof members) => list.filter((member) => progress.confirmed.includes(member.bot)).length
+  const required = { done: done(need), total: need.length }
+  return { required, optional: { done: done(extra), total: extra.length }, complete: required.total > 0 && required.done === required.total }
+}
+/** 没有可选成员就一个数；有就必选、可选各数各的。 */
+export function progressText(count: ReturnType<typeof progressCount>) {
+  if (!count.optional.total) return `已导入 ${count.required.done} / ${count.required.total}`
+  return `必选已导入 ${count.required.done} / ${count.required.total} · 可选 ${count.optional.done} / ${count.optional.total}`
 }

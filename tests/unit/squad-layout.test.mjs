@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flowLayout, lineup, parseImported, squadStorageKey, textWidth, FLOW_MIN_WIDTH } from '../../site/.vitepress/theme/squad'
+import { confirmMember, emptyProgress, flowLayout, lineup, openMember, parseImported, parseProgress, progressCount, progressText, serializeProgress, squadStorageKey, textWidth, FLOW_MIN_WIDTH } from '../../site/.vitepress/theme/squad'
 import { searchSquads } from '../../site/.vitepress/theme/search'
 
 const team = (count, lead = 0) => Array.from({ length: count }, (_, index) => ({ bot: `m${index}`, lead: index === lead }))
@@ -306,6 +306,34 @@ describe('已导入的成员', () => {
     const members = ['a', 'b', 'c']
     expect(parseImported('["c","a","x"]', members)).toEqual(['a', 'c'])
     for (const raw of [null, '', 'not json', '{"a":true}', '42', 'null']) expect(parseImported(raw, members)).toEqual([])
+  })
+})
+
+describe('组队进度', () => {
+  const members = ['a', 'b', 'c']
+  const team = [{ bot: 'a', lead: true }, { bot: 'b' }, { bot: 'c', optional: true }]
+  it('旧的字符串数组只代表点过导入，读进来当已打开，不当已导入', () => {
+    expect(parseProgress('["c","a","x"]', members)).toEqual({ confirmed: [], opened: ['a', 'c'] })
+  })
+  it('新存法照读；坏数据当没有；顺序跟着成员表', () => {
+    expect(parseProgress(serializeProgress({ confirmed: ['c', 'a'], opened: ['b', 'x'] }), members)).toEqual({ confirmed: ['a', 'c'], opened: ['b'] })
+    for (const raw of [null, '', 'not json', '42', 'null', '{"confirmed":true}']) expect(parseProgress(raw, members)).toEqual(emptyProgress())
+  })
+  it('打开不打勾，打勾不丢掉打开记录，取消只撤已导入', () => {
+    const opened = openMember(emptyProgress(), 'b', members)
+    expect(opened).toEqual({ confirmed: [], opened: ['b'] })
+    const confirmed = confirmMember(opened, 'b', true, members)
+    expect(confirmed).toEqual({ confirmed: ['b'], opened: ['b'] })
+    expect(confirmMember(confirmed, 'b', false, members)).toEqual({ confirmed: [], opened: ['b'] })
+    expect(openMember(opened, 'b', members)).toBe(opened)
+  })
+  it('必选和可选分开数；必选的都勾上就算完成，可选的勾不勾都行', () => {
+    expect(progressCount(team, emptyProgress())).toEqual({ required: { done: 0, total: 2 }, optional: { done: 0, total: 1 }, complete: false })
+    expect(progressCount(team, { confirmed: ['a'], opened: [] })).toMatchObject({ required: { done: 1, total: 2 }, complete: false })
+    expect(progressCount(team, { confirmed: ['a', 'b'], opened: [] })).toEqual({ required: { done: 2, total: 2 }, optional: { done: 0, total: 1 }, complete: true })
+    expect(progressCount(team, { confirmed: ['a', 'b', 'c'], opened: [] }).optional).toEqual({ done: 1, total: 1 })
+    expect(progressText(progressCount(team, { confirmed: ['a'], opened: [] }))).toBe('必选已导入 1 / 2 · 可选 0 / 1')
+    expect(progressText(progressCount([{ bot: 'a' }, { bot: 'b' }], { confirmed: ['a'], opened: [] }))).toBe('已导入 1 / 2')
   })
 })
 

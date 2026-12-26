@@ -65,6 +65,9 @@ img.bot-still { display: block; flex: none; border-radius: 50%; object-fit: cove
 /* 操作按钮（BotActions）：卡片和详情页共用 */
 .bot-actions { display: flex; flex-wrap: wrap; gap: var(--bz-sp-3); }
 .bz-btn.copied, .bz-btn.copied:hover { border-color: color-mix(in srgb, var(--bz-success) 55%, transparent); color: var(--bz-success); }
+/* 深色主题的主按钮是白底，「已复制」的绿字压深一档才看得清 */
+.dark .bz-btn.primary.copied { color: color-mix(in srgb, var(--bz-success) 40%, var(--bz-primary-fg)); }
+.action-prompt.copied { white-space: normal; text-wrap: balance; height: auto; min-height: 32px; line-height: 1.3; }
 .bot-actions-note { font-size: var(--bz-fs-sm); line-height: 1.5; color: var(--bz-text-3); }
 
 /* ---------- 3. 主推卡 ---------- */
@@ -87,6 +90,10 @@ img.bot-still { display: block; flex: none; border-radius: 50%; object-fit: cove
 .featured-card .bot-tagline { margin-top: var(--bz-sp-4); }
 .featured-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--bz-sp-3); margin-top: auto; padding-top: var(--bz-sp-5); }
 .featured-card .bot-actions { justify-content: flex-end; align-items: center; }
+/* 复制过安装提示词：按钮和下载入口各占一整行，文字变回去时也不再跳 */
+.featured-foot:has(.action-prompt ~ .get-app) { flex-wrap: wrap; }
+.featured-foot:has(.action-prompt ~ .get-app) > .bot-actions { flex: 1 1 100%; gap: var(--bz-sp-1); }
+.featured-card .action-prompt:has(~ .get-app), .featured-card .action-prompt ~ .get-app { flex: 1 1 100%; }
 .featured-card .template-unavailable { white-space: nowrap; }
 @media (hover: hover) {
   .featured-card:hover { border-color: color-mix(in srgb, var(--bz-bot-color) 42%, var(--bz-hairline)); }
@@ -230,6 +237,13 @@ img.bot-still { display: block; flex: none; border-radius: 50%; object-fit: cove
 .bot-card .action-import { grid-area: import; justify-self: end; align-self: start; margin-top: var(--bz-sp-2); }
 /* 幽灵按钮比这一行高，用负边距收回去，不把卡片撑高 */
 .bot-card .action-prompt { grid-area: prompt; justify-self: end; margin-block: -5px; margin-right: calc(-1 * var(--bz-sp-3)); }
+.bot-card .action-prompt.copied { margin-right: 0; }
+.bot-card .get-app { grid-column: 1 / -1; justify-self: end; margin: -6px calc(-1 * var(--bz-sp-3)) -5px 0; }
+/* 「发给 OpenBot 或 Grok Bot」这句长，卡片不够宽时也一样：换到自己一行撑满 */
+.bot-card [data-platform="openbot"] > .action-prompt.copied { grid-area: auto; grid-column: 1 / -1; justify-self: stretch; margin: 0; }
+@container (max-width: 519px) {
+  .bot-card .action-prompt.copied { grid-area: auto; grid-column: 1 / -1; justify-self: stretch; margin: 0; }
+}
 .bot-card .bot-actions-note { grid-column: 1 / -1; }
 .bot-card .template-unavailable { grid-area: import; justify-self: end; align-self: start; margin-top: var(--bz-sp-2); white-space: nowrap; }
 /* 气泡：绝对定位在介绍那一格里（左上对齐），不占高度，长了就往下盖住元信息；尖角指着头像 */
@@ -238,8 +252,11 @@ img.bot-still { display: block; flex: none; border-radius: 50%; object-fit: cove
 /* 卡片自己变窄时（手机、投稿预览）：导入挪到最下面撑满一行，复制和它并排 */
 @container (max-width: 399px) {
   .bot-card-body { grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; grid-template-areas: "avatar head" "pitch pitch" "stats stats" "actions actions"; padding: 20px; }
-  .bot-card .bot-actions { display: flex; grid-area: actions; gap: var(--bz-sp-2); margin-top: var(--bz-sp-1); }
+  .bot-card .bot-actions { display: flex; flex-wrap: wrap; grid-area: actions; gap: var(--bz-sp-2); margin-top: var(--bz-sp-1); }
   .bot-card .bot-actions > .bz-btn { flex: 1 1 0; min-width: 0; height: 44px; margin: 0; }
+  .bot-card .bot-actions > .get-app { flex: 1 1 100%; height: 32px; }
+  /* 和「导入」并排时折成两行，卡片不长高 */
+  .bot-card .bot-actions > .action-prompt.copied { height: auto; min-height: 44px; padding: 4px var(--bz-sp-2); font-size: var(--bz-fs-sm); text-align: start; }
   .bot-card .template-unavailable { align-self: center; margin-top: 0; }
 }
 @container (max-width: 319px) {

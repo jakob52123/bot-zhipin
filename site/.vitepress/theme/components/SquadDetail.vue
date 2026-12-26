@@ -1,11 +1,11 @@
 <!--
   小队详情页：合影舞台 → 参考片（写了才有）→ 阵容 → 怎么配合 → 组队步骤 → 整队的代价 → 要知道的事。
   squad 的字段见 scripts/lib/squad-summary.mjs；copy 是权限和额度的说明（和 Bot 详情页同一份），只放在 title 和读屏文本里。
-  Grok Bot 没有批量导入：成员逐个导入，页面记住哪些已经点过（localStorage，键 bz-squad-<slug>）。
+  Grok Bot 没有批量导入：成员逐个导入。点「导入」只记「已打开」，用户自己打勾才算「已导入」（localStorage，键 bz-squad-<slug>；存法和旧数据降级见 theme/squad.ts）。
   原创 Grok 队和 OpenBot 队直接复制组队提示词。Grok 队把岗位指令交给已有 Bot，另提供开工资料和跟踪表。
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import SquadLineup from './SquadLineup.vue'
 import SquadFlow from './SquadFlow.vue'
 import SquadReference from './SquadReference.vue'
@@ -18,6 +18,7 @@ import BzIcon from './BzIcon.vue'
 import ExternalHint from './ExternalHint.vue'
 import AuthorAvatar from './AuthorAvatar.vue'
 import LiveAnnouncer from './LiveAnnouncer.vue'
+import BotActions from './BotActions.vue'
 import { SQUAD_COPY } from '../../meta.mjs'
 import { memberPortrait, portraitColor, type PortraitMember } from '../avatar'
 import { botPalette } from '../color'
@@ -26,7 +27,7 @@ import { reportClick } from '../heat'
 import { announce } from '../announce'
 import { nextPoke } from '../pitch'
 import { isReducedMotion } from '../live/clock'
-import { parseImported, squadStorageKey } from '../squad'
+import { confirmMember, emptyProgress, openMember, parseProgress, progressCount, progressText, serializeProgress, squadStorageKey, type SquadProgress } from '../squad'
 // 读屏文本和悬停提示里怎么称呼成员：有中文叫法用中文叫法。
 import { displayName } from '../../../../scripts/lib/bot-name.mjs'
 import { OPENBOT } from '../../../../scripts/lib/platform.mjs'
@@ -35,7 +36,9 @@ import { wearsShades } from '../wear'
 interface Member extends PortraitMember {
   title: string | null; does: string | null; lead: boolean; optional: boolean
   /** 自建岗位没有详情页和模板链接，OpenBot 岗位另有示例模型。 */
-  detailUrl: string | null; templateUrl: string | null; engine?: string | null; quotaCost: string
+  slug?: string; detailUrl: string | null; templateUrl: string | null; originalTemplateUrl?: string | null
+  engine?: string | null; quotaCost: string; platform?: string; repoFiles?: boolean; skills?: unknown[]; hasRoutines?: boolean
+  trial?: string | null; external?: boolean
 }
 interface Squad {
   slug: string; name: string; tagline: string; formation: string; origin: string; addedAt: string; platform?: string
@@ -70,24 +73,42 @@ function title(item: Member) {
 }
 const hasFlow = computed(() => props.squad.flow.some((step) => step.what))
 
-/* ---------- 已导入的成员：只在本机记住 ---------- */
-const imported = ref<string[]>([])
-const done = (slug: string) => imported.value.includes(slug)
+/* ---------- 组队进度：只在本机记住；打勾才算已导入 ---------- */
+const progress = ref<SquadProgress>(emptyProgress())
+const done = (slug: string) => progress.value.confirmed.includes(slug)
+const opened = (slug: string) => !done(slug) && progress.value.opened.includes(slug)
 const slugs = computed(() => props.squad.members.map((item) => item.bot))
-function save() {
-  try { localStorage.setItem(squadStorageKey(props.squad.slug), JSON.stringify(imported.value)) } catch { /* 隐私模式存不了：这次访问里照常打勾 */ }
+const count = computed(() => progressCount(props.squad.members, progress.value))
+const progressLine = computed(() => progressText(count.value))
+const storageKey = () => squadStorageKey(props.squad.slug)
+const actionBot = (item: Member) => ({ ...item, slug: item.slug || item.bot })
+/** 改之前先读一遍本机记录：别的标签页刚改过的不被这页的旧状态盖掉。 */
+function latest(): SquadProgress {
+  try {
+    const raw = localStorage.getItem(storageKey())
+    if (raw !== null) return parseProgress(raw, slugs.value)
+    return emptyProgress()
+  } catch { /* 读不了就用这页记着的 */ }
+  return progress.value
 }
-function mark(slug: string, value: boolean) {
-  if (done(slug) === value) return
-  imported.value = slugs.value.filter((item) => item === slug ? value : done(item))
-  save()
+function save(next: SquadProgress) {
+  progress.value = next
+  try { localStorage.setItem(storageKey(), serializeProgress(next)) } catch { /* 隐私模式存不了：这次访问里照常打勾 */ }
+}
+function markOpened(slug: string) {
+  save(openMember(latest(), slug, slugs.value))
 }
 function toggle(slug: string) {
-  mark(slug, !done(slug))
-  void announce(SQUAD_COPY.imported(imported.value.length, slugs.value.length))
+  const current = latest()
+  save(confirmMember(current, slug, !current.confirmed.includes(slug), slugs.value))
+  void announce(progressLine.value)
 }
 function sync(event: StorageEvent) {
-  if (event.key === squadStorageKey(props.squad.slug)) imported.value = parseImported(event.newValue, slugs.value)
+  if (event.key === storageKey()) progress.value = parseProgress(event.newValue, slugs.value)
+  else if (event.key === null) progress.value = emptyProgress()
+}
+function load() {
+  try { progress.value = parseProgress(localStorage.getItem(storageKey()), slugs.value) } catch { progress.value = emptyProgress() }
 }
 
 /* ---------- 活的：点谁戳谁，导入的那只「嗖」一下 ---------- */
@@ -98,13 +119,9 @@ const hoveredRow = ref<string | null>(null)
 function enterRow(event: PointerEvent, slug: string) { if (event.pointerType === 'mouse') hoveredRow.value = slug }
 function leaveRow(event: PointerEvent) { if (event.pointerType === 'mouse') hoveredRow.value = null }
 function poke(slug: string) { rowPortraits.get(slug)?.play({ state: nextPoke(portrait(member(slug)).slug).state }) }
-function importMember(slug: string, from: 'squad_lineup' | 'squad_setup', event: MouseEvent) {
-  // 和货架上的「导入」一样：只在 click 时上报热度，新标签页由链接自己打开。
-  if (event.type !== 'auxclick') reportClick(slug, 'import')
-  track('bot_import', { from, squad: props.squad.slug, direct: false, trial: 'none', mod: event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1 }, { slug })
+function launchMember(slug: string) {
   photo.value?.play(slug, { state: 'comet' })
   rowPortraits.get(slug)?.play({ state: 'comet' })
-  mark(slug, true)
 }
 
 /* ---------- 开始组队：滚到组队步骤 ---------- */
@@ -118,11 +135,11 @@ function start() {
 
 /* ---------- 复制口令 ---------- */
 const copied = ref<string | null>(null)
-const kickoffSuccess = computed(() => props.squad.grokSetup ? SQUAD_COPY.grokCopied : SQUAD_COPY.copied)
+const kickoffSuccess = computed(() => openbot.value ? SQUAD_COPY.openbotCopied : SQUAD_COPY.grokCopied)
 const blocks = new Map<string, HTMLElement>()
 const keepBlock = (key: string) => (el: unknown) => { if (el) blocks.set(key, el as HTMLElement); else blocks.delete(key) }
 let timer: ReturnType<typeof setTimeout> | undefined
-async function copyText(key: 'kickoff' | 'tryout') {
+async function copyText(key: 'kickoff' | 'tryout', fromHead = false) {
   const text = props.squad[key]
   if (!text) return
   if (key === 'kickoff') reportClick(props.squad.slug, 'kickoff')
@@ -133,9 +150,9 @@ async function copyText(key: 'kickoff' | 'tryout') {
     // 有人戴墨镜的队：复制组队那一句，全队墨镜再掉一遍；其余照旧是队长眨个眼。
     if (key === 'kickoff' && props.squad.members.some(wearsShades)) photo.value?.drop()
     else if (leader.value) photo.value?.play(leader.value.bot, { state: 'wink' })
-    void announce(key === 'kickoff' ? kickoffSuccess.value : SQUAD_COPY.copied)
+    void announce(fromHead && key === 'kickoff' ? kickoffSuccess.value : SQUAD_COPY.copied)
     clearTimeout(timer)
-    timer = setTimeout(() => { copied.value = null }, 1800)
+    timer = setTimeout(() => { copied.value = null }, fromHead && key === 'kickoff' ? 8000 : 1800)
   } catch {
     // 复制不了（权限、旧浏览器）：把这段文字选中，按 ⌘C / Ctrl+C 就能带走。
     track('squad_copy', { which: key, ok: false })
@@ -172,9 +189,10 @@ const notes = computed(() => props.squad.notes.map((note) => {
 }))
 
 onMounted(() => {
-  try { imported.value = parseImported(localStorage.getItem(squadStorageKey(props.squad.slug)), slugs.value) } catch { /* 读不了就当都没导入 */ }
+  load()
   window.addEventListener('storage', sync)
 })
+watch(() => props.squad.slug, () => { load() })
 onBeforeUnmount(() => {
   window.removeEventListener('storage', sync)
   clearTimeout(timer)
@@ -203,7 +221,7 @@ onBeforeUnmount(() => {
           <p class="squad-tagline" data-testid="squad-tagline">{{ squad.tagline }}</p>
         </div>
         <div v-if="byPrompt" class="squad-prompt-actions">
-          <button type="button" class="bz-btn primary squad-start" :class="{ copied: copied === 'kickoff' }" data-testid="squad-copy" @click="copyText('kickoff')">
+          <button type="button" class="bz-btn primary squad-start" :class="{ copied: copied === 'kickoff' }" data-testid="squad-copy" @click="copyText('kickoff', true)">
             <BzIcon :name="copied === 'kickoff' ? 'check' : 'copy'" />{{ copied === 'kickoff' ? kickoffSuccess : SQUAD_COPY.copyKickoff }}
           </button>
           <a v-if="squad.grokSetup?.intake" class="bz-btn ghost" href="#intake">{{ squad.grokSetup.intake.title }}<BzIcon name="arrow-down" /></a>
@@ -235,10 +253,10 @@ onBeforeUnmount(() => {
           </div>
           <p class="roster-does" data-testid="member-does">{{ item.does }}</p>
           <span v-if="openbot" class="bz-tag roster-engine" data-testid="member-engine">{{ item.engine }}</span>
-          <a
-            v-else-if="!byPrompt" class="bz-btn sm roster-import" data-testid="member-import" :data-done="String(done(item.bot))"
-            :href="item.templateUrl ?? undefined" target="_blank" rel="noopener noreferrer" data-track-own @click="importMember(item.bot, 'squad_lineup', $event)" @auxclick.middle="importMember(item.bot, 'squad_lineup', $event)"
-          ><BzIcon :name="done(item.bot) ? 'check' : 'arrow-up-right'" />{{ SQUAD_COPY.import }}<span class="bz-sr-only">{{ displayName(item) }}（在新标签页打开）</span></a>
+          <BotActions
+            v-else-if="!byPrompt" :bot="actionBot(item)" compact from="squad_lineup" :squad="squad.slug" import-testid="member-import" import-class="roster-import" :who="displayName(item)" :done="done(item.bot)"
+            @launch="launchMember(item.bot)" @opened="markOpened(item.bot)"
+          />
         </li>
         <li v-for="item in squad.missing" :key="`missing-${item.name}`" class="roster-row is-missing" data-testid="squad-missing">
           <div class="roster-tile bz-tile" aria-hidden="true"><SquadStill ghost shape="pebble" /></div>
@@ -265,26 +283,25 @@ onBeforeUnmount(() => {
         <h2 id="squad-setup-title">{{ SQUAD_COPY.setup }}</h2>
       </header>
       <ol class="setup-steps" :class="{ 'has-worksheets': squad.grokSetup }">
-        <li v-for="(step, index) in steps" :key="index" class="setup-step" :class="[`is-${step.kind}`, { 'is-complete': step.kind === 'import' && imported.length === slugs.length }]" :data-step="step.kind">
-          <span class="step-no" aria-hidden="true"><BzIcon v-if="step.kind === 'import' && imported.length === slugs.length" name="check" /><template v-else>{{ index + 1 }}</template></span>
+        <li v-for="(step, index) in steps" :key="index" class="setup-step" :class="[`is-${step.kind}`, { 'is-complete': step.kind === 'import' && count.complete }]" :data-step="step.kind">
+          <span class="step-no" aria-hidden="true"><BzIcon v-if="step.kind === 'import' && count.complete" name="check" /><template v-else>{{ index + 1 }}</template></span>
           <div v-if="step.kind === 'import'" class="step-body">
             <div class="setup-progress">
-              <p class="step-title" data-testid="setup-progress">{{ SQUAD_COPY.imported(imported.length, slugs.length) }}</p>
+              <p class="step-title" data-testid="setup-progress">{{ progressLine }}</p>
               <div class="progress-track" aria-hidden="true">
-                <i v-for="item in squad.members" :key="item.bot" class="bz-bot-scope" :class="{ on: done(item.bot) }" :style="palette(item)" />
+                <i v-for="item in squad.members" :key="item.bot" class="bz-bot-scope" :class="{ on: done(item.bot), opt: item.optional && !item.lead }" :style="palette(item)" />
               </div>
             </div>
             <ul class="setup-members">
-              <li v-for="item in squad.members" :key="item.bot" class="setup-member bz-bot-scope" :class="{ 'is-done': done(item.bot) }" :style="palette(item)" data-testid="setup-member" :data-slug="item.bot">
+              <li v-for="item in squad.members" :key="item.bot" class="setup-member bz-bot-scope" :class="{ 'is-done': done(item.bot), 'is-opened': opened(item.bot) }" :style="palette(item)" data-testid="setup-member" :data-slug="item.bot">
                 <button
                   type="button" class="member-check" data-testid="member-check" :aria-pressed="done(item.bot)"
                   :aria-label="`${displayName(item)} ${SQUAD_COPY.importedLabel}`" @click="toggle(item.bot)"
                 ><BzIcon name="check" :size="12" /></button>
                 <SquadStill :bot="portrait(item)" />
                 <span class="setup-member-name"><BotName :bot="item" small /></span>
-                <a
-                  class="bz-btn sm ghost" data-testid="setup-import" :href="item.templateUrl ?? undefined" target="_blank" rel="noopener noreferrer" data-track-own @click="importMember(item.bot, 'squad_setup', $event)" @auxclick.middle="importMember(item.bot, 'squad_setup', $event)"
-                ><BzIcon name="arrow-up-right" />{{ SQUAD_COPY.import }}<span class="bz-sr-only">{{ displayName(item) }}（在新标签页打开）</span></a>
+                <span v-if="item.optional" class="bz-tag" data-testid="setup-optional">{{ SQUAD_COPY.optional }}</span>
+                <BotActions :bot="actionBot(item)" compact ghost from="squad_setup" :squad="squad.slug" import-testid="setup-import" :who="displayName(item)" @launch="launchMember(item.bot)" @opened="markOpened(item.bot)" />
               </li>
             </ul>
           </div>
