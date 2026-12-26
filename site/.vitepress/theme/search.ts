@@ -1,4 +1,12 @@
 // 命令面板的搜索：纯函数，不碰 DOM，服务端和单测都能直接跑。
+// 拆词和同义词在 search-terms.ts，由调用方传入；不传就只做原来的整词检索。
+import type { Term } from './search-terms.ts'
+
+/** 原检索某一组没有结果时，用来把查询拆成词组；返回 null 表示拆完和原来一样。 */
+export type SplitTerms = (words: readonly string[]) => Term[] | null
+
+const asOriginalTerms = (words: readonly string[]): Term[] =>
+  words.map((word) => ({ alts: [word], optional: false, content: true }))
 
 type Texts = readonly (string | null | undefined)[] | null
 
@@ -97,33 +105,97 @@ function inAlias(aliases: readonly { whole: string; words: string }[], word: str
  * 再相同就保持传入顺序。Bot 和小队没有 extra，顺序和以前一样。
  *
  * 空查询按传入顺序返回前 limit 个。
+ *
+ * 没有一个命中、并且传入了拆词函数时，才把连着写的中文任务拆开再试一次（「剪视频」→ 剪 / 视频，「我想改简历」→ 改 / 简历），
+ * 规则同上：每个词（或它的同义写法）都要命中，「做」「写」这类泛泛的动作可以不中，没中的排后面。
+ * 严格重试仍为零、且拆出 3 个及以上实词时，再放宽一档：至少命中 2 个实词、最多缺 1 个；单字动作不算实词。
+ * 只有 1 到 2 个实词的查询不放宽。有结果时完全不走后面两步，标题、原文和英文词的命中和排序都不变。
+ * 不传拆词函数时只做上面的原检索。
  */
-export function searchBots<T extends SearchableBot>(bots: readonly T[], query: string, limit = 8): T[] {
+export function searchBots<T extends SearchableBot>(bots: readonly T[], query: string, limit = 8, split?: SplitTerms): T[] {
   const max = Math.max(0, Math.floor(limit))
   const words = queryWords(query)
   if (!words.length) return bots.slice(0, max)
 
   const phrase = compact(words.join(' '))
-  const inAny = (fields: readonly string[], word: string) => fields.some((field) => matchWord(field, word))
-  const hits: { bot: T; tier: number; extraOnly: number }[] = []
+  let hits = rank(bots, asOriginalTerms(words), phrase)
+  if (!hits.length && split) {
+    const terms = split(words)
+    if (terms) hits = rank(bots, terms, phrase)
+    if (!hits.length && terms && terms.filter((term) => term.content).length >= 3) hits = rank(bots, terms, phrase, true)
+  }
+  return hits.slice(0, max)
+}
+
+function rank<T extends SearchableBot>(bots: readonly T[], terms: readonly Term[], phrase: string, relax = false): T[] {
+  const inAny = (fields: readonly string[], term: Term) => term.alts.some((word) => fields.some((field) => matchWord(field, word)))
+  const required = terms.filter((term) => !term.optional)
+  const optional = terms.filter((term) => term.optional)
+  const content = required.filter((term) => term.content)
+  const hits: { bot: T; tier: number; missed: number; extraOnly: number; found: number }[] = []
   for (const bot of bots) {
     const names = [fold(bot.nameZh), fold(bot.name)].filter(Boolean)
     const titles = [...names, fold(bot.category), fold(bot.author?.name)]
     const aliases = [...(bot.aliases ?? []), bot.platform === 'OpenBot' ? 'openbot' : null].map(alias).filter(({ whole }) => whole)
     const middle = [fold(bot.tagline), fold(bot.slug), ...(bot.keywords ?? []).map(fold)]
     const extra = (bot.extra ?? []).map(fold)
-    const high = (word: string) => inAny(titles, word) || inAlias(aliases, word)
-    const above = (word: string) => high(word) || inAny(middle, word)
-    if (!words.every((word) => above(word) || inAny(extra, word))) continue
+    const high = (term: Term) => inAny(titles, term) || term.alts.some((word) => inAlias(aliases, word))
+    const above = (term: Term) => high(term) || inAny(middle, term)
+    const found = (term: Term) => above(term) || inAny(extra, term)
+    const hitContent = content.filter(found).length
+    if (relax) {
+      if (!required.filter((term) => !term.content).every(found)) continue
+      if (hitContent < 2 || content.length - hitContent > 1) continue
+    } else if (!required.every(found)) continue
+    const basis = relax ? content : required
     const tier = names.some((name) => compact(name).startsWith(phrase)) ? 0
-      : words.every((word) => inAny(names, word)) ? 1
-      : words.some(high) ? 2
-      : words.some((word) => inAny(middle, word)) ? 3
+      : basis.every((term) => inAny(names, term)) ? 1
+      : basis.some(high) ? 2
+      : basis.some((term) => inAny(middle, term)) ? 3
       : 4
-    hits.push({ bot, tier, extraOnly: words.filter((word) => !above(word)).length })
+    hits.push({ bot, tier, missed: optional.filter((term) => !found(term)).length, extraOnly: basis.filter((term) => !above(term)).length, found: hitContent })
   }
-  // Array.prototype.sort 是稳定排序，档位和 extraOnly 都相同的自然保持传入顺序。
-  return hits.sort((a, b) => a.tier - b.tier || a.extraOnly - b.extraOnly).slice(0, max).map(({ bot }) => bot)
+  // Array.prototype.sort 是稳定排序，几项都相同的自然保持传入顺序。原检索没有可选词，missed 都是 0。
+  return hits.sort((a, b) => (relax ? b.found - a.found : 0) || a.tier - b.tier || a.missed - b.missed || a.extraOnly - b.extraOnly).map(({ bot }) => bot)
+}
+
+/**
+ * 库页（Prompt、Skills 列表）的本库搜索：每个查询词都要出现在条目的某段文字里（matchWord，按子串，含正文），
+ * 一条都没有、并且传入了拆词函数时，和 searchBots 一样拆开中文任务再试一次，严格重试仍空且实词不少于 3 个时再放宽一档。
+ * 泛泛的动作命中的排前面，其余保持传入顺序。空查询原样返回全部。不传拆词函数时只做原检索。
+ */
+export function filterByText<T>(items: readonly T[], textsOf: (item: T) => readonly string[], query: string, split?: SplitTerms): T[] {
+  const words = queryWords(query)
+  if (!words.length) return [...items]
+  const exact = items.filter(item => {
+    const texts = textsOf(item)
+    return words.every(word => texts.some(text => matchWord(text, word)))
+  })
+  if (exact.length || !split) return exact
+  const terms = split(words)
+  const pick = (list: readonly Term[], relax: boolean) => {
+    const required = list.filter(term => !term.optional)
+    const optional = list.filter(term => term.optional)
+    const content = required.filter(term => term.content)
+    const rows = []
+    for (const item of items) {
+      const texts = textsOf(item)
+      const has = (term: Term) => term.alts.some(word => texts.some(text => matchWord(text, word)))
+      const hit = content.filter(has).length
+      if (relax) {
+        if (!required.filter(term => !term.content).every(has)) continue
+        if (hit < 2 || content.length - hit > 1) continue
+      } else if (!required.every(has)) continue
+      rows.push({ item, missed: optional.filter(term => !has(term)).length, hit })
+    }
+    return rows.sort((a, b) => (relax ? b.hit - a.hit : 0) || a.missed - b.missed).map(({ item }) => item)
+  }
+  if (terms) {
+    const strict = pick(terms, false)
+    if (strict.length) return strict
+    if (terms.filter(term => term.content).length >= 3) return pick(terms, true)
+  }
+  return []
 }
 
 export interface SearchableSquad {
@@ -141,7 +213,7 @@ export interface SearchableSquad {
  * 按查询筛选并排序小队，规则和 searchBots 一样：名字最重，其次是「小队」这两个字、队形和作者，
  * 最后是介绍、slug、成员的名字（原名和中文叫法都算）和队内岗位。空查询按传入顺序返回前 limit 支。
  */
-export function searchSquads<T extends SearchableSquad>(squads: readonly T[], query: string, limit = 3): T[] {
+export function searchSquads<T extends SearchableSquad>(squads: readonly T[], query: string, limit = 3, split?: SplitTerms): T[] {
   const rows = squads.map((squad) => ({
     slug: squad.slug, name: squad.name, tagline: squad.tagline, author: squad.author, platform: squad.platform,
     category: `小队 ${squad.formation ?? ''}`,
@@ -149,7 +221,7 @@ export function searchSquads<T extends SearchableSquad>(squads: readonly T[], qu
     squad,
   }))
   // GEO 在队名里用缩写，用户也可以按中文全称找。
-  return searchBots(rows, query.replaceAll('生成式引擎优化', 'GEO'), limit).map((row) => row.squad)
+  return searchBots(rows, query.replaceAll('生成式引擎优化', 'GEO'), limit, split).map((row) => row.squad)
 }
 
 export interface SearchableEntry {
@@ -175,7 +247,7 @@ export interface SearchableEntry {
  *
  * 空查询返回空数组：面板没输入时只列 Bot 和小队，不列收录条目。
  */
-export function searchLibrary<T extends SearchableEntry>(items: readonly T[], query: string, limit = 4): T[] {
+export function searchLibrary<T extends SearchableEntry>(items: readonly T[], query: string, limit = 4, split?: SplitTerms): T[] {
   if (!queryWords(query).length) return []
   const rows = items.map((item) => ({
     // slug 放进别名（按词头匹配），不按子串搜：英文 slug 里的 ai、ui 到处都是。
@@ -186,5 +258,5 @@ export function searchLibrary<T extends SearchableEntry>(items: readonly T[], qu
     extra: item.scenarios,
     item,
   }))
-  return searchBots(rows, query, limit).map((row) => row.item)
+  return searchBots(rows, query, limit, split).map((row) => row.item)
 }

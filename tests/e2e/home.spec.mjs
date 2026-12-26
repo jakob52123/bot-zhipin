@@ -348,6 +348,7 @@ test('工具栏吸在导航条下面：吸住以后是玻璃底，盖在卡片�
 
 test('键盘：专题卡回车筛选，焦点到「全部 Bot」；接着 Tab 是分组、排序、清除、第一张卡', async ({ page }) => {
   await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__) // 脚本接管前按回车没有反应
   const first = page.getByTestId('collection-card').first()
   await first.focus()
   await expect(first).toBeFocused()

@@ -29,7 +29,7 @@
 | `scripts/og/` | 构建结束时用本地字体子集生成 Bot、小队和全站的 PNG 分享图 | 维护者 |
 | `scripts/sync-assets.mjs` | 构建前把截图、头像复制到 `site/public/bot-assets/`，并生成 `site/public/api-data/slugs.json`、`squad-slugs.json`、`authors.json`（头像转发与作者页兜底共用） | 维护者 |
 | `site/` | VitePress 站点根目录；`site/.vitepress/meta.mjs` 放站名、仓库地址、安装提示词、默认台词、每个分组的一句说明（`CATEGORY_COPY`） | 维护者 |
-| `site/.vitepress/data/` | 数据加载器：`bots.data`（列表数据：Bot 摘要 + 装饰，不带 `about` 全文）、`squads.data`（小队摘要）、`curation.data`（策展）；三份都由 `bots.mjs` 的 `shelfData()` 一次算出，保证对得上 | 维护者 |
+| `site/.vitepress/data/` | 数据加载器：`bots.data`（列表数据：Bot 摘要 + 装饰，不带 `about` 全文）、`squads.data`（小队摘要）、`curation.data`（策展）、`search-collections.data`（搜索面板用的专题 slug、标题、一句话）；都由 `bots.mjs` 的 `shelfData()` 一次算出，保证对得上 | 维护者 |
 | `site/squads/[slug].md` + `[slug].paths.mjs` | 小队页的动态路由 `/squads/<slug>` | 维护者 |
 | `site/authors/[login].md` + `[login].paths.mjs` | 作者主页的动态路由 `/authors/<login>`，按小写 GitHub 登录名汇集 Bot 和小队 | 维护者 |
 | `site/.vitepress/theme/components/SquadReference.vue` | 小队页的「参考片」：竖屏视频和按秒跳播的台词；小队写了 `reference` 才有 | 维护者 |
@@ -49,7 +49,7 @@
 | `site/.vitepress/theme/components/HeroBallpit.vue` + `theme/ballpit-physics.ts` | 首屏球池：货架上的真 Bot 掉下来堆在地板上，站名和搜索框是碰撞体；名片点进详情。物理是不碰 DOM 的纯模块（规格见 INTERACTION.md §2.2） | 维护者 |
 | `site/.vitepress/theme/components/FeaturedCard.vue` | 精选大卡：活 Bot、名字、介绍、作者、热度、导入；不带气泡 | 维护者 |
 | `site/.vitepress/theme/components/SearchTrigger.vue` | 长得像输入框的按钮（首屏和工具栏各一个），只负责派发 `bz-search-open` | 维护者 |
-| `site/.vitepress/theme/components/SearchPalette.vue` + `theme/search.ts` | 搜索命令面板和它的匹配、排序规则（Bot、小队、Prompt、Skills）；挂在 Layout 的 `layout-bottom` 插槽，全站可用。Prompt、Skills 的数据 `site/.vitepress/data/library-search.data.mjs` 在第一次打开面板时才 `import()`，单独成块（决策 71） | 维护者 |
+| `site/.vitepress/theme/components/SearchPalette.vue` + `theme/search.ts` + `theme/search-terms.ts` | 搜索命令面板和它的匹配、排序规则（Bot、小队、Prompt、Skills）；挂在 Layout 的 `layout-bottom` 插槽，全站可用。专题只用 `search-collections.data` 的 slug、标题和一句话。`search.ts` 在公用脚本里，面板静态引入，打开就能按原检索搜。只有 `search-terms.ts`（同义词和拆词）单独成块，页面空闲时预加载，打开面板时没有就再试，失败则静默退回原检索；Prompt、Skills 的数据仍在第一次打开面板时才 `import()`，不进每个页面的公用脚本（决策 71、85） | 维护者 |
 | `site/.vitepress/theme/components/SiteFooter.vue` | 全站页脚：创建人、开源仓库、鸣谢（文字在 `meta.mjs` 的 `FOOTER`）；也挂在 `layout-bottom` | 维护者 |
 | `site/.vitepress/theme/components/BotCard.vue`、`BotAvatar.vue`、`BotActions.vue` | 列表卡：article 是容器查询的容器，里面的 `.bot-card-body` 是版式网格；头像外层在卡片里 `display: contents`，玻璃砖和气泡各占一格。/submit 的投稿预览复用这几个组件 | 维护者 |
 | `site/.vitepress/theme/components/BotDetail.vue` | 详情页（一份「简历」）：头部 + 吸顶侧栏（导入、三项属性、作者来源）+ 主栏的一块块内容；同样被投稿预览复用。配套 `DetailStarters.vue`（开场白，点一下复制）、`BotMini.vue`（小头像）；「同组的 Bot」和小队成员小头像由 `site/.vitepress/data/detail.mjs` 在构建时算好，经 `site/bots/[slug].paths.mjs` 放进路由参数。规格见 INTERACTION §9 | 维护者 |
@@ -82,7 +82,7 @@ bots/*/bot.yaml, *.md, screenshots/        squads/*/squad.yaml        curation/s
    │  load-bots.mjs                           │  load-squads.mjs          │  load-curation.mjs
    ├──────────────────────────────────────────┴───────────────────────────┤
    ├──► scripts/validate.mjs（PR 时在 CI 里跑：Bot + 小队 + 策展，小队和策展引用的 slug 必须在货架上）
-   └──► site/.vitepress/data/bots.mjs 的 shelfData() ──► bots.data（列表，不带 about）、squads.data、curation.data
+   └──► site/.vitepress/data/bots.mjs 的 shelfData() ──► bots.data（列表，不带 about）、squads.data、curation.data、search-collections.data
             + 动态路由 /bots/<slug>（参数里是完整摘要，带 about）、/squads/<slug>、/authors/<login> ──► site/.vitepress/dist/
                                                                           │
 浏览器 ── GET /api/stats、POST /api/click ──► functions/api/* ──► D1（DB） │

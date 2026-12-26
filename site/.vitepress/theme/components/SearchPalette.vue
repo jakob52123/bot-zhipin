@@ -1,15 +1,18 @@
 <!--
   搜索命令面板：⌘K / Ctrl+K、「/」或 window 事件 bz-search-open 打开。
   关着的时候不渲染任何东西（SSR 也是），所以条目里的 LiveBot 只在打开期间存在。
-  Prompt、Skills 的数据第一次打开时才加载（library-search.data 单独成块，不进首屏 JS）。
+  原检索在公用脚本里，打开面板就能搜。拆词单独成块：页面空闲时预加载，打开面板不等它。Prompt、Skills 的数据第一次打开时才加载。
 -->
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vitepress'
+import { searchBots, searchLibrary, searchSquads, type SplitTerms } from '../search'
 import { data as bots } from '../../data/bots.data.mjs'
 import { data as squadData } from '../../data/squads.data.mjs'
+import { data as collectionIndex } from '../../data/search-collections.data.mjs'
+import { matchCollections } from '../shelf'
+import BzIcon from './BzIcon.vue'
 import { SHELF_COPY, SQUAD_COPY } from '../../meta.mjs'
-import { searchBots, searchLibrary, searchSquads } from '../search'
 import { track } from '../track'
 import { previewMode } from '../submit/preview-mode'
 import { EVENTS } from '../../../../functions/_lib/events'
@@ -61,8 +64,9 @@ interface PaletteEntry {
 }
 interface PaletteLibrary { prompts: PaletteEntry[]; skills: PaletteEntry[] }
 
-// 一次最多列 8 条：再多就该接着输入，而不是往下翻。小队单独一组，排在 Bot 后面，最多 3 支。
-// 输入了字才有 Prompt、Skills 两组，排在小队后面，各最多 4 条。
+// 初始只露每组前几条，展开后继续用同一组结果、排序和键盘索引。
+type ResultKind = 'bot' | 'squad' | Kind
+const expanded = ref(new Set<ResultKind>())
 const LIMIT = 8
 const SQUAD_LIMIT = 3
 const LIBRARY_LIMIT = 4
@@ -111,12 +115,11 @@ const input = ref<HTMLInputElement>()
 const scroller = ref<HTMLElement>()
 
 // Prompt、Skills 的数据：第一次打开面板时 import()，之后一直用这一份。没到之前这两组先不出现，到了再补在最后，
-// 前面的条目和选中项都不动。加载失败就当没有收录条目，下次打开再试。
-const NO_LIBRARY: PaletteLibrary = { prompts: [], skills: [] }
+// 前面的条目和选中项都不动。加载失败只影响收录库，允许原地重试。
 const library = shallowRef<PaletteLibrary | null>(null)
 const loadingLibrary = ref(false)
 async function loadLibrary() {
-  if (loadingLibrary.value || (library.value && library.value !== NO_LIBRARY)) return
+  if (loadingLibrary.value || library.value) return
   loadingLibrary.value = true
   try {
     library.value = (await import('../../data/library-search.data.mjs')).data as PaletteLibrary
@@ -127,7 +130,7 @@ async function loadLibrary() {
       if (!import.meta.env.PROD) throw new Error('开发环境没有 /data/index.json')
       library.value = await fetchIndex()
     } catch {
-      library.value = NO_LIBRARY
+      library.value = null
     }
   } finally {
     loadingLibrary.value = false
@@ -163,50 +166,117 @@ async function fetchIndex(): Promise<PaletteLibrary> {
   return { prompts: pick('prompt'), skills: pick('skill') }
 }
 
-const matches = computed(() => searchBots(shelf, query.value, Infinity))
-const results = computed(() => matches.value.slice(0, LIMIT))
-const more = computed(() => matches.value.length - results.value.length)
-const squadMatches = computed(() => searchSquads(squads, query.value, Infinity))
-const squadResults = computed(() => squadMatches.value.slice(0, SQUAD_LIMIT))
+// 拆词：页面空闲时预加载；打开面板时没有就再试。失败就静默退回原检索，下次打开再试。
+const split = shallowRef<SplitTerms | null>(null)
+const termsLoading = ref(false)
+const termsSettled = ref(false)
+let termsLoad: Promise<void> | null = null
+function loadTerms() {
+  if (split.value) return Promise.resolve()
+  if (termsLoad) return termsLoad
+  termsLoading.value = true
+  termsSettled.value = false
+  termsLoad = import('../search-terms.ts')
+    .then((mod) => { split.value = mod.fallbackTerms })
+    .catch(() => { /* 拆词没到就继续用原检索 */ })
+    .finally(() => {
+      termsLoading.value = false
+      termsSettled.value = true
+      termsLoad = null
+    })
+  return termsLoad
+}
+
+const collections = computed(() => matchCollections(collectionIndex, query.value))
+const botStart = computed(() => collections.value.length)
 const typed = computed(() => query.value.trim() !== '')
+// 没输入时列全部 Bot 和小队。有输入时先走原检索；拆词到了再给原来为零的组补结果。
+const splitArg = computed(() => split.value ?? undefined)
+const matches = computed(() => {
+  if (!typed.value) return shelf
+  return searchBots(shelf, query.value, Infinity, splitArg.value)
+})
+const results = computed(() => expanded.value.has('bot') ? matches.value : matches.value.slice(0, LIMIT))
+const botMore = computed(() => matches.value.length > results.value.length)
+const squadStart = computed(() => botStart.value + results.value.length + (botMore.value ? 1 : 0))
+const squadMatches = computed(() => {
+  if (!typed.value) return squads
+  return searchSquads(squads, query.value, Infinity, splitArg.value)
+})
+const squadResults = computed(() => expanded.value.has('squad') ? squadMatches.value : squadMatches.value.slice(0, SQUAD_LIMIT))
+const squadMore = computed(() => squadMatches.value.length > squadResults.value.length)
 const botTitle = computed(() => typed.value ? 'Bot' : '全部 Bot')
-// 输入了字、收录数据还没到（或失败后正在重试）：先不下「没找到」的结论，免得数据一到空状态又换成结果。
-const libraryPending = computed(() => typed.value && (!library.value || loadingLibrary.value))
-const promptMatches = computed(() => searchLibrary(library.value?.prompts ?? [], query.value, Infinity))
-const skillMatches = computed(() => searchLibrary(library.value?.skills ?? [], query.value, Infinity))
+// 输入了字、收录数据还没到，或原检索某组为零而拆词还在路上：先不下「没找到」的结论。
+const libraryPending = computed(() => typed.value && loadingLibrary.value)
+const libraryFailed = computed(() => !library.value && !loadingLibrary.value)
+const termsPending = computed(() => typed.value && !split.value && !termsSettled.value)
+const promptMatches = computed(() => searchLibrary(library.value?.prompts ?? [], query.value, Infinity, splitArg.value))
+const skillMatches = computed(() => searchLibrary(library.value?.skills ?? [], query.value, Infinity, splitArg.value))
+const expandLabel = (kind: ResultKind, total: number) =>
+  kind === 'bot' ? `全部 ${total} 个 Bot`
+    : kind === 'squad' ? `全部 ${total} 支小队`
+    : kind === 'prompt' ? `全部 ${total} 条 Prompt`
+    : `全部 ${total} 个 Skills`
+const expandId = (kind: ResultKind) => `bz-search-expand-${kind}`
 /** 收录的两组，start 是这组第一条在整串选项里的位置。 */
 const libraryGroups = computed(() => {
-  let start = results.value.length + squadResults.value.length
+  let start = squadStart.value + squadResults.value.length + (squadMore.value ? 1 : 0)
   return (['prompt', 'skill'] as const).map((kind) => {
-    const items = (kind === 'prompt' ? promptMatches : skillMatches).value.slice(0, LIBRARY_LIMIT)
-    const group = { kind, title: LIBRARY_TITLES[kind], items, start }
-    start += items.length
+    const all = (kind === 'prompt' ? promptMatches : skillMatches).value
+    const items = expanded.value.has(kind) ? all : all.slice(0, LIBRARY_LIMIT)
+    const more = all.length > items.length
+    const group = { kind, title: LIBRARY_TITLES[kind], items, start, total: all.length, more }
+    start += items.length + (more ? 1 : 0)
     return group
   })
 })
-// 键盘上下键走的是同一串：Bot、小队、Prompt、Skills。
+const expandable = computed(() => [
+  { kind: 'bot' as const, title: 'Bot', items: results.value, total: matches.value.length, start: botStart.value, more: botMore.value },
+  { kind: 'squad' as const, title: SQUAD_COPY.title, items: squadResults.value, total: squadMatches.value.length, start: squadStart.value, more: squadMore.value },
+  ...libraryGroups.value,
+].filter(group => group.more))
+function expand(group: typeof expandable.value[number]) {
+  const firstNew = group.start + group.items.length
+  expanded.value = new Set(expanded.value).add(group.kind)
+  active.value = firstNew
+  input.value?.focus({ preventScroll: true })
+  revealActive()
+}
+function tryTask(task: string) {
+  query.value = task
+  input.value?.focus({ preventScroll: true })
+}
+// 只在输入命中时展示专题，沿用已有专题筛选链接。
 const options = computed(() => [
+  ...collections.value.map(({ slug }) => ({ id: `bz-search-collection-${slug}`, url: `/?c=${encodeURIComponent(slug)}#all`, kind: 'collection' as const, slug })),
   ...results.value.map((bot) => ({ id: optionId(bot.slug), url: bot.detailUrl, kind: 'bot' as const, slug: bot.slug })),
+  ...(botMore.value ? [{ id: expandId('bot'), url: '', kind: 'expand' as const, slug: 'bot', group: expandable.value.find((group) => group.kind === 'bot') }] : []),
   ...squadResults.value.map((squad) => ({ id: squadOptionId(squad.slug), url: squad.detailUrl, kind: 'squad' as const, slug: squad.slug })),
-  ...libraryGroups.value.flatMap((group) => group.items.map((entry) => ({ id: entryOptionId(group.kind, entry.slug), url: entry.detailUrl, kind: group.kind, slug: entry.slug }))),
+  ...(squadMore.value ? [{ id: expandId('squad'), url: '', kind: 'expand' as const, slug: 'squad', group: expandable.value.find((group) => group.kind === 'squad') }] : []),
+  ...libraryGroups.value.flatMap((group) => [
+    ...group.items.map((entry) => ({ id: entryOptionId(group.kind, entry.slug), url: entry.detailUrl, kind: group.kind, slug: entry.slug })),
+    ...(group.more ? [{ id: expandId(group.kind), url: '', kind: 'expand' as const, slug: group.kind, group }] : []),
+  ]),
 ])
 const activeId = computed(() => options.value[active.value]?.id)
 const emptyText = computed(() => typed.value ? '没找到，换个词试试' : '货架上还没有 Bot')
-const showEmpty = computed(() => !options.value.length && !libraryPending.value)
+const showEmpty = computed(() => !options.value.length && !libraryPending.value && !libraryFailed.value && !termsPending.value)
+const showLibraryFail = computed(() => libraryFailed.value)
 // 读屏播报和埋点共用完整命中数，不取列表截断后的条数。
 const hitCounts = computed(() => ({
-  bots: matches.value.length, squads: squadMatches.value.length,
+  collections: collections.value.length, bots: matches.value.length, squads: squadMatches.value.length,
   prompts: promptMatches.value.length, skills: skillMatches.value.length,
 }))
 /** 念给读屏用户听的结果数。这个节点一直在，只换文字，读屏才会稳定播报。 */
 const status = computed(() => {
-  const { bots: total, squads: teams, prompts, skills } = hitCounts.value
-  if (!total && !teams && !prompts && !skills) return libraryPending.value ? '' : emptyText.value
+  const { collections: topics, bots: total, squads: teams, prompts, skills } = hitCounts.value
+  if (!options.value.length) return showEmpty.value ? emptyText.value : ''
   const parts = [
-    ...(total ? [`${total} 个 Bot${more.value > 0 ? `（列出前 ${LIMIT} 个）` : ''}`] : []),
-    ...(teams ? [`${teams} 支小队`] : []),
-    ...(prompts ? [`${prompts} 条 Prompt${prompts > LIBRARY_LIMIT ? `（列出前 ${LIBRARY_LIMIT} 条）` : ''}`] : []),
-    ...(skills ? [`${skills} 个 Skill${skills > LIBRARY_LIMIT ? `（列出前 ${LIBRARY_LIMIT} 个）` : ''}`] : []),
+    ...(topics ? [`${topics} 个专题`] : []),
+    ...(total ? [`${total} 个 Bot${total > results.value.length ? `（列出前 ${LIMIT} 个）` : ''}`] : []),
+    ...(teams ? [`${teams} 支小队${teams > squadResults.value.length ? `（列出前 ${SQUAD_LIMIT} 支）` : ''}`] : []),
+    ...(prompts ? [`${prompts} 条 Prompt${prompts > libraryGroups.value[0].items.length ? `（列出前 ${LIBRARY_LIMIT} 条）` : ''}`] : []),
+    ...(skills ? [`${skills} 个 Skill${skills > libraryGroups.value[1].items.length ? `（列出前 ${LIBRARY_LIMIT} 个）` : ''}`] : []),
   ]
   return `${typed.value ? '找到' : '共'} ${parts.join('，')}`
 })
@@ -239,34 +309,59 @@ function lockScroll() {
   }
 }
 
+let selectOnOpen = false
+
+function focusInput() {
+  input.value?.focus({ preventScroll: true })
+  if (selectOnOpen && query.value) input.value?.select()
+  selectOnOpen = false
+  if (active.value > 0) revealActive()
+}
+
+function retryLoad() {
+  if (!library.value) void loadLibrary()
+  input.value?.focus({ preventScroll: true })
+}
+
 function show(via: typeof openedVia) {
   if (open.value) return
   openedVia = via
   opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  query.value = ''
-  active.value = 0
   unlock = lockScroll()
+  selectOnOpen = !!query.value
   open.value = true
+  void loadTerms()
   loadLibrary()
-  void nextTick(() => input.value?.focus({ preventScroll: true }))
+  void nextTick(focusInput)
 }
 
 const showFromButton = () => show('button')
 
+const resultRank = (index: number) => options.value.slice(0, index).filter((option) => option.kind !== 'expand').length
+const pathOf = (url: string) => url.split(/[?#]/)[0] || '/'
+
 // 所有关闭路径（包括 choose）只从这里记一次，在跳转前保留来源页和当前面板的数据。
-function hide(rank?: number) {
+function hide(index?: number) {
   if (!open.value) return
   const q = (input.value?.value ?? query.value).trim().replace(/\s+/g, ' ')
   if (q && !preview) {
-    const pick = rank === undefined ? undefined : options.value[rank]
+    const pick = index === undefined ? undefined : options.value[index]
+    const rank = index === undefined || !pick || pick.kind === 'expand' ? undefined : resultRank(index)
     track('search', {
       q: [...q].slice(0, EVENTS.search.q.max).join(''),
-      results: Object.values(hitCounts.value).reduce((sum, n) => sum + n, 0),
-      via: openedVia, picked: !!pick,
-      ...(pick ? { pick_type: pick.kind, pick_rank: rank } : {}),
-    }, { slug: pick?.slug ?? null })
+      ...(library.value ? { results: Object.values(hitCounts.value).reduce((sum, n) => sum + n, 0) } : {}),
+      via: openedVia, picked: !!pick && pick.kind !== 'expand',
+      ...(pick && pick.kind !== 'expand' ? { pick_type: pick.kind, pick_rank: rank } : {}),
+    }, { slug: pick && pick.kind !== 'expand' ? pick.slug : null })
   }
   open.value = false
+  // 只在选中跳转时保留查询、展开组和行号，不写地址或浏览器存储。
+  if (index !== undefined) active.value = index
+  else {
+    query.value = ''
+    expanded.value = new Set()
+    active.value = 0
+  }
   unlock?.()
   unlock = null
   const target = opener
@@ -274,10 +369,24 @@ function hide(rank?: number) {
   if (target?.isConnected) target.focus({ preventScroll: true })
 }
 
+// 选中跳转自己会改 path；这次变化不要再走「换页就清空」。跳完之前如果又打开面板，也不能被这次换页关掉。
+let skipPathHide = false
+
 function choose(index: number) {
   const option = options.value[index]
   if (!option) return
+  if (option.kind === 'expand') {
+    if (option.group) expand(option.group)
+    return
+  }
   hide(index)
+  if (option.kind === 'collection' && route.path === '/') {
+    // 首页只改查询参数时不会重新挂载，交给首页已有的筛选逻辑。
+    window.dispatchEvent(new CustomEvent('bz-collection-pick', { detail: option.slug }))
+    return
+  }
+  // 只有目标路径真的会变时才跳过「换页就收起」；停在当前页时不能把标记留下。
+  if (pathOf(option.url) !== route.path) skipPathHide = true
   void router.go(option.url)
 }
 
@@ -285,18 +394,39 @@ function move(step: number) {
   const count = options.value.length
   if (!count) return
   active.value = (active.value + step + count) % count
+  input.value?.focus({ preventScroll: true })
+  revealActive()
+}
+function revealActive() {
   void nextTick(() => {
-    if (activeId.value) document.getElementById(activeId.value)?.scrollIntoView({ block: 'nearest' })
+    const node = activeId.value ? document.getElementById(activeId.value) : null
+    const box = scroller.value
+    if (!node || !box) return
+    node.scrollIntoView({ block: 'nearest' })
+    const heading = node.closest('.sp-group')?.querySelector('.sp-heading')
+    if (!(heading instanceof HTMLElement)) return
+    // 吸顶组名的 getBoundingClientRect 会停在滚动区顶上，scrollIntoView 会以为它已经到位。
+    // 用组名在滚动内容里的位置，把当前组的组名滚到顶上，再保证选中行露出来。
+    const top = heading.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
+    if (Math.abs(box.scrollTop - top) > 1) box.scrollTop = Math.max(0, top)
+    node.scrollIntoView({ block: 'nearest' })
   })
 }
 
 // sync：同一次输入里先归零再渲染，不会闪一帧旧的选中项。
 watch(query, () => {
+  expanded.value = new Set()
   active.value = 0
   if (scroller.value) scroller.value.scrollTop = 0
 }, { flush: 'sync' })
-// 浏览器前进、后退换了页面：面板跟着收起。
-watch(() => route.path, () => hide())
+// 浏览器前进、后退换了页面：面板跟着收起。选中结果引起的那一次换页除外。
+watch(() => route.path, () => {
+  if (skipPathHide) {
+    skipPathHide = false
+    return
+  }
+  hide()
+})
 
 function isTyping(target: EventTarget | null) {
   return target instanceof HTMLElement
@@ -334,14 +464,14 @@ function onKeydown(event: KeyboardEvent) {
       move(event.key === 'ArrowDown' ? 1 : -1)
       break
     case 'Enter':
-      // 焦点在「esc」按钮上时，回车按的是那个按钮。
+      // 焦点在按钮上时交给按钮自身处理。
       if (event.target === input.value) {
         event.preventDefault()
         choose(active.value)
       }
       break
     case 'Tab': {
-      // 面板里能停焦点的只有输入框和「esc」按钮，在它们之间循环。
+      // Tab 可达示例和重试，方向键始终交给结果列表（含组内展开行）。
       event.preventDefault()
       const stops = Array.from(panel.value?.querySelectorAll<HTMLElement>('input, button') ?? [])
       const at = stops.indexOf(document.activeElement as HTMLElement)
@@ -382,6 +512,8 @@ onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('bz-search-open', showFromButton)
   document.addEventListener('focusin', onFocusin)
+  const idle = window.requestIdleCallback?.bind(window) ?? ((cb: () => void) => window.setTimeout(cb, 1))
+  idle(() => { void loadTerms() })
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
@@ -414,19 +546,36 @@ onBeforeUnmount(() => {
           <button type="button" class="sp-esc" aria-label="关闭搜索" @click="hide()"><kbd class="sp-key">esc</kbd></button>
         </div>
 
-        <!-- 四组（Bot、小队、Prompt、Skills）都在滚动区里，组名吸在滚动区顶上：滚到哪组，顶上就是哪组的名字。 -->
         <div ref="scroller" class="sp-scroll">
+          <div v-if="!typed" class="sp-tools" role="group" aria-label="试试这些任务">
+            <button v-for="task in ['剪视频', '改简历', '旅游攻略']" :key="task" type="button" data-testid="search-task" @click="tryTask(task)">{{ task }}</button>
+          </div>
+          <div v-if="showLibraryFail" class="sp-tools" role="alert" data-testid="search-library-fail">
+            <span>Prompt 和 Skills 暂时无法搜索</span>
+            <button type="button" data-testid="search-retry" @click="retryLoad">重试</button>
+          </div>
           <div :id="LIST_ID" class="sp-list" role="listbox" :aria-label="typed ? '结果' : '全部 Bot 和小队'">
+            <div v-if="collections.length" class="sp-group" role="group" aria-label="专题" data-group="collection">
+              <div class="sp-heading" aria-hidden="true" :data-count="collections.length">专题</div>
+              <div v-for="(topic, index) in collections" :id="options[index].id" :key="topic.slug" class="sp-item" data-testid="search-collection" :data-slug="topic.slug"
+                role="option" :aria-selected="index === active" @pointermove="onHover($event, index)" @click="choose(index)">
+                <span class="sp-topic" aria-hidden="true"><BzIcon name="grid" /></span>
+                <span class="sp-text"><span data-part="name">{{ topic.title }}</span><span data-part="tagline">{{ topic.blurb }}</span></span>
+                <span class="sp-enter" aria-hidden="true">
+                  <kbd class="sp-key"><svg class="sp-glyph" viewBox="0 0 16 16"><path :d="GLYPHS.enter" /></svg></kbd>
+                </span>
+              </div>
+            </div>
             <div v-if="results.length" class="sp-group" role="group" :aria-label="botTitle" data-group="bot">
-              <div class="sp-heading" aria-hidden="true">{{ botTitle }}</div>
+              <div class="sp-heading" aria-hidden="true" :data-count="matches.length">{{ botTitle }}</div>
               <div
                 v-for="(bot, index) in results" :id="optionId(bot.slug)" :key="bot.slug"
                 class="sp-item" data-testid="search-item" :data-slug="bot.slug" :style="tint(bot)"
-                role="option" :aria-selected="index === active"
-                @pointermove="onHover($event, index)" @click="choose(index)"
+                role="option" :aria-selected="botStart + index === active"
+                @pointermove="onHover($event, botStart + index)" @click="choose(botStart + index)"
               >
                 <span class="sp-face" aria-hidden="true">
-                  <BotPortrait :bot="bot" :rest="index === active ? 'wide' : 'idle'" />
+                  <BotPortrait :bot="bot" :rest="botStart + index === active ? 'wide' : 'idle'" />
                 </span>
                 <span class="sp-text">
                   <span data-part="name"><BotName :bot="bot" small /></span>
@@ -437,16 +586,22 @@ onBeforeUnmount(() => {
                   <kbd class="sp-key"><svg class="sp-glyph" viewBox="0 0 16 16"><path :d="GLYPHS.enter" /></svg></kbd>
                 </span>
               </div>
-              <p v-if="more > 0" class="sp-more" role="presentation">还有 {{ more }} 个</p>
+              <div v-if="botMore" :id="expandId('bot')" class="sp-item sp-expand" data-testid="search-expand" data-kind="bot"
+                role="option" :aria-selected="botStart + results.length === active"
+                @pointermove="onHover($event, botStart + results.length)" @click="choose(botStart + results.length)">
+                <span class="sp-face" aria-hidden="true"></span>
+                <span class="sp-text"><span data-part="name">{{ expandLabel('bot', matches.length) }}</span></span>
+                <span class="sp-expand-icon" aria-hidden="true"><BzIcon name="chevron-down" /></span>
+              </div>
             </div>
             <!-- 小队单独一组，排在 Bot 后面；条目前面是一小张合影。 -->
             <div v-if="squadResults.length" class="sp-group" role="group" :aria-label="SQUAD_COPY.title" data-group="squad">
-              <div class="sp-heading" aria-hidden="true">{{ SQUAD_COPY.title }}</div>
+              <div class="sp-heading" aria-hidden="true" :data-count="squadMatches.length">{{ SQUAD_COPY.title }}</div>
               <div
                 v-for="(squad, index) in squadResults" :id="squadOptionId(squad.slug)" :key="squad.slug"
                 class="sp-item" data-testid="search-squad" :data-slug="squad.slug"
-                role="option" :aria-selected="results.length + index === active"
-                @pointermove="onHover($event, results.length + index)" @click="choose(results.length + index)"
+                role="option" :aria-selected="squadStart + index === active"
+                @pointermove="onHover($event, squadStart + index)" @click="choose(squadStart + index)"
               >
                 <span class="sp-face sp-team" aria-hidden="true">
                   <SquadStill v-for="face in faces(squad)" :key="face.slug" :bot="face" />
@@ -459,11 +614,18 @@ onBeforeUnmount(() => {
                   <kbd class="sp-key"><svg class="sp-glyph" viewBox="0 0 16 16"><path :d="GLYPHS.enter" /></svg></kbd>
                 </span>
               </div>
+              <div v-if="squadMore" :id="expandId('squad')" class="sp-item sp-expand" data-testid="search-expand" data-kind="squad"
+                role="option" :aria-selected="squadStart + squadResults.length === active"
+                @pointermove="onHover($event, squadStart + squadResults.length)" @click="choose(squadStart + squadResults.length)">
+                <span class="sp-face" aria-hidden="true"></span>
+                <span class="sp-text"><span data-part="name">{{ expandLabel('squad', squadMatches.length) }}</span></span>
+                <span class="sp-expand-icon" aria-hidden="true"><BzIcon name="chevron-down" /></span>
+              </div>
             </div>
             <!-- Prompt、Skills 各一组，排在小队后面；条目前面是收录库同款的分类砖，标签用分类色。 -->
             <template v-for="group in libraryGroups" :key="group.kind">
               <div v-if="group.items.length" class="sp-group" role="group" :aria-label="group.title" :data-group="group.kind">
-                <div class="sp-heading" aria-hidden="true">{{ group.title }}</div>
+                <div class="sp-heading" aria-hidden="true" :data-count="group.total">{{ group.title }}</div>
                 <div
                   v-for="(entry, index) in group.items" :id="entryOptionId(group.kind, entry.slug)" :key="entry.slug"
                   class="sp-item" :data-testid="`search-${group.kind}`" :data-slug="entry.slug" :style="entryTint(group.kind, entry)"
@@ -482,9 +644,17 @@ onBeforeUnmount(() => {
                     <kbd class="sp-key"><svg class="sp-glyph" viewBox="0 0 16 16"><path :d="GLYPHS.enter" /></svg></kbd>
                   </span>
                 </div>
+                <div v-if="group.more" :id="expandId(group.kind)" class="sp-item sp-expand" data-testid="search-expand" :data-kind="group.kind"
+                  role="option" :aria-selected="group.start + group.items.length === active"
+                  @pointermove="onHover($event, group.start + group.items.length)" @click="choose(group.start + group.items.length)">
+                  <span class="sp-mark" aria-hidden="true"></span>
+                  <span class="sp-text"><span data-part="name">{{ expandLabel(group.kind, group.total) }}</span></span>
+                  <span class="sp-expand-icon" aria-hidden="true"><BzIcon name="chevron-down" /></span>
+                </div>
               </div>
             </template>
           </div>
+          <p v-if="libraryPending && !options.length" class="sp-tools" aria-live="polite">正在搜索 Prompt 和 Skills…</p>
           <div v-if="showEmpty" class="sp-empty" data-testid="search-empty">
             <span class="sp-sleeper" aria-hidden="true"><BotPortrait :bot="SLEEPER" rest="sleep" /></span>
             <span>{{ emptyText }}</span>
@@ -664,7 +834,21 @@ onBeforeUnmount(() => {
 .sp-enter { flex: none; display: grid; visibility: hidden; }
 .sp-item[aria-selected="true"] .sp-enter { visibility: visible; }
 
-.sp-more { margin: 0; padding: 6px 10px 4px; font-size: 12px; line-height: 16px; color: var(--bz-text-3); }
+.sp-heading::after { content: ' · ' attr(data-count); font-variant-numeric: tabular-nums; }
+.sp-topic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; background: var(--bz-surface-3); border-radius: var(--bz-r-control); }
+.sp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 12px 16px 0; font-size: 13px; color: var(--bz-text-2); }
+.sp-tools button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--bz-border-strong); border-radius: var(--bz-r-control); color: var(--bz-ink); cursor: pointer; }
+.sp-tools button:hover, .sp-tools button:focus-visible { background: var(--bz-surface-3); }
+.sp-tools button:focus-visible { outline: 2px solid var(--bz-ink); outline-offset: 2px; }
+.sp-tools[role="alert"], p.sp-tools { padding-bottom: 12px; }
+.sp-expand { color: var(--bz-text-2); }
+.sp-expand .sp-text [data-part="name"] { font-weight: 500; color: var(--bz-text-2); }
+.sp-expand-icon { flex: none; display: grid; place-items: center; margin-left: auto; color: var(--bz-text-3); }
+@media (pointer: coarse) { .sp-tools button { min-height: 44px; } }
+@media (max-height: 480px) {
+  .sp { --sp-top: 8px; }
+  .sp .sp-foot { display: none; }
+}
 /* 小合影：32px 的头像位里放三只小 Bot，队长在前面正中，两个队员在后面左右 */
 .sp-team :deep(.squad-still) { position: absolute; width: 18px; height: 18px; pointer-events: none; }
 .sp-team :deep(.squad-still:nth-child(1)) { z-index: 1; left: 5px; top: 12px; width: 22px; height: 22px; }
@@ -732,7 +916,8 @@ onBeforeUnmount(() => {
 @media (max-width: 480px) {
   .sp-field { padding: 0 8px 0 14px; gap: 10px; }
   .sp-foot { padding-inline: 14px; }
-  .sp-more, .sp-heading { padding-inline: 8px; }
+  .sp-heading { padding-inline: 8px; }
+  .sp-tools { padding-inline: 14px; }
   .sp-list { padding-inline: 6px; }
   .sp-item { gap: 10px; padding-inline: 8px; }
 }

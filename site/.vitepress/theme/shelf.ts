@@ -70,6 +70,19 @@ export function collectionBots<T extends ShelfBot>(collection: ShelfCollection, 
   return collection.bots.flatMap((slug) => bySlug.get(slug) ?? [])
 }
 
+/** 专题只搜标题中的连续短语，避免单字或介绍里的散词抢在资源前面。 */
+export function matchCollections<T extends { title: string }>(items: readonly T[], query: string): T[] {
+  const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+  const raw = normalize(query)
+  if (!raw) return []
+  if (raw === '专题') return [...items]
+  const phrase = raw.replace(/^(?:我想要?|我要|请?帮我)/, '')
+  return items.filter(item => {
+    const title = normalize(item.title)
+    return title === raw || (phrase.length >= 3 && title.includes(phrase))
+  })
+}
+
 export interface ShelfFilter { role: string; collection: string | null }
 
 /**
