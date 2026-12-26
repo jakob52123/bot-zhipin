@@ -10,7 +10,7 @@ agents:
 - Claude Code
 - Codex
 - Cursor
-summary: 它先看项目资料，只追问会改变方案的问题，列出两三种做法让你选。选定后，它会把设计文档写进仓库的 docs/superpowers/specs/ 并提交到 Git；你确认方案前，它不会写实现代码。要看草图时，可以用 Node.js 打开本地预览。安装会装上整套 Superpowers：15 个技能加一个会话启动钩子。以后每次开会话，助手都会先查该用哪个技能。用 Claude Code 时，想只对当前项目生效，可在安装命令末尾加 --scope project。
+summary: 它先看项目资料，只追问会改变方案的问题，列出两三种做法让你选。选定后，它会把设计文档写进仓库的 docs/superpowers/specs/ 并提交到 Git；你确认方案前，它不会写实现代码。一个文件就能写完的小工具，新版会直接做好，再说明用了哪些默认值；几行的小改动，给你看过、你点头就改，不写文档。要看草图时，可以用 Node.js 打开本地预览。安装会装上整套 Superpowers：15 个技能加一个会话启动钩子。以后每次开会话，助手都会先查该用哪个技能。用 Claude Code 时，想只对当前项目生效，可在安装命令末尾加 --scope project。
 install:
 - agent: Claude Code
   command: claude plugin install superpowers@claude-plugins-official
@@ -22,13 +22,13 @@ install:
   command: /add-plugin superpowers
   note: 在 Cursor 的 Agent 对话框输入。
 source:
-  url: https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/brainstorming
+  url: https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195/skills/brainstorming
   name: obra/superpowers
 author:
   name: Jesse Vincent
   url: https://github.com/obra
 license: MIT
-licenseUrl: https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/LICENSE
+licenseUrl: https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/LICENSE
 requires:
 - Git
 - Node.js（可选，用于草图预览）
