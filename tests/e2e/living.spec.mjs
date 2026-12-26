@@ -60,7 +60,7 @@ test('详情按钮只驱动本地 Bot，导入上报、App 唤起与复制播报
   const bot = page.locator('.detail-header').getByTestId('live-bot')
   await page.getByTestId('btn-prompt').click()
   await expect(bot).toHaveAttribute('data-state', 'wink')
-  await expect(page.locator('[aria-live="polite"]')).toHaveText('已复制安装提示词')
+  await expect(page.locator('[aria-live="polite"]')).toHaveText('已复制，发给 Grok Bot')
   const request = page.waitForRequest((r) => r.url().endsWith('/api/click') && r.postDataJSON().kind === 'import')
   await page.getByTestId('btn-import').click()
   await expect(bot).toHaveAttribute('data-state', 'comet')

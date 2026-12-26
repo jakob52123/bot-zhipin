@@ -69,6 +69,7 @@
 .detail-rail .bot-actions { flex-direction: column; gap: var(--bz-sp-2); }
 /* 实心的主按钮高 44；下面的次级按钮跟它等高 */
 .detail-rail .bot-actions > .bz-btn { height: 44px; padding-inline: var(--bz-sp-4); }
+.detail-rail .bot-actions > .bz-btn.copied { height: auto; min-height: 44px; white-space: normal; }
 .detail-rail .bot-actions-note { margin-top: var(--bz-sp-2); text-align: center; }
 /* 四项属性：四格并排。上面一行小字是名称，下面一行是图标 + 值 */
 .rail-facts { display: flex; margin: 20px 0 0; padding: var(--bz-sp-4) 0; border-block: 1px solid var(--bz-hairline); }

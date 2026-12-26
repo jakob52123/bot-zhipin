@@ -185,6 +185,7 @@ export const SQUAD_COPY = {
   // 复制口令建队。Grok 自建队复制后提示把整段消息发到哪里。
   copyKickoff: '复制组队提示词',
   grokCopied: '已复制，发给 Grok Bot',
+  openbotCopied: '已复制，发给 OpenBot 或 Grok Bot',
   // 只给读屏：复制不了时正文已经选中
   copyFailed: '没复制上，已选中文字，按 ⌘C 或 Ctrl+C 复制',
   quota: '额度',

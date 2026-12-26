@@ -332,20 +332,22 @@ test('同一个排序指示块滑动、头像玻璃砖静止不漂移、正热�
   await expect(card(page, weekly).getByTestId('heat')).toHaveCount(0)
 })
 
-test('复制成功单一播报区、1.8 秒恢复；失败 dialog 全选/焦点/遮罩/Esc', async ({ page }) => {
+test('复制成功单一播报区、约 8 秒恢复；失败 dialog 全选/焦点/遮罩/Esc', async ({ page }) => {
   await page.addInitScript(() => {
     window.denyClipboard = false
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => window.denyClipboard ? Promise.reject(new Error('拒绝')) : Promise.resolve() } })
   })
   await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__)
   const copy = card(page, weekly).getByTestId('btn-prompt')
   await copy.click()
-  await expect(copy).toHaveText('已复制')
+  await expect(copy).toHaveText('已复制，发给 Grok Bot')
   await expect(page.locator('.shelf-page [aria-live]')).toHaveCount(1)
-  await expect(page.locator('.shelf-page [aria-live]')).toHaveText('已复制安装提示词')
+  await expect(page.locator('.shelf-page [aria-live]')).toHaveText('已复制，发给 Grok Bot')
+  await expect(card(page, weekly).getByTestId('get-app')).toBeVisible()
   await page.waitForTimeout(1400)
-  await expect(copy).toHaveText('已复制')
-  await expect(copy).toHaveText('复制安装提示词', { timeout: 1000 })
+  await expect(copy).toHaveText('已复制，发给 Grok Bot')
+  await expect(copy).toHaveText('复制安装提示词', { timeout: 8000 })
   await page.evaluate(() => { window.denyClipboard = true })
   for (const method of ['Escape', 'backdrop', 'button']) {
     await copy.click()

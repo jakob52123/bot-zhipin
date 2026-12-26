@@ -29,7 +29,7 @@
 | `scripts/og/` | 构建结束时用本地字体子集生成 Bot、小队和全站的 PNG 分享图 | 维护者 |
 | `scripts/sync-assets.mjs` | 构建前把截图、头像复制到 `site/public/bot-assets/`，并生成 `site/public/api-data/slugs.json`、`squad-slugs.json`、`authors.json`（头像转发与作者页兜底共用） | 维护者 |
 | `site/` | VitePress 站点根目录；`site/.vitepress/meta.mjs` 放站名、仓库地址、安装提示词、默认台词、每个分组的一句说明（`CATEGORY_COPY`） | 维护者 |
-| `site/.vitepress/data/` | 数据加载器：`bots.data`（列表数据：Bot 摘要 + 装饰，不带 `about` 全文）、`squads.data`（小队摘要）、`curation.data`（策展）、`search-collections.data`（搜索面板用的专题 slug、标题、一句话）；都由 `bots.mjs` 的 `shelfData()` 一次算出，保证对得上 | 维护者 |
+| `site/.vitepress/data/` | 数据加载器：`bots.data`（列表数据：Bot 摘要 + 装饰，不带 `about` 全文）、`squads.data`（小队列表：成员不带导入字段）、`curation.data`（策展）、`search-collections.data`（搜索面板用的专题 slug、标题、一句话）；都由 `bots.mjs` 的 `shelfData()` 一次算出，保证对得上 | 维护者 |
 | `site/squads/[slug].md` + `[slug].paths.mjs` | 小队页的动态路由 `/squads/<slug>` | 维护者 |
 | `site/authors/[login].md` + `[login].paths.mjs` | 作者主页的动态路由 `/authors/<login>`，按小写 GitHub 登录名汇集 Bot 和小队 | 维护者 |
 | `site/.vitepress/theme/components/SquadReference.vue` | 小队页的「参考片」：竖屏视频和按秒跳播的台词；小队写了 `reference` 才有 | 维护者 |
@@ -122,14 +122,14 @@ bots/*/bot.yaml, *.md, screenshots/        squads/*/squad.yaml        curation/s
 | `pick` | 在 `curation.picks` 里的序号（从 0 起），不在里面是 `null` |
 | `squads` | 它所在的小队：`[{ slug, name, title, lead, detailUrl }]`，`title` 是它的队内岗位 |
 
-**小队摘要**（`squads.data`，数组；小队页的 `params.squad` 是同一个形状）：squad.yaml 的原字段（可选字段补默认值：`flow`、`setup`、`notes`、`missing` 是 `[]`，`kickoff`、`tryout` 是 `null`），加上：
+**小队摘要**（小队页的 `params.squad`；`squads.data` 是同一份，但成员去掉导入要用的字段，避免首页和搜索面板背上技能和试跑句）：squad.yaml 的原字段（可选字段补默认值：`flow`、`setup`、`notes`、`missing` 是 `[]`，`kickoff`、`tryout` 是 `null`），加上：
 
 | 字段 | 含义 |
 |---|---|
 | `detailUrl` | `/squads/<slug>` |
 | `author.link` | GitHub 主页，没有就用 `author.url`，都没有是 `null` |
 | `author.page` | 站内作者主页 `/authors/<小写登录名>`，没有 GitHub 是 `null`（Bot 摘要同理） |
-| `members[]` | `{ bot, title, does, lead, optional }` 加上对应 Bot 摘要的 `name`、`nameZh`、`tagline`、`category`、`detailUrl`、`templateUrl`、`quotaCost`、`permissions`、`prerequisites`、`avatar`、`needsAccount`、`selfRunning`；`bot` 是 slug |
+| `members[]` | `{ bot, slug, title, does, lead, optional }` 加上对应 Bot 摘要的 `name`、`nameZh`、`tagline`、`category`、`detailUrl`、`templateUrl`、`originalTemplateUrl`、`wear`、`quotaCost`、`permissions`、`prerequisites`、`avatar`、`needsAccount`、`selfRunning`、`platform`、`repoFiles`、`skills`、`hasRoutines`、`external`、`trial`；`bot` 和 `slug` 都是成员 slug。`squads.data` 的成员不带 `trial`、`skills`、`originalTemplateUrl`、`repoFiles`、`hasRoutines`、`external`、`templateUrl`、`platform` |
 | `leader` | 队长的 slug，没有是 `null` |
 | `quota` | `{ max, perMember: [{ bot, quotaCost }] }`，`max` 是成员里最高的一档 |
 | `permissions` | 成员权限的并集：`[{ permission, bots: [slug] }]`，按 schema 枚举顺序 |

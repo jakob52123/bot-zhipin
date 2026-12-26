@@ -76,8 +76,8 @@ test('热度更新不跳位、切换后重排、复制反馈与导入上报', as
   expect(await order(page)).toEqual([external, reviewer, weekly, unavailable])
   await expect(card(page, weekly).getByTestId('heat')).toHaveCount(0)
   await card(page, weekly).getByTestId('btn-prompt').click()
-  // 复制成功：文字换成「已复制」，前面的图标从 copy 换成对勾。
-  await expect(card(page, weekly).getByTestId('btn-prompt')).toHaveText('已复制')
+  // 复制成功：文字换成「已复制，发给 Grok Bot」，前面的图标从 copy 换成对勾。
+  await expect(card(page, weekly).getByTestId('btn-prompt')).toHaveText('已复制，发给 Grok Bot')
   await expect(card(page, weekly).getByTestId('btn-prompt').locator('svg')).toHaveAttribute('data-icon', 'check')
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(weeklyPrompt)
   await expect(card(page, weekly).getByTestId('heat')).toHaveText('热度 99')
@@ -94,8 +94,8 @@ test('热度更新不跳位、切换后重排、复制反馈与导入上报', as
   await expect.poll(() => clicks).toContainEqual({ slug: reviewer, kind: 'import' })
   await expect(page).toHaveURL(shelfURL)
   expect(context.pages()).toEqual([page])
-  await expect(card(page, weekly).getByTestId('btn-prompt')).toHaveText('复制安装提示词')
-  await expect(card(page, weekly).getByTestId('btn-prompt').locator('svg')).toHaveAttribute('data-icon', 'copy')
+  await expect(card(page, weekly).getByTestId('btn-prompt')).toHaveText('已复制，发给 Grok Bot')
+  await expect(card(page, weekly).getByTestId('btn-prompt').locator('svg')).toHaveAttribute('data-icon', 'check')
 })
 
 test('剪贴板和上报失败时仍可手动复制，不报页面错误', async ({ page }) => {
@@ -285,7 +285,7 @@ test('整张卡可点进详情；头像、作者、导入、复制在它上面�
   await bot.getByTestId('avatar').click()
   await expect(bot.getByTestId('pitch-bubble')).toHaveAttribute('data-open', 'true')
   await bot.getByTestId('btn-prompt').click()
-  await expect(bot.getByTestId('btn-prompt')).toHaveText('已复制')
+  await expect(bot.getByTestId('btn-prompt')).toHaveText('已复制，发给 Grok Bot')
   await expect(page).toHaveURL(/\/$/)
   // 桌面点导入触发该卡的上报，不跟随整卡链接。
   const request = page.waitForRequest((r) => r.url().endsWith('/api/click') && r.postDataJSON().kind === 'import')

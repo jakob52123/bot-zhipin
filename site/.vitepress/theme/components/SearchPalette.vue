@@ -7,6 +7,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vitepress'
 import { searchBots, searchLibrary, searchSquads, type SplitTerms } from '../search'
+import { pasteHint, recognizeShelfPaste } from '../search-paste'
 import { data as bots } from '../../data/bots.data.mjs'
 import { data as squadData } from '../../data/squads.data.mjs'
 import { data as collectionIndex } from '../../data/search-collections.data.mjs'
@@ -35,6 +36,7 @@ interface PaletteBot {
   avatar: string | null
   wear?: string | null
   detailUrl: string
+  platform?: string | null
 }
 
 interface PaletteSquad {
@@ -187,13 +189,17 @@ function loadTerms() {
   return termsLoad
 }
 
-const collections = computed(() => matchCollections(collectionIndex, query.value))
-const botStart = computed(() => collections.value.length)
 const typed = computed(() => query.value.trim() !== '')
+// 粘进来的是本站条目地址或安装/组队提示词时，直接列出那一条，不走普通检索。
+const pasted = computed(() => typed.value ? recognizeShelfPaste(query.value, shelf, squads) : null)
+const collections = computed(() => pasted.value ? [] : matchCollections(collectionIndex, query.value))
+const botStart = computed(() => collections.value.length)
 // 没输入时列全部 Bot 和小队。有输入时先走原检索；拆词到了再给原来为零的组补结果。
 const splitArg = computed(() => split.value ?? undefined)
 const matches = computed(() => {
   if (!typed.value) return shelf
+  if (pasted.value?.kind === 'bot') return shelf.filter((bot) => bot.slug === pasted.value!.slug)
+  if (pasted.value?.kind === 'squad') return []
   return searchBots(shelf, query.value, Infinity, splitArg.value)
 })
 const results = computed(() => expanded.value.has('bot') ? matches.value : matches.value.slice(0, LIMIT))
@@ -201,6 +207,8 @@ const botMore = computed(() => matches.value.length > results.value.length)
 const squadStart = computed(() => botStart.value + results.value.length + (botMore.value ? 1 : 0))
 const squadMatches = computed(() => {
   if (!typed.value) return squads
+  if (pasted.value?.kind === 'squad') return squads.filter((squad) => squad.slug === pasted.value!.slug)
+  if (pasted.value?.kind === 'bot') return []
   return searchSquads(squads, query.value, Infinity, splitArg.value)
 })
 const squadResults = computed(() => expanded.value.has('squad') ? squadMatches.value : squadMatches.value.slice(0, SQUAD_LIMIT))
@@ -210,8 +218,8 @@ const botTitle = computed(() => typed.value ? 'Bot' : '全部 Bot')
 const libraryPending = computed(() => typed.value && loadingLibrary.value)
 const libraryFailed = computed(() => !library.value && !loadingLibrary.value)
 const termsPending = computed(() => typed.value && !split.value && !termsSettled.value)
-const promptMatches = computed(() => searchLibrary(library.value?.prompts ?? [], query.value, Infinity, splitArg.value))
-const skillMatches = computed(() => searchLibrary(library.value?.skills ?? [], query.value, Infinity, splitArg.value))
+const promptMatches = computed(() => pasted.value ? [] : searchLibrary(library.value?.prompts ?? [], query.value, Infinity, splitArg.value))
+const skillMatches = computed(() => pasted.value ? [] : searchLibrary(library.value?.skills ?? [], query.value, Infinity, splitArg.value))
 const expandLabel = (kind: ResultKind, total: number) =>
   kind === 'bot' ? `全部 ${total} 个 Bot`
     : kind === 'squad' ? `全部 ${total} 支小队`
@@ -554,6 +562,10 @@ onBeforeUnmount(() => {
             <span>Prompt 和 Skills 暂时无法搜索</span>
             <button type="button" data-testid="search-retry" @click="retryLoad">重试</button>
           </div>
+          <div v-if="pasted?.prompt" class="sp-tools" data-testid="search-paste-hint">
+            <span>{{ pasteHint(pasted) }}</span>
+            <a href="https://x.ai/bot#download" target="_blank" rel="noopener noreferrer">下载 Grok Bot</a>
+          </div>
           <div :id="LIST_ID" class="sp-list" role="listbox" :aria-label="typed ? '结果' : '全部 Bot 和小队'">
             <div v-if="collections.length" class="sp-group" role="group" aria-label="专题" data-group="collection">
               <div class="sp-heading" aria-hidden="true" :data-count="collections.length">专题</div>
@@ -837,6 +849,7 @@ onBeforeUnmount(() => {
 .sp-heading::after { content: ' · ' attr(data-count); font-variant-numeric: tabular-nums; }
 .sp-topic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; background: var(--bz-surface-3); border-radius: var(--bz-r-control); }
 .sp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 12px 16px 0; font-size: 13px; color: var(--bz-text-2); }
+.sp-tools a { margin-left: auto; color: var(--bz-ink); }
 .sp-tools button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--bz-border-strong); border-radius: var(--bz-r-control); color: var(--bz-ink); cursor: pointer; }
 .sp-tools button:hover, .sp-tools button:focus-visible { background: var(--bz-surface-3); }
 .sp-tools button:focus-visible { outline: 2px solid var(--bz-ink); outline-offset: 2px; }

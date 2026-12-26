@@ -136,7 +136,7 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 .squad-detail > .back-link { margin-left: calc(-1 * var(--bz-sp-3)); }
 .squad-header { margin-top: var(--bz-sp-4); }
 .squad-stage { height: 280px; border-radius: var(--bz-r-panel); }
-.squad-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--bz-sp-6); margin-top: var(--bz-sp-6); }
+.squad-intro { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--bz-sp-6); margin-top: var(--bz-sp-6); }
 .squad-intro-text { min-width: 0; }
 .squad-byline { margin-left: var(--bz-sp-2); font-size: var(--bz-fs-sm); line-height: 22px; color: var(--bz-text-3); }
 /* 前面没有平台标签时，作者行就从头开始 */
@@ -146,9 +146,8 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 .squad-intro h1 { margin-top: var(--bz-sp-3); font-family: var(--bz-font-display); font-size: var(--bz-fs-h1); line-height: var(--bz-lh-h1); font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
 .squad-intro .squad-tagline { margin-top: var(--bz-sp-2); font-size: var(--bz-fs-title); line-height: 1.5; color: var(--bz-text-2); text-wrap: pretty; }
 .squad-start { flex: none; height: 44px; padding-inline: 20px; }
+.squad-start.copied { height: auto; min-height: 44px; max-width: 100%; white-space: normal; }
 .squad-prompt-actions { display: flex; flex: none; align-items: center; gap: var(--bz-sp-2); }
-/* 深色主题的主按钮是白底，「已复制」的绿字压深一档才看得清 */
-.dark .bz-btn.squad-start.copied { color: color-mix(in srgb, var(--bz-success) 40%, var(--bz-primary-fg)); }
 
 /* ---------- 4. 区块：标题 + 内容，不套大卡片；块与块之间 64（手机 48），正中一条细线 ---------- */
 .squad-section { margin-top: var(--bz-sp-6); padding-top: var(--bz-sp-6); border-top: 1px solid var(--bz-hairline); scroll-margin-top: var(--vp-nav-height); }
@@ -221,11 +220,13 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 .roster-name a { color: inherit; text-decoration: none; }
 /* 整行可点进这个成员的详情页：名字的链接铺满整行，头像（戳）和「导入」在它上面 */
 .roster-name a::after { content: ''; position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
-.roster-row :is(.roster-tile, .roster-import) { position: relative; z-index: 1; }
+.roster-row :is(.roster-tile, .roster-import, .bot-actions) { position: relative; z-index: 1; }
+.roster-row .bot-actions { justify-content: flex-end; align-items: center; }
 .roster-does { min-width: 0; font-size: var(--bz-fs-body); line-height: var(--bz-lh-body); color: var(--bz-text-2); text-wrap: pretty; }
 /* OpenBot 的岗位：右边是它用的模型，占「导入」那一格 */
 .roster-engine { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .roster-import[data-done="true"] > svg { color: var(--bz-success); }
+.roster-row .template-unavailable { white-space: nowrap; }
 .roster-row.is-missing .roster-name, .roster-row.is-missing .roster-does { color: var(--bz-text-3); }
 .roster-row.is-missing .roster-tile { border-style: dashed; border-color: var(--bz-border-strong); background: transparent; box-shadow: none; cursor: default; }
 .roster-row.is-missing .roster-tile::before { display: none; }
@@ -318,18 +319,22 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 .step-body { min-width: 0; }
 .step-title { font-family: var(--bz-font-display); font-size: var(--bz-fs-title); line-height: 28px; font-weight: 600; letter-spacing: -.01em; color: var(--bz-ink); }
 .step-body .step-detail { margin-top: var(--bz-sp-1); font-size: var(--bz-fs-body); line-height: var(--bz-lh-body); color: var(--bz-text-2); text-wrap: pretty; }
-/* 进度：一句「已导入 2 / 5」+ 一格一个成员的进度条，导入了就亮成它的颜色 */
+/* 进度：一句「已导入 2 / 5」或「必选已导入 1 / 2 · 可选 0 / 3」+ 一格一个成员的进度条，勾上了就亮成它的颜色。可选的格子空心。 */
 .setup-progress { display: flex; align-items: center; gap: var(--bz-sp-4); }
 .setup-progress .step-title { font-variant-numeric: tabular-nums; }
 .progress-track { display: flex; gap: var(--bz-sp-1); }
 .progress-track > i { width: 24px; height: 6px; border-radius: 3px; background: var(--bz-border-strong); transition: background-color var(--bz-dur-slow) var(--bz-ease); }
 .progress-track > i.on { background: var(--bz-bot-color); }
+.progress-track > i.opt { background: transparent; box-shadow: inset 0 0 0 1.5px var(--bz-border-strong); }
+.progress-track > i.opt.on { background: var(--bz-bot-color); box-shadow: none; }
 .setup-members { margin: var(--bz-sp-3) 0 0; padding: 0; list-style: none; border: 1px solid var(--bz-hairline); border-radius: var(--bz-r-card); background: var(--bz-surface-1); box-shadow: var(--bz-highlight); }
 .setup-member { display: flex; align-items: center; gap: var(--bz-sp-3); min-height: 48px; padding: var(--bz-sp-1) var(--bz-sp-2) var(--bz-sp-1) var(--bz-sp-3); }
 .setup-member + .setup-member { border-top: 1px solid var(--bz-hairline); }
-.setup-member-name { flex: 1; min-width: 0; overflow: hidden; font-size: var(--bz-fs-btn); line-height: 20px; font-weight: 600; color: var(--bz-ink); white-space: nowrap; text-overflow: ellipsis; transition: color var(--bz-dur) var(--bz-ease); }
+.setup-member-name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: var(--bz-fs-btn); line-height: 20px; font-weight: 600; color: var(--bz-ink); white-space: nowrap; text-overflow: ellipsis; transition: color var(--bz-dur) var(--bz-ease); }
 .setup-member.is-done .setup-member-name { color: var(--bz-text-3); }
-/* 打勾的圆：点「导入」自动勾上，也可以自己点它勾掉或补勾 */
+.setup-member .bot-actions { flex: none; align-items: center; margin-left: auto; justify-content: flex-end; }
+.setup-member .template-unavailable { white-space: nowrap; }
+/* 打勾的圆：只由用户自己点；点过「导入」还没勾的，圈换成这只 Bot 颜色的虚线 */
 .member-check {
   position: relative; display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: 1.5px solid var(--bz-border-hover); border-radius: 50%;
   background: transparent; color: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -340,6 +345,7 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
 /* 勾上以后是这只 Bot 的颜色；底和勾用 botPalette 算好的那一对，什么颜色的 Bot 上面的勾都看得清 */
 .member-check[aria-pressed="true"] { border-color: transparent; background: var(--bz-btn-bg, var(--bz-ink)); color: var(--bz-btn-fg, var(--bz-page)); }
 .member-check > svg { stroke-width: 2.5; }
+.setup-member.is-opened .member-check { border-style: dashed; border-color: var(--bz-bot-color, var(--bz-ink)); }
 /* 发给队长的消息：上面一行是收件人和「复制」，下面是正文 */
 .squad-message { border: 1px solid var(--bz-hairline); border-radius: var(--bz-r-card); background: var(--bz-surface-2); box-shadow: var(--bz-highlight); }
 .squad-message > header { display: flex; align-items: center; justify-content: space-between; gap: var(--bz-sp-3); min-height: 48px; padding: var(--bz-sp-2) var(--bz-sp-2) var(--bz-sp-2) var(--bz-sp-4); border-bottom: 1px solid var(--bz-hairline); }
@@ -445,7 +451,7 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
   .roster-tile { grid-area: tile; }
   .roster-who { grid-area: who; align-self: end; min-height: 24px; }
   .roster-does { grid-area: does; }
-  .roster-import, .roster-engine { grid-area: import; align-self: center; }
+  .roster-import, .roster-engine, .roster-row .bot-actions { grid-area: import; align-self: center; }
 }
 @media (max-width: 679px) {
   .squad-card { grid-template-columns: minmax(0, 1fr); gap: var(--bz-sp-4); }
@@ -463,14 +469,23 @@ img.squad-still { overflow: clip; border: 1px solid var(--bz-hairline); border-r
   .ref-line { padding: var(--bz-sp-3) var(--bz-sp-4); }
   .ref-en { font-size: var(--bz-fs-body); }
   .roster-row { grid-template-areas: "tile who" "tile does" ". import"; grid-template-columns: 48px minmax(0, 1fr); column-gap: var(--bz-sp-3); padding: var(--bz-sp-4) var(--bz-sp-3); }
-  .roster-import, .roster-engine { justify-self: start; margin-top: var(--bz-sp-3); }
+  .roster-engine, .roster-row .bot-actions { justify-self: start; margin-top: var(--bz-sp-3); }
   .roster-engine { margin-top: var(--bz-sp-2); }
   .setup-step { column-gap: var(--bz-sp-3); }
+  /* 清单窄屏：名字和「导入」占第一行；「可选」、下载入口各在下面自己一行，没有就不占高度 */
+  .setup-member { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; row-gap: 0; }
+  .setup-member > .bz-tag { grid-column: 3 / -1; grid-row: 2; justify-self: start; margin-bottom: var(--bz-sp-1); }
+  .setup-member .bot-actions { display: contents; }
+  .setup-member .bot-actions > * { grid-column: 4; grid-row: 1; }
+  .setup-member .bot-actions > :is(.action-prompt, .get-app) { grid-column: 3 / -1; justify-self: end; }
+  .setup-member .bot-actions > .action-prompt { grid-row: 3; }
+  .setup-member .bot-actions > .get-app { grid-row: 4; }
   .setup-progress { flex-wrap: wrap; row-gap: var(--bz-sp-1); }
   .cost-col { padding: var(--bz-sp-4); }
 }
 @media (pointer: coarse) {
   .squad-start { height: 48px; }
+  .squad-start.copied { min-height: 48px; }
   .member-check { width: 24px; height: 24px; }
   .setup-member { min-height: 52px; }
 }

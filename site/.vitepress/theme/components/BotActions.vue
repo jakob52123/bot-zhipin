@@ -2,11 +2,11 @@
 import { computed, inject, nextTick, onBeforeUnmount, ref } from 'vue'
 import { previewMode } from '../submit/preview-mode'
 const preview = inject(previewMode, false)
-import { installPrompt } from '../../meta.mjs'
+import { installPrompt, SQUAD_COPY } from '../../meta.mjs'
 import { OPENBOT } from '../../../../scripts/lib/platform.mjs'
 import { track } from '../track'
 import { reportClick } from '../heat'
-import { announce, announceCopy } from '../announce'
+import { announce } from '../announce'
 import { writeClipboard } from '../clipboard'
 import { useBotAction } from '../live/scope'
 const play = useBotAction()
@@ -17,7 +17,7 @@ import BzIcon from './BzIcon.vue'
 // OpenBot 的 Bot 没有模板链接，没有「导入」：「复制安装提示词」升成主按钮（列表卡实心小号、详情页实心撑满）。
 // 这段提示词 OpenBot 和 Grok Bot 都能用（决策 84）。
 // 模板暂不可用时同样没有「导入」，只留状态文字；有仓库文件的把复制升成主按钮。
-// from：埋点里记从哪儿点的，不传就按 compact 算（列表卡 / 详情页）；主推卡传 featured。
+// from：埋点里记从哪儿点的，不传就按 compact 算（列表卡 / 详情页）；主推卡传 featured；小队页传 squad_lineup / squad_setup。
 const props = defineProps<{
   bot: {
     slug: string; templateUrl: string | null; originalTemplateUrl?: string | null; external?: boolean; platform?: string; repoFiles?: boolean
@@ -25,17 +25,27 @@ const props = defineProps<{
     trial?: string | null; about?: { trial?: string | null; starters?: string[] } | null
   }
   compact?: boolean
-  from?: 'card' | 'featured' | 'detail'
+  ghost?: boolean
+  done?: boolean
+  who?: string
+  squad?: string
+  importTestid?: string
+  importClass?: string
+  from?: 'card' | 'featured' | 'detail' | 'squad_lineup' | 'squad_setup'
 }>()
+const emit = defineEmits<{ launch: []; opened: [] }>()
 const openbot = computed(() => props.bot.platform === OPENBOT)
 // 仓库里有没有这个 Bot 的文件：投稿预览的旧数据没有 repoFiles 时，照旧按「作者投稿才有」算。
 const repoFiles = computed(() => props.bot.repoFiles ?? !props.bot.external)
 const unavailable = computed(() => !!props.bot.originalTemplateUrl && !props.bot.templateUrl)
 const copyPrimary = computed(() => openbot.value || unavailable.value)
 const from = computed(() => props.from ?? (props.compact ? 'card' : 'detail'))
-// 主推卡平时只放「导入」（OpenBot 放复制）；不可用时才露出复制。列表卡和详情页照旧两个都给。
-const showPrompt = computed(() => repoFiles.value && (from.value !== 'featured' || copyPrimary.value))
+const squadPlace = computed(() => from.value === 'squad_lineup' || from.value === 'squad_setup')
+// 主推卡和小队页平时只放「导入」（OpenBot 放复制）；不可用时才露出复制。列表卡和详情页照旧两个都给。
+const showPrompt = computed(() => repoFiles.value && ((from.value !== 'featured' && !squadPlace.value) || copyPrimary.value))
 const prompt = computed(() => installPrompt(props.bot.slug, props.bot.platform, props.bot))
+const importId = computed(() => props.importTestid ?? (from.value === 'featured' ? 'featured-import' : 'btn-import'))
+const copiedLabel = computed(() => openbot.value ? SQUAD_COPY.openbotCopied : SQUAD_COPY.grokCopied)
 
 // 导入：复制试跑句（没写就用第一条开场白），再直接唤起 App 的导入窗口。
 // x.ai 模板页 https://x.ai/bot/<id> 上的「Add to Grok Bot」就是 grokbot://app/v1/bot-template?id=<id>，这里直接用它，省掉英文中转页。
@@ -65,10 +75,11 @@ async function copyPrompt() {
   if (await writeClipboard(prompt.value, 'dialog')) {
     track('bot_copy_prompt', { from: from.value, ok: true }, { slug: props.bot.slug })
     copied.value = true
+    copiedApp.value = true
     play({ state: 'wink' })
-    void announceCopy()
+    void announce(copiedLabel.value)
     clearTimeout(timer)
-    timer = setTimeout(() => { copied.value = false }, 1800)
+    timer = setTimeout(() => { copied.value = false }, 8000)
   } else {
     track('bot_copy_prompt', { from: from.value, ok: false }, { slug: props.bot.slug })
     fallback.value = true
@@ -81,13 +92,18 @@ async function copyPrompt() {
 // 没装 Grok Bot 的人点了不会有反应：点完 3 秒内窗口一直没失焦（App 没被唤起），就在按钮下面给出下载入口。
 const GET_APP_URL = 'https://x.ai/bot#download'
 const getApp = ref(false)
+const copiedApp = ref(false)
 let getAppTimer: ReturnType<typeof setTimeout> | undefined
 let stopWatching: (() => void) | undefined
 function watchLaunch() {
   stopWatching?.()
   clearTimeout(getAppTimer)
   let left = false
-  const onLeave = () => { left = true }
+  const onLeave = () => {
+    if (left) return
+    left = true
+    emit('opened')
+  }
   window.addEventListener('blur', onLeave)
   document.addEventListener('visibilitychange', onLeave)
   stopWatching = () => {
@@ -108,21 +124,22 @@ const isTouch = () => typeof window !== 'undefined' && (window.matchMedia?.('(po
 async function importBot(event: MouseEvent) {
   if (preview || !props.bot.templateUrl) return
   play({ state: 'comet' })
+  emit('launch')
   if (event.type !== 'auxclick') reportClick(props.bot.slug, 'import')
   const mod = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0
   const direct = !mod && Boolean(appUrl.value) && !isTouch()
   if (direct) event.preventDefault()
   // 先复制再唤起：浏览器弹「打开 Grok Bot？」以后页面失焦，剪贴板就写不进去了。
   const result = mod ? undefined : !trial.value ? 'none' : await writeClipboard(trial.value) ? 'copied' : 'failed'
-  track('bot_import', { from: from.value, direct, ...(mod ? {} : { trial: result }), mod }, { slug: props.bot.slug })
-  if (mod) return
+  track('bot_import', { from: from.value, ...(props.squad ? { squad: props.squad } : {}), direct, ...(mod ? {} : { trial: result }), mod }, { slug: props.bot.slug })
+  if (mod) { emit('opened'); return }
   if (result === 'copied') {
     launched.value = true
     void announce('已复制开场白')
     clearTimeout(launchTimer)
     launchTimer = setTimeout(() => { launched.value = false }, 8000)
   }
-  if (!direct) return
+  if (!direct) { emit('opened'); return }
   // 用隐藏 iframe 唤起：浏览器不认这个协议时，失败的只是 iframe，当前页面还在（直接改 location 会把整页换成错误页）。
   const frame = document.createElement('iframe')
   frame.style.display = 'none'
@@ -144,10 +161,10 @@ onBeforeUnmount(() => { clearTimeout(timer); clearTimeout(launchTimer); clearTim
     <span v-if="unavailable" class="bot-actions-note template-unavailable" data-testid="template-unavailable">模板暂不可用</span>
     <template v-else-if="!openbot">
       <button v-if="preview" data-testid="btn-import" type="button" class="bz-btn action-import" :class="compact ? 'sm' : 'primary block'" aria-disabled="true"><BzIcon name="arrow-up-right" />{{ compact ? '导入' : '一键导入' }}</button>
-      <a v-else-if="bot.templateUrl" :data-testid="from === 'featured' ? 'featured-import' : 'btn-import'" class="bz-btn action-import" :class="[compact ? 'sm' : 'primary block', { copied: launched }]" :href="bot.templateUrl" target="_blank" rel="noopener noreferrer" data-track-own @click="importBot" @auxclick.middle="importBot"><BzIcon :name="launched ? 'check' : 'arrow-up-right'" />{{ launched ? (compact ? '已复制' : '已复制开场白') : (compact ? '导入' : '一键导入') }}<span v-if="!launched" class="bz-sr-only">（打开 Grok Bot）</span></a>
-      <a v-if="getApp && !preview" data-testid="get-app" class="bz-btn ghost get-app" :class="compact ? 'sm' : 'block'" :href="GET_APP_URL" target="_blank" rel="noopener noreferrer"><BzIcon name="arrow-up-right" />{{ compact ? '下载 Grok Bot' : '没装 Grok Bot？去下载' }}<span class="bz-sr-only">（在新标签页打开）</span></a>
+      <a v-else-if="bot.templateUrl" :data-testid="importId" class="bz-btn action-import" :class="[ghost ? 'ghost' : '', compact ? 'sm' : 'primary block', importClass, { copied: launched }]" :data-done="who && !ghost ? String(!!done) : undefined" :href="bot.templateUrl" target="_blank" rel="noopener noreferrer" data-track-own @click="importBot" @auxclick.middle="importBot"><BzIcon :name="launched || done ? 'check' : 'arrow-up-right'" />{{ launched ? (compact ? '已复制' : '已复制开场白') : (compact ? '导入' : '一键导入') }}<span v-if="!launched" class="bz-sr-only">{{ who || '' }}（打开 Grok Bot）</span></a>
     </template>
-    <button v-if="showPrompt" ref="copyButton" data-testid="btn-prompt" type="button" class="bz-btn action-prompt" :class="[copyPrimary ? (compact ? 'sm' : 'primary block') : (compact ? 'ghost sm' : 'block'), { copied }]" :aria-disabled="preview || undefined" @click="copyPrompt"><BzIcon :name="copied ? 'check' : 'copy'" />{{ copied ? '已复制' : '复制安装提示词' }}<span v-if="openbot && !copied" class="bz-sr-only">（发给 OpenBot 或 Grok Bot）</span></button>
+    <button v-if="showPrompt" ref="copyButton" data-testid="btn-prompt" type="button" class="bz-btn action-prompt" :class="[copyPrimary ? (compact ? 'sm' : 'primary block') : (compact ? 'ghost sm' : 'block'), { copied }]" :aria-disabled="preview || undefined" @click="copyPrompt"><BzIcon :name="copied ? 'check' : 'copy'" />{{ copied ? copiedLabel : '复制安装提示词' }}<span v-if="openbot && !copied" class="bz-sr-only">（发给 OpenBot 或 Grok Bot）</span></button>
+    <a v-if="(getApp || copiedApp) && !preview" data-testid="get-app" class="bz-btn ghost get-app" :class="compact ? 'sm' : 'block'" :href="GET_APP_URL" target="_blank" rel="noopener noreferrer"><BzIcon name="arrow-up-right" />{{ compact ? '下载 Grok Bot' : '没装 Grok Bot？去下载' }}<span class="bz-sr-only">（在新标签页打开）</span></a>
   </div>
   <p v-if="preview" class="bot-actions-note" data-testid="preview-actions-note">上架后可用</p>
   <dialog v-if="fallback && showPrompt" ref="dialog" class="prompt-fallback" data-testid="prompt-fallback" :aria-labelledby="`copy-title-${bot.slug}`" :aria-describedby="`copy-help-${bot.slug}`" @click="backdrop" @close="fallback = false; copyButton?.focus()">

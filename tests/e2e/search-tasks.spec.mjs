@@ -239,6 +239,33 @@ test('拆词加载失败时面板仍能按原检索搜索，没有失败提示',
   expect(errors).toEqual([])
 })
 
+test('粘贴安装提示词或本站地址时直接列出条目', async ({ page }) => {
+  const { installPrompt, botRepoUrl, SITE } = await import('../../site/.vitepress/meta.mjs')
+  await openPalette(page)
+  const prompt = installPrompt('demo-weekly-digest', 'Grok Bot', { skills: [{}], hasRoutines: false })
+  await input(page).fill(prompt)
+  await expect(page.getByTestId('search-empty')).toHaveCount(0)
+  await expect(page.locator('[data-testid="search-item"][data-slug="demo-weekly-digest"]')).toBeVisible()
+  await expect(page.getByTestId('search-paste-hint')).toContainText('这段话要发给 Grok Bot')
+  await expect(page.getByTestId('search-paste-hint').getByRole('link', { name: '下载 Grok Bot' })).toHaveAttribute('href', 'https://x.ai/bot#download')
+  await input(page).press('Enter')
+  await expect(page).toHaveURL(/\/bots\/demo-weekly-digest$/)
+
+  await openPalette(page)
+  await input(page).fill(botRepoUrl('demo-weekly-digest'))
+  await expect(page.locator('[data-testid="search-item"][data-slug="demo-weekly-digest"]')).toBeVisible()
+  await expect(page.getByTestId('search-paste-hint')).toHaveCount(0)
+
+  await input(page).fill(`${SITE.url}/squads/demo-squad`)
+  await expect(page.locator('[data-testid="search-squad"][data-slug="demo-squad"]')).toBeVisible()
+  await page.locator('[data-testid="search-squad"][data-slug="demo-squad"]').click()
+  await expect(page).toHaveURL(/\/squads\/demo-squad$/)
+
+  await openPalette(page)
+  await input(page).fill(installPrompt('not-on-shelf'))
+  await expect(page.getByTestId('search-empty')).toBeVisible()
+})
+
 test('390 宽：示例任务和展开行不横向撑破面板', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openPalette(page)

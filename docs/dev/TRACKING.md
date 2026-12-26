@@ -50,7 +50,7 @@
 | `page_view` | 进一个页面：首次打开和站内跳转都算，只改查询串或锚点不算 | 详情页的 slug | `landing` 是不是本次会话第一页；`ref` 外站来源域名（只在 landing）；`prev` 上一页类型（只在站内跳转）；`utm_source` `utm_medium` `utm_campaign`（只在 landing） |
 | `bot_import` | 点任一「导入」 | 被导入的 Bot | `from`：`card` 列表卡 · `featured` 主推卡 · `detail` 详情页 · `squad_lineup` 小队阵容 · `squad_setup` 小队步骤；`squad` 小队 slug；`direct` 走了协议唤起；`trial` 试跑句复制结果 `none`/`copied`/`failed`；`mod` 按着修饰键或中键 |
 | `bot_no_app` | 导入后出现「没装 Grok Bot？去下载」 | 该 Bot | — |
-| `bot_copy_prompt` | 复制安装提示词，复制结果出来之后发（OpenBot 的 Bot 没有导入，这就是它的「拿走」） | 该 Bot | `from` `card`/`featured`/`detail`；`ok` |
+| `bot_copy_prompt` | 复制安装提示词，复制结果出来之后发（OpenBot 的 Bot 没有导入，这就是它的「拿走」；小队页只在成员模板暂不可用时出现） | 该 Bot | `from` `card`/`featured`/`detail`/`squad_lineup`/`squad_setup`；`ok` |
 | `bot_copy_starter` | 复制一条开场白，结果出来之后发 | 该 Bot | `index` 第几条（从 0 起）；`ok` |
 | `squad_start` | 点「开始组队」 | 小队 | — |
 | `squad_copy` | 复制口令或试一句 | 小队 | `which` `kickoff`/`tryout`；`ok` |

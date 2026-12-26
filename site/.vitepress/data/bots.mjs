@@ -83,6 +83,19 @@ export function listSummaries(bots, sources) {
   return botSummaries(bots, sources).map(({ about, ...bot }) => ({ ...bot, trial: about?.trial || about?.starters?.[0] || null }))
 }
 
+// 首页、搜索、球池只要成员的名字、岗位和样子。导入要用的试跑句、技能和仓库文件只放在小队详情页的路由参数里。
+const LIST_MEMBER_DROP = ['trial', 'skills', 'originalTemplateUrl', 'repoFiles', 'hasRoutines', 'external', 'templateUrl', 'platform']
+export function listSquads(bots, sources) {
+  return shelfData(bots, sources).squads.map((squad) => ({
+    ...squad,
+    members: squad.members.map((member) => {
+      const next = { ...member }
+      for (const field of LIST_MEMBER_DROP) delete next[field]
+      return next
+    }),
+  }))
+}
+
 // 数据加载器的监听范围。VitePress 1.6 的 glob 会从工作区外路径的共同祖先（可能是 /）遍历，
 // 所以仓库外的目录不放进来，改由 config 里的定点 watcher（bot-watch.mjs）负责。
 export function shelfWatch() {

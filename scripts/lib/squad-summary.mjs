@@ -13,8 +13,9 @@ const rows = (value) => Array.isArray(value) ? value.filter((item) => item !== n
 
 /** flow 里代表用户本人的写法。 */
 const YOU = 'you'
-// 成员从 Bot 摘要里带过来的字段。
-const MEMBER_FIELDS = ['name', 'nameZh', 'tagline', 'category', 'detailUrl', 'templateUrl', 'wear', 'quotaCost', 'permissions', 'prerequisites', 'avatar', 'needsAccount', 'selfRunning']
+// 成员从 Bot 摘要里带过来的字段。导入按钮还要用试跑句、不可用标记、仓库文件和技能这些。
+const MEMBER_FIELDS = ['name', 'nameZh', 'tagline', 'category', 'detailUrl', 'templateUrl', 'originalTemplateUrl', 'wear', 'quotaCost', 'permissions', 'prerequisites', 'avatar', 'needsAccount', 'selfRunning', 'platform', 'repoFiles', 'skills', 'hasRoutines', 'external']
+const trialOf = (bot) => text(bot.trial) || text(bot.about?.trial) || texts(bot.about?.starters)[0] || null
 
 /**
  * squad：读出来的小队模型（用到 slug 和 data）。
@@ -60,9 +61,10 @@ export function summarizeSquad(squad, { bots, enums }) {
     const bot = bots.get(member.bot)
     if (!bot) return []
     return [{
-      bot: member.bot, title: text(member.title), does: text(member.does),
+      bot: member.bot, slug: member.bot, title: text(member.title), does: text(member.does),
       lead: member.lead === true, optional: member.optional === true,
-      ...Object.fromEntries(MEMBER_FIELDS.map((field) => [field, bot[field]])),
+      ...Object.fromEntries(MEMBER_FIELDS.map((field) => [field, field === 'originalTemplateUrl' ? (bot.originalTemplateUrl ?? null) : bot[field]])),
+      trial: trialOf(bot),
     }]
   })
   const inSquad = new Set([YOU, ...members.map((member) => member.bot)])
