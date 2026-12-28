@@ -24,6 +24,7 @@ import BzIcon from './BzIcon.vue'
 import { mixIn } from '../ballpit-lineup'
 import { energy, fitRoundBox, makeBody, seeded, separation, step, type Body, type Box, type World } from '../ballpit-physics'
 import { displayName, fullName, originalName } from '../../../../scripts/lib/bot-name.mjs'
+import { withTrialName } from '../name-trial'
 
 interface ShelfBot { slug: string; name: string; nameZh?: string | null; tagline: string; detailUrl: string; avatar: string | null; wear?: string | null; face?: FaceSpec | null; squad?: string }
 interface Slot { bot: ShelfBot; color: string; size: number; seat: number }
@@ -37,7 +38,7 @@ const roles: ShelfBot[] = (squads as { slug: string; name: string; detailUrl: st
   .flatMap((squad) => squad.members.filter((member) => member.custom)
     .map((member) => ({ ...memberPortrait(member, squad.slug), tagline: member.does ?? '', detailUrl: squad.detailUrl, squad: squad.name })))
 const pick = (bot: ShelfBot) => ({ bot, color: portraitColor(bot) })
-const label = (bot: ShelfBot) => bot.squad ? `${bot.squad} ${fullName(bot)}` : fullName(bot)
+const label = (bot: ShelfBot) => bot.squad ? `${bot.squad} ${fullName(bot)}` : fullName(withTrialName(bot))
 
 // ---------- 选谁上场：确定性的，颜色轮着来，形状尽量不重样，灰黑的最多各一个 ----------
 function hueOf(hex: string) {
@@ -783,8 +784,8 @@ onBeforeUnmount(() => {
         <!-- 名片：中文叫法是主角，原名小字，一句话介绍；整张是进详情页的链接（岗位的进小队页） -->
         <div v-if="active === i" class="pit-card" data-testid="pit-card" @pointerenter="cardEnter" @pointerleave="cardLeave">
           <a class="pit-card-link" :href="slot.bot.detailUrl">
-            <span class="pit-card-name"><span>{{ displayName(slot.bot) }}</span><BzIcon class="pit-card-go" name="chevron-right" /></span>
-            <span v-if="originalName(slot.bot)" class="pit-card-alias">{{ originalName(slot.bot) }}</span>
+            <span class="pit-card-name"><span>{{ displayName(withTrialName(slot.bot)) }}</span><BzIcon class="pit-card-go" name="chevron-right" /></span>
+            <span v-if="originalName(withTrialName(slot.bot))" class="pit-card-alias">{{ originalName(withTrialName(slot.bot)) }}</span>
             <span class="pit-card-does">{{ slot.bot.tagline }}</span>
           </a>
         </div>

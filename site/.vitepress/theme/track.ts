@@ -3,6 +3,7 @@ import { EVENTS, EVENT_LIMITS } from '../../../functions/_lib/events'
 import type { Device, EventName, EventProps, PageType } from '../../../functions/_lib/events'
 
 import { SITE } from '../meta.mjs'
+import { trackedArm } from './name-trial-session'
 
 const hosts = new Set([new URL(SITE.url).hostname, 'localhost', '127.0.0.1'])
 const ENDPOINT = '/api/events'
@@ -144,6 +145,11 @@ function enqueue<N extends EventName>(name: N, props?: EventProps<N>, opts?: { s
   }
   const context = current ?? pageContext(location.pathname)
   const slug = opts?.slug === undefined ? context.slug : opts.slug
+  // 名字灰度：Bot 详情浏览，以及和某个 Bot 有关的导入、复制，带上当时显示的是哪种名字。
+  if (Object.hasOwn(EVENTS[name], 'nm') && (name !== 'page_view' || context.page === 'bot')) {
+    const arm = trackedArm(slug)
+    if (arm) cleanProps.nm = arm
+  }
   const event: QueuedEvent = {
     name, page: context.page, path: context.path, ...(slug !== null ? { slug } : {}),
     props: cleanProps, queuedAt: Date.now(),

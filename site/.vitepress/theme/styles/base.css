@@ -104,6 +104,8 @@
   flex: 1 1 4em; min-width: 0; max-width: max-content; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   font-family: var(--bz-font-text); font-size: var(--bz-fs-sm); font-weight: 400; letter-spacing: 0; color: var(--bz-text-3);
 }
+/* 名字灰度：首屏定下显示哪个名字之前占着位置不露出来（name-trial.ts） */
+.bz-name-wait .bz-name-trial { visibility: hidden; }
 /* 名字本身只有 13–14px 的地方：原名降到 12px，间距 4 */
 .bz-name.small { column-gap: var(--bz-sp-1); }
 .bz-name.small > .bz-name-orig { font-size: var(--bz-fs-xs); }

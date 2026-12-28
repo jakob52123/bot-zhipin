@@ -17,6 +17,7 @@ import { heatState, loadHeat } from '../heat'
 import { ACCOUNT_PERMISSIONS, SELF_RUNNING_PERMISSION, SEND_PERMISSION } from '../../../../scripts/lib/bot-summary.mjs'
 // 读屏和替代文字里怎么称呼它：有中文叫法用中文叫法。
 import { displayName } from '../../../../scripts/lib/bot-name.mjs'
+import { useTrialName } from '../name-trial'
 import { trialPrompt } from '../../meta.mjs'
 import BzIcon from './BzIcon.vue'
 import ExternalHint from './ExternalHint.vue'
@@ -35,7 +36,8 @@ const props = defineProps({
 })
 const paletteOf = (bot) => botPalette(portraitColor(bot))
 const palette = computed(() => paletteOf(props.bot))
-const called = computed(() => displayName(props.bot))
+const named = useTrialName()
+const called = computed(() => displayName(named(props.bot)))
 
 // 投稿预览里的数据可能还没通过校验：下面只认类型对的值，其余当作没写，页面不报错。
 const list = (value) => Array.isArray(value) ? value : []
@@ -174,7 +176,7 @@ onBeforeUnmount(() => watcher?.disconnect())
           </div>
           <div v-if="bot.forkedFrom" data-testid="forked-from">
             <dt>改编自</dt>
-            <dd><a :href="`/bots/${bot.forkedFrom}`" :target="preview ? '_blank' : undefined" :rel="preview ? 'noopener noreferrer' : undefined"><BotName :bot="{ name: bot.forkedFromName, nameZh: bot.forkedFromNameZh }" small /><ExternalHint v-if="preview" /></a></dd>
+            <dd><a :href="`/bots/${bot.forkedFrom}`" :target="preview ? '_blank' : undefined" :rel="preview ? 'noopener noreferrer' : undefined"><BotName :bot="{ slug: bot.forkedFrom, name: bot.forkedFromName, nameZh: bot.forkedFromNameZh }" small /><ExternalHint v-if="preview" /></a></dd>
           </div>
         </dl>
       </aside>

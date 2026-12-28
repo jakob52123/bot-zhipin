@@ -1,6 +1,7 @@
 import { cp, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { defineConfig, type HeadConfig, type PageData } from 'vitepress'
+import { TRIAL_WAIT_SCRIPT } from '../../scripts/lib/name-trial.mjs'
 import { SITE, CONTRIBUTE_URL, HERO_MASCOTS, AUTHOR_COPY } from './meta.mjs'
 import faces from './data/faces.json'
 import { shelfData } from './data/bots.mjs'
@@ -75,6 +76,7 @@ export default defineConfig({
     // 旧地址（*.pages.dev）打开时立刻换到正式域名，路径、参数、#后面的投稿包都带上。放在页面头部、渲染之前跑。
     // 不用 Functions 做 301：那样每个静态请求都要过一次函数，占免费额度。投稿页的 CSP 会自动给它算哈希（gen-headers.mjs）。
     ['script', {}, `if(location.hostname===${JSON.stringify(SITE.legacyHost)})location.replace(${JSON.stringify(SITE.url)}+location.pathname+location.search+location.hash)`],
+    ['script', {}, TRIAL_WAIT_SCRIPT],
   ],
   appearance: true,
   vite: { plugins: [botWatch(), skillMedia()] },

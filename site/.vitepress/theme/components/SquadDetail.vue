@@ -30,8 +30,10 @@ import { isReducedMotion } from '../live/clock'
 import { confirmMember, emptyProgress, openMember, parseProgress, progressCount, progressText, serializeProgress, squadStorageKey, type SquadProgress } from '../squad'
 // 读屏文本和悬停提示里怎么称呼成员：有中文叫法用中文叫法。
 import { displayName } from '../../../../scripts/lib/bot-name.mjs'
+import { useTrialName } from '../name-trial'
 import { OPENBOT } from '../../../../scripts/lib/platform.mjs'
 import { wearsShades } from '../wear'
+const named = useTrialName()
 
 interface Member extends PortraitMember {
   title: string | null; does: string | null; lead: boolean; optional: boolean
@@ -254,7 +256,7 @@ onBeforeUnmount(() => {
           <p class="roster-does" data-testid="member-does">{{ item.does }}</p>
           <span v-if="openbot" class="bz-tag roster-engine" data-testid="member-engine">{{ item.engine }}</span>
           <BotActions
-            v-else-if="!byPrompt" :bot="actionBot(item)" compact from="squad_lineup" :squad="squad.slug" import-testid="member-import" import-class="roster-import" :who="displayName(item)" :done="done(item.bot)"
+            v-else-if="!byPrompt" :bot="actionBot(item)" compact from="squad_lineup" :squad="squad.slug" import-testid="member-import" import-class="roster-import" :who="displayName(named(item))" :done="done(item.bot)"
             @launch="launchMember(item.bot)" @opened="markOpened(item.bot)"
           />
         </li>
@@ -296,12 +298,12 @@ onBeforeUnmount(() => {
               <li v-for="item in squad.members" :key="item.bot" class="setup-member bz-bot-scope" :class="{ 'is-done': done(item.bot), 'is-opened': opened(item.bot) }" :style="palette(item)" data-testid="setup-member" :data-slug="item.bot">
                 <button
                   type="button" class="member-check" data-testid="member-check" :aria-pressed="done(item.bot)"
-                  :aria-label="`${displayName(item)} ${SQUAD_COPY.importedLabel}`" @click="toggle(item.bot)"
+                  :aria-label="`${displayName(named(item))} ${SQUAD_COPY.importedLabel}`" @click="toggle(item.bot)"
                 ><BzIcon name="check" :size="12" /></button>
                 <SquadStill :bot="portrait(item)" />
                 <span class="setup-member-name"><BotName :bot="item" small /></span>
                 <span v-if="item.optional" class="bz-tag" data-testid="setup-optional">{{ SQUAD_COPY.optional }}</span>
-                <BotActions :bot="actionBot(item)" compact ghost from="squad_setup" :squad="squad.slug" import-testid="setup-import" :who="displayName(item)" @launch="launchMember(item.bot)" @opened="markOpened(item.bot)" />
+                <BotActions :bot="actionBot(item)" compact ghost from="squad_setup" :squad="squad.slug" import-testid="setup-import" :who="displayName(named(item))" @launch="launchMember(item.bot)" @opened="markOpened(item.bot)" />
               </li>
             </ul>
           </div>
@@ -358,7 +360,7 @@ onBeforeUnmount(() => {
             <li v-for="item in squad.permissions" :key="item.permission" class="cost-row" :title="copy.permissions[item.permission]">
               <span class="cost-name">{{ item.permission }}<span v-if="copy.permissions[item.permission]" class="bz-sr-only">：{{ copy.permissions[item.permission] }}</span></span>
               <span class="cost-bots">
-                <span v-for="slug in item.bots" :key="slug" :title="displayName(member(slug))"><SquadStill :bot="portrait(member(slug))" /><span class="bz-sr-only">{{ displayName(member(slug)) }}</span></span>
+                <span v-for="slug in item.bots" :key="slug" :title="displayName(named(member(slug)))"><SquadStill :bot="portrait(member(slug))" /><span class="bz-sr-only">{{ displayName(named(member(slug))) }}</span></span>
               </span>
             </li>
           </ul>

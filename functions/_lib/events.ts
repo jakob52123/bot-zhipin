@@ -19,6 +19,8 @@ const str = (max: number) => ({ type: 'str', max }) as const
 const oneOf = <const T extends readonly string[]>(...values: T) => ({ type: 'enum', values }) as const
 const int = (min: number, max: number) => ({ type: 'int', min, max }) as const
 const bool = { type: 'bool' } as const
+// 名字灰度（决策 90）：当时显示的是新名字还是旧名字。只有参加灰度的 Bot 才带，前端自动填。
+const nameArm = oneOf('new', 'old')
 
 export const EVENTS = {
   // 每进一个页面发一次：首次打开和站内跳转都算；只改查询串或锚点不算。
@@ -29,6 +31,7 @@ export const EVENTS = {
     utm_source: str(40), // 下面三个只在 landing 时有，取自地址栏
     utm_medium: str(40),
     utm_campaign: str(40),
+    nm: nameArm, // 只有 Bot 详情页才可能带
   },
   // 拿走：导入 Bot（热度照旧走 /api/click，这里另记一份带上下文的）
   bot_import: {
@@ -37,11 +40,12 @@ export const EVENTS = {
     direct: bool, // 走了 grokbot:// 协议唤起；false 表示只打开了 x.ai 模板页
     trial: oneOf('none', 'copied', 'failed'), // 导入时顺带复制试跑句的结果；没有试跑句是 none
     mod: bool, // 按着 Cmd/Ctrl/Shift 或中键点的（浏览器自己开新标签）
+    nm: nameArm,
   },
   // 导入后 3 秒页面没失焦、出现「没装 Grok Bot？去下载」：疑似没装 App
   bot_no_app: {},
-  bot_copy_prompt: { from: oneOf('card', 'featured', 'detail', 'squad_lineup', 'squad_setup'), ok: bool }, // ok=false 表示剪贴板不可用、退回了手动复制
-  bot_copy_starter: { index: int(0, 50), ok: bool },
+  bot_copy_prompt: { from: oneOf('card', 'featured', 'detail', 'squad_lineup', 'squad_setup'), ok: bool, nm: nameArm }, // ok=false 表示剪贴板不可用、退回了手动复制
+  bot_copy_starter: { index: int(0, 50), ok: bool, nm: nameArm },
   squad_start: {}, // 点「开始组队」
   squad_copy: { which: oneOf('kickoff', 'tryout'), ok: bool },
   prompt_copy: {

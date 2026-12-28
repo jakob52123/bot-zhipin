@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import BotPortrait from './BotPortrait.vue'
 import type { AvatarBot } from '../avatar'
 import { displayName } from '../../../../scripts/lib/bot-name.mjs'
+import { useTrialName } from '../name-trial'
 import { activePitch, nextPitch, nextPoke } from '../pitch'
 import { isReducedMotion, now, register } from '../live/clock'
 import type { Play } from '../live/playback'
@@ -10,6 +11,7 @@ import type { Play } from '../live/playback'
 const props = defineProps<{ bot: AvatarBot & { name: string; nameZh?: string | null; pitch?: string | null; pitches?: string[] }; wholeCard?: boolean }>()
 // 摘要里的 pitches 是台词数组；旧数据只有 pitch 一句。
 const lines = () => props.bot.pitches?.length ? props.bot.pitches : props.bot.pitch
+const named = useTrialName()
 const owner = Symbol('头像台词')
 const root = ref<HTMLElement>()
 const button = ref<HTMLButtonElement>()
@@ -122,7 +124,7 @@ defineExpose({ enter, leave, play })
     <div class="avatar-stage bz-tile" @pointerenter="!wholeCard && enter($event)" @pointerleave="!wholeCard && leave($event)">
       <button
         ref="button" type="button" class="bot-avatar" data-testid="avatar"
-        :aria-label="`听听${displayName(bot)}的自荐`" :aria-describedby="open ? bubbleId : undefined"
+        :aria-label="`听听${displayName(named(bot))}的自荐`" :aria-describedby="open ? bubbleId : undefined"
         @pointerdown="pointerFocus = true"
         @focus="focus" @blur="close" @click="click"
       >

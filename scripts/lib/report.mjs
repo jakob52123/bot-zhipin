@@ -1,4 +1,5 @@
 import { EVENTS, TAKE_EVENTS } from '../../functions/_lib/events.ts'
+import { TRIAL_NAMES, TRIAL_STANDALONE_SLUGS } from './name-trial.mjs'
 
 const dayMs = 86_400_000
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/
@@ -194,9 +195,76 @@ export async function buildReport({ runSql, today, days }) {
   })
   const notFound = await inPeriod(`SELECT path, COUNT(*) AS count FROM period WHERE page = '404' AND name = 'page_view'
     GROUP BY path ORDER BY count DESC, path LIMIT 10`)
+
+  const nameTrialRows = await inPeriod(`SELECT slug, nm,
+      SUM(picked) AS picked, SUM(viewed) AS viewed, COUNT(*) AS reached, SUM(taken) AS taken
+    FROM (
+      SELECT slug, json_extract(props, '$.nm') AS nm, sid,
+        MAX(CASE WHEN (name = 'page_view' AND page = 'bot' AND COALESCE(json_extract(props, '$.landing'), 0) != 1)
+          OR (name IN ('bot_import', 'bot_copy_prompt') AND COALESCE(json_extract(props, '$.from'), '') != 'detail')
+          THEN 1 ELSE 0 END) AS picked,
+        MAX(CASE WHEN name = 'page_view' AND page = 'bot' THEN 1 ELSE 0 END) AS viewed,
+        MAX(CASE WHEN name IN ('bot_import', 'bot_copy_prompt', 'bot_copy_starter') THEN 1 ELSE 0 END) AS taken
+      FROM period
+      WHERE slug IS NOT NULL
+        AND json_extract(props, '$.nm') IN ('new', 'old')
+        AND ((name = 'page_view' AND page = 'bot') OR name IN ('bot_import', 'bot_copy_prompt', 'bot_copy_starter'))
+      GROUP BY slug, nm, sid
+    ) GROUP BY slug, nm`)
+  const emptyArm = () => ({ picked: 0, viewed: 0, reached: 0, taken: 0, takeRate: null })
+  const armOf = (row) => {
+    if (!row) return emptyArm()
+    const picked = row.picked ?? 0, viewed = row.viewed ?? 0, reached = row.reached ?? 0, taken = row.taken ?? 0
+    return { picked, viewed, reached, taken, takeRate: ratio(taken, reached) }
+  }
+  const trialBySlug = new Map()
+  for (const row of nameTrialRows) {
+    if (!Object.hasOwn(TRIAL_NAMES, row.slug) || (row.nm !== 'new' && row.nm !== 'old')) continue
+    const current = trialBySlug.get(row.slug) ?? { old: emptyArm(), new: emptyArm() }
+    current[row.nm] = armOf(row)
+    trialBySlug.set(row.slug, current)
+  }
+  const trialBot = (slug) => {
+    const arms = trialBySlug.get(slug) ?? { old: emptyArm(), new: emptyArm() }
+    return {
+      slug, oldName: TRIAL_NAMES[slug].old, newName: TRIAL_NAMES[slug].name,
+      kind: TRIAL_NAMES[slug].kind, standalone: TRIAL_STANDALONE_SLUGS.has(slug),
+      old: arms.old, new: arms.new,
+    }
+  }
+  const sumGroup = (slugs) => {
+    const add = (into, arm) => {
+      into.picked += arm.picked
+      into.viewed += arm.viewed
+      into.reached += arm.reached
+      into.taken += arm.taken
+    }
+    const old = emptyArm(), neu = emptyArm()
+    for (const slug of slugs) {
+      const bot = trialBot(slug)
+      add(old, bot.old)
+      add(neu, bot.new)
+    }
+    old.takeRate = ratio(old.taken, old.reached)
+    neu.takeRate = ratio(neu.taken, neu.reached)
+    return { old, new: neu }
+  }
+  const trialSlugs = Object.keys(TRIAL_NAMES)
+  const nameTrial = {
+    groups: [
+      { label: '全部（不含百搭剪辑）', ...sumGroup(trialSlugs.filter((slug) => !TRIAL_STANDALONE_SLUGS.has(slug))) },
+      { label: '外号与梗（不含百搭剪辑）', ...sumGroup(trialSlugs.filter((slug) => TRIAL_NAMES[slug].kind === 'nick' && !TRIAL_STANDALONE_SLUGS.has(slug))) },
+      { label: '大白话', ...sumGroup(trialSlugs.filter((slug) => TRIAL_NAMES[slug].kind === 'plain')) },
+      { label: '百搭剪辑（单独算）', ...sumGroup(trialSlugs.filter((slug) => TRIAL_STANDALONE_SLUGS.has(slug))) },
+    ],
+    bots: trialSlugs.map(trialBot).sort((a, b) =>
+      (b.old.reached + b.new.reached) - (a.old.reached + a.new.reached) || a.slug.localeCompare(b.slug)),
+    hasData: trialBySlug.size > 0,
+  }
+
   return { periods, empty: false, overview, sources, modules, items: { topTakes, untaken },
     search: { top: topSearches, empty: emptySearches }, filters: { top: topFilters, empty: emptyFilters },
-    importing, submission, health: { copy, notFound },
+    importing, submission, health: { copy, notFound }, nameTrial,
   }
 }
 
@@ -256,5 +324,21 @@ export function renderReport(data) {
   section('健康', () => group(sub('复制失败', table(['事件', '失败次数', '复制次数', '失败占比'],
     data.health.copy.map((r) => [r.name, r.failed, r.total, percent(r.rate)]))),
   sub('404 路径前 10', table(['路径', '次数'], data.health.notFound.map((r) => [cell(r.path), r.count])))))
+  lines.push('## 名字灰度')
+  if (empty) lines.push('本期没有数据')
+  else if (!data.nameTrial?.hasData) lines.push('本期没有灰度数据')
+  else {
+    const armRows = (label, group) => ['old', 'new'].map((arm) => {
+      const row = group[arm]
+      return [label, arm === 'old' ? '旧名字' : '新名字', row.picked, row.viewed, row.reached, row.taken, percent(row.takeRate)]
+    })
+    const shown = data.nameTrial.bots.filter((bot) => bot.old.reached + bot.new.reached > 0)
+    lines.push(group(
+      sub('分组汇总', table(['分组', '版本', '站内点中', '详情浏览', '触达会话', '拿走会话', '拿走率'],
+        data.nameTrial.groups.flatMap((item) => armRows(item.label, item)))),
+      sub('各 Bot 明细', table(['Bot', '版本', '站内点中', '详情浏览', '触达会话', '拿走会话', '拿走率'],
+        shown.flatMap((bot) => armRows(`${bot.oldName} / ${bot.newName}`, bot)))),
+    ))
+  }
   return lines.join('\n\n') + '\n'
 }

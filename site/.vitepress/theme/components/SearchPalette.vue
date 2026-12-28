@@ -18,6 +18,7 @@ import { track } from '../track'
 import { previewMode } from '../submit/preview-mode'
 import { EVENTS } from '../../../../functions/_lib/events'
 import { displayName } from '../../../../scripts/lib/bot-name.mjs'
+import { TRIAL_NAMES } from '../name-trial'
 import { memberPortrait, portraitColor, usesImage, type PortraitMember } from '../avatar'
 import { faceColors } from '../face'
 import { markFor, type Kind } from '../library-marks'
@@ -37,6 +38,7 @@ interface PaletteBot {
   wear?: string | null
   detailUrl: string
   platform?: string | null
+  aliases?: string[]
 }
 
 interface PaletteSquad {
@@ -47,7 +49,7 @@ interface PaletteSquad {
   detailUrl: string
   author: { name: string }
   platform?: string
-  members: (PortraitMember & { title: string | null; lead: boolean })[]
+  members: (PortraitMember & { bot?: string; name?: string | null; nameZh?: string | null; title: string | null; lead: boolean })[]
 }
 
 /** 收录条目（Prompt、Skill）里面板要用的字段，见 data/library-search.data.mjs。 */
@@ -79,6 +81,18 @@ const entryOptionId = (kind: Kind, slug: string) => `bz-search-${kind}-${slug}`
 // 小标题和导航栏（config.mts 的 modules）一致。
 const LIBRARY_TITLES: Record<Kind, string> = { prompt: 'Prompt', skill: 'Skills' }
 const squads = squadData as PaletteSquad[]
+const squadBySlug = new Map(squads.map((squad) => [squad.slug, squad]))
+// 搜索小队时，成员的灰度新名也能命中；命中后还原成原来的小队数据用于展示。
+const searchableSquads = squads.map((squad) => ({
+  ...squad,
+  members: squad.members.map((member) => {
+    const slug = member.bot
+    if (!slug || !Object.hasOwn(TRIAL_NAMES, slug)) return member
+    const extra = TRIAL_NAMES[slug].name
+    const nameZh = [member.nameZh, extra].filter((value) => typeof value === 'string' && value.trim()).join(' ')
+    return { ...member, nameZh }
+  }),
+}))
 /** 小队条目前面的小合影：队长在前，再带两个队员。 */
 function faces(squad: PaletteSquad) {
   const lead = squad.members.find((member) => member.lead)
@@ -104,6 +118,8 @@ const HINTS = [
 const byName = new Intl.Collator('zh-CN')
 const shelf: PaletteBot[] = [...(bots as PaletteBot[])].sort((a, b) =>
   String(b.addedAt).localeCompare(String(a.addedAt)) || byName.compare(displayName(a), displayName(b)))
+  // 名字灰度期间，新旧名字都能搜到，不管这个人看到的是哪种。
+  .map((bot) => Object.hasOwn(TRIAL_NAMES, bot.slug) ? { ...bot, aliases: [TRIAL_NAMES[bot.slug].name] } : bot)
 
 const router = useRouter()
 const route = useRoute()
@@ -209,7 +225,7 @@ const squadMatches = computed(() => {
   if (!typed.value) return squads
   if (pasted.value?.kind === 'squad') return squads.filter((squad) => squad.slug === pasted.value!.slug)
   if (pasted.value?.kind === 'bot') return []
-  return searchSquads(squads, query.value, Infinity, splitArg.value)
+  return searchSquads(searchableSquads, query.value, Infinity, splitArg.value).map((squad) => squadBySlug.get(squad.slug) ?? squad)
 })
 const squadResults = computed(() => expanded.value.has('squad') ? squadMatches.value : squadMatches.value.slice(0, SQUAD_LIMIT))
 const squadMore = computed(() => squadMatches.value.length > squadResults.value.length)
