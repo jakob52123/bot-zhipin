@@ -47,11 +47,11 @@
 
 | 事件 | 什么时候发 | slug 是谁 | 字段 |
 |---|---|---|---|
-| `page_view` | 进一个页面：首次打开和站内跳转都算，只改查询串或锚点不算 | 详情页的 slug | `landing` 是不是本次会话第一页；`ref` 外站来源域名（只在 landing）；`prev` 上一页类型（只在站内跳转）；`utm_source` `utm_medium` `utm_campaign`（只在 landing） |
-| `bot_import` | 点任一「导入」 | 被导入的 Bot | `from`：`card` 列表卡 · `featured` 主推卡 · `detail` 详情页 · `squad_lineup` 小队阵容 · `squad_setup` 小队步骤；`squad` 小队 slug；`direct` 走了协议唤起；`trial` 试跑句复制结果 `none`/`copied`/`failed`；`mod` 按着修饰键或中键 |
+| `page_view` | 进一个页面：首次打开和站内跳转都算，只改查询串或锚点不算 | 详情页的 slug | `landing` 是不是本次会话第一页；`ref` 外站来源域名（只在 landing）；`prev` 上一页类型（只在站内跳转）；`utm_source` `utm_medium` `utm_campaign`（只在 landing）；`nm` 当时显示的是新名字还是旧名字（`new`/`old`，只有 Bot 详情页、且该 Bot 参加名字灰度时才带） |
+| `bot_import` | 点任一「导入」 | 被导入的 Bot | `from`：`card` 列表卡 · `featured` 主推卡 · `detail` 详情页 · `squad_lineup` 小队阵容 · `squad_setup` 小队步骤；`squad` 小队 slug；`direct` 走了协议唤起；`trial` 试跑句复制结果 `none`/`copied`/`failed`；`mod` 按着修饰键或中键；`nm` 当时显示的是新名字还是旧名字（`new`/`old`，只有参加名字灰度的 Bot 才带） |
 | `bot_no_app` | 导入后出现「没装 Grok Bot？去下载」 | 该 Bot | — |
-| `bot_copy_prompt` | 复制安装提示词，复制结果出来之后发（OpenBot 的 Bot 没有导入，这就是它的「拿走」；小队页只在成员模板暂不可用时出现） | 该 Bot | `from` `card`/`featured`/`detail`/`squad_lineup`/`squad_setup`；`ok` |
-| `bot_copy_starter` | 复制一条开场白，结果出来之后发 | 该 Bot | `index` 第几条（从 0 起）；`ok` |
+| `bot_copy_prompt` | 复制安装提示词，复制结果出来之后发（OpenBot 的 Bot 没有导入，这就是它的「拿走」；小队页只在成员模板暂不可用时出现） | 该 Bot | `from` `card`/`featured`/`detail`/`squad_lineup`/`squad_setup`；`ok`；`nm` 当时显示的是新名字还是旧名字（`new`/`old`，只有参加名字灰度的 Bot 才带） |
+| `bot_copy_starter` | 复制一条开场白，结果出来之后发 | 该 Bot | `index` 第几条（从 0 起）；`ok`；`nm` 当时显示的是新名字还是旧名字（`new`/`old`，只有参加名字灰度的 Bot 才带） |
 | `squad_start` | 点「开始组队」 | 小队 | — |
 | `squad_copy` | 复制口令或试一句 | 小队 | `which` `kickoff`/`tryout`；`ok` |
 | `prompt_copy` | 复制 Prompt | 该 Prompt | `from`：`list` 列表行标题旁 · `list_open` 列表展开后的工具条 · `detail_side` 详情侧栏 · `detail_body` 详情正文区 · `detail_en` 英文原文区；`lang` `translated` 复制的是本站中文译文 / `original` 复制的是原文；`ok` |
@@ -189,6 +189,7 @@ npm run report -- --json       # 输出 JSON，给以后做看板用
 7. **导入**：`direct` 占比、`trial` 分布、`bot_no_app` 次数占 `bot_import` 的比例。
 8. **投稿漏斗**：每个 `step` 的会话数，按第 3 节表的顺序；`submit_fail`、`bundle_error` 的 `code` 排行。
 9. **健康**：各复制事件 `ok=false` 的占比；404 页面的 `path` 前 10。
+10. **名字灰度**：参加对比的 Bot 按当时显示的新名字或旧名字，汇总站内点中、详情浏览、触达会话、拿走会话和拿走率；百搭剪辑单独成组。
 
 ## 8. 上线顺序
 

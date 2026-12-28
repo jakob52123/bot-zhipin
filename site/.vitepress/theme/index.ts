@@ -1,6 +1,7 @@
 import { installTracking } from './track'
 import DefaultTheme from 'vitepress/theme'
-import { h } from 'vue'
+import { h, onMounted } from 'vue'
+import { startNameTrial } from './name-trial'
 import NotFound from './components/NotFound.vue'
 import SearchPalette from './components/SearchPalette.vue'
 import ModuleNav from './components/ModuleNav.vue'
@@ -27,6 +28,7 @@ export default {
     // 全站页脚接在内容后面；搜索面板是浮层，放哪都一样
     'layout-bottom': () => [h(SiteFooter), h(SearchPalette)],
   }),
+  setup() { onMounted(startNameTrial) },
   enhanceApp({ router }) {
     if (inBrowser) installTracking(router)
     // 标签页小图标换成一只随机变化的 Bot；单独成块，不拖慢首屏。

@@ -223,28 +223,97 @@ it('健康：五种复制失败占比和 404 路径排行', () => {
   ], notFound: [{ path: '/missing/', count: 2 }, { path: '/gone/', count: 1 }] })
 })
 
-const headings = ['概览', '来源', '三个模块', '条目', '搜索', '筛选', '导入', '投稿漏斗', '健康']
-it('Markdown 包含区间、库名、九个标题及一位小数的百分数', () => {
+const headings = ['概览', '来源', '三个模块', '条目', '搜索', '筛选', '导入', '投稿漏斗', '健康', '名字灰度']
+it('Markdown 包含区间、库名、十个标题及一位小数的百分数', () => {
   const report = renderReport({ ...data, database: 'local' })
   expect(report).toContain('数据库：本地库')
   expect(report).toContain('本期（北京时间）：2026-11-20 至 2026-11-22')
   expect(report.match(/^## .+$/gm)).toEqual(headings.map((s) => `## ${s}`))
   expect(report).toContain('| 拿走率 | 75.0% | 25.0% | ↑50.0 个百分点 |')
   expect(report).toContain('| 协议唤起 | 2 | 66.7% |')
+  expect(data.nameTrial.hasData).toBe(false)
+  expect(data.nameTrial.bots).toHaveLength(20)
+  expect(data.nameTrial.groups.map((group) => group.label)).toEqual([
+    '全部（不含百搭剪辑）', '外号与梗（不含百搭剪辑）', '大白话', '百搭剪辑（单独算）',
+  ])
+  expect(report).toContain('## 名字灰度\n\n本期没有灰度数据')
 })
 
-it('无会话时拿走率未定义，空报告输出九段且退出 0', async () => {
+it('无会话时拿走率未定义，空报告输出十段且退出 0', async () => {
   const runSql = runner(proxy.env.DB)
   const empty = await buildReport({ runSql, today: '2026-12-01', days })
   expect(empty.overview.takeRate).toEqual({ current: null, previous: null, change: '—' })
   const print = vi.fn()
   expect(await runReport(['--local'], { runSql, today: '2026-12-01', print })).toBe(0)
-  expect(print.mock.calls[0][0].match(/本期没有数据/g)).toHaveLength(9)
+  expect(print.mock.calls[0][0].match(/本期没有数据/g)).toHaveLength(10)
   const withEvents = await buildReport({ runSql, today: '2026-11-20', days: 1 })
   expect(renderReport(withEvents)).toContain('| Prompt | 0 | 0 | — |')
   expect(renderReport(withEvents)).toContain('### UTM 来源\n\n无')
   const noPrevious = await buildReport({ runSql, today: '2026-11-16', days: 1 })
   expect(noPrevious.overview.sessions).toEqual({ current: 1, previous: 0, change: '—' })
+})
+
+it('名字灰度按会话去重，百搭剪辑单独成组，非名单 slug 不计入', async () => {
+  const trialDir = await mkdtemp(join(tmpdir(), 'bot-report-trial-'))
+  const configPath = join(trialDir, 'wrangler.toml')
+  await copyFile(join(root, 'wrangler.toml'), configPath)
+  const trialProxy = await getPlatformProxy({ configPath, envFiles: [], persist: false, remoteBindings: false })
+  const db = trialProxy.env.DB
+  try {
+  for (const file of (await readdir(join(root, 'migrations'))).filter((f) => f.endsWith('.sql')).sort()) {
+    const sql = await readFile(join(root, 'migrations', file), 'utf8')
+    await db.batch(unstable_splitSqlQuery(sql).map((statement) => db.prepare(statement)))
+  }
+  const statement = db.prepare('INSERT INTO events (at, day, name, page, path, slug, sid, vid, device, country, props) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+  const put = (name, page, props, { sid, slug }) => statement.bind(0, today, name, page, `/${page}/`, slug, sid, `visitor-${sid}`, 'desktop', 'CN', JSON.stringify(props))
+  await db.batch([
+    put('page_view', 'bot', { landing: true, nm: 'new' }, { sid: 'n1', slug: 'dr-eggbot' }),
+    put('page_view', 'bot', { landing: false, prev: 'home', nm: 'new' }, { sid: 'n1', slug: 'dr-eggbot' }),
+    put('bot_import', 'bot', { from: 'detail', nm: 'new' }, { sid: 'n1', slug: 'dr-eggbot' }),
+    put('page_view', 'bot', { landing: true, nm: 'old' }, { sid: 'o1', slug: 'dr-eggbot' }),
+    put('bot_copy_prompt', 'home', { from: 'card', ok: true, nm: 'old' }, { sid: 'o1', slug: 'dr-eggbot' }),
+    put('page_view', 'bot', { landing: false, nm: 'new' }, { sid: 'p1', slug: 'daily-lingo' }),
+    put('bot_copy_starter', 'bot', { index: 0, ok: true, nm: 'new' }, { sid: 'p1', slug: 'daily-lingo' }),
+    put('page_view', 'bot', { landing: true, nm: 'old' }, { sid: 'c1', slug: 'video-clip-sop' }),
+    put('bot_copy_prompt', 'bot', { from: 'detail', ok: true, nm: 'old' }, { sid: 'c1', slug: 'video-clip-sop' }),
+    put('page_view', 'bot', { landing: true, nm: 'new' }, { sid: 'x1', slug: 'alpha' }),
+    put('page_view', 'home', { landing: true, nm: 'new' }, { sid: 'h1', slug: 'dr-eggbot' }),
+    put('page_view', 'bot', { landing: true }, { sid: 'z1', slug: 'dr-eggbot' }),
+  ])
+  const report = await buildReport({ runSql: runner(db), today, days: 1 })
+  expect(report.nameTrial.hasData).toBe(true)
+  const egg = report.nameTrial.bots.find((bot) => bot.slug === 'dr-eggbot')
+  expect(egg).toMatchObject({
+    oldName: 'Bot 设计师', newName: 'Bot之母', kind: 'nick', standalone: false,
+    new: { picked: 1, viewed: 1, reached: 1, taken: 1, takeRate: 1 },
+    old: { picked: 1, viewed: 1, reached: 1, taken: 1, takeRate: 1 },
+  })
+  const lingo = report.nameTrial.bots.find((bot) => bot.slug === 'daily-lingo')
+  expect(lingo.new).toEqual({ picked: 1, viewed: 1, reached: 1, taken: 1, takeRate: 1 })
+  const clip = report.nameTrial.bots.find((bot) => bot.slug === 'video-clip-sop')
+  expect(clip).toMatchObject({ standalone: true, old: { picked: 0, viewed: 1, reached: 1, taken: 1, takeRate: 1 } })
+  expect(report.nameTrial.groups[0]).toMatchObject({
+    label: '全部（不含百搭剪辑）',
+    new: { picked: 2, viewed: 2, reached: 2, taken: 2, takeRate: 1 },
+    old: { picked: 1, viewed: 1, reached: 1, taken: 1, takeRate: 1 },
+  })
+  expect(report.nameTrial.groups[1].new.reached).toBe(1)
+  expect(report.nameTrial.groups[2].new.reached).toBe(1)
+  expect(report.nameTrial.groups[3]).toMatchObject({
+    label: '百搭剪辑（单独算）',
+    old: { reached: 1, taken: 1 },
+    new: { reached: 0, taken: 0, takeRate: null },
+  })
+  const markdown = renderReport({ ...report, database: 'local' })
+  expect(markdown).toContain('## 名字灰度')
+  expect(markdown).toContain('### 分组汇总')
+  expect(markdown).toContain('### 各 Bot 明细')
+  expect(markdown).toContain('Bot 设计师 / Bot之母')
+  expect(markdown).not.toContain('本期没有灰度数据')
+  } finally {
+    await trialProxy.dispose()
+    await rm(trialDir, { recursive: true, force: true })
+  }
 })
 
 it('只读护栏拒绝不符合前缀或带分号的语句', () => {

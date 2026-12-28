@@ -77,6 +77,32 @@ it.each(['a', 'x'.repeat(41), 'Upper', 'bad--slug', 'bad_slug', 'bad%20slug'])('
   expect(tracker.slugOf(`/bots/${slug}`)).toBeNull()
 })
 
+it('名字灰度：Bot 详情和拿走事件带 nm，首页、非 Bot 详情和非灰度 Bot 不带', () => {
+  loc.pathname = '/bots/dr-eggbot'
+  tracker.trackPageView('/bots/dr-eggbot')
+  tracker.track('bot_import', { from: 'detail', direct: false, trial: 'none', mod: false })
+  tracker.track('bot_copy_prompt', { from: 'card', ok: true }, { slug: 'dr-eggbot' })
+  tracker.trackPageView('/')
+  tracker.trackPageView('/prompts/dr-eggbot')
+  tracker.trackPageView('/bots/my-bot')
+  tracker.flush()
+  const views = sent().filter(e => e.name === 'page_view')
+  expect(views[0].props.nm).toMatch(/^(new|old)$/)
+  expect(sent().find(e => e.name === 'bot_import').props.nm).toBe(views[0].props.nm)
+  expect(sent().find(e => e.name === 'bot_copy_prompt').props.nm).toBe(views[0].props.nm)
+  expect(views[1].props).not.toHaveProperty('nm')
+  expect(views[2].props).not.toHaveProperty('nm')
+  expect(views[3].props).not.toHaveProperty('nm')
+})
+
+it('?names=new 强制预览时不带 nm', () => {
+  loc.search = '?names=new'
+  loc.pathname = '/bots/dr-eggbot'
+  tracker.trackPageView('/bots/dr-eggbot')
+  tracker.flush()
+  expect(sent()[0].props).not.toHaveProperty('nm')
+})
+
 it('track 使用入队时页面，支持覆盖或清除 slug，只保留声明过的非 undefined 字段', () => {
   tracker.trackPageView('/bots/my-bot.html')
   tracker.track('bot_import', { from: 'detail', direct: false, trial: undefined, unexpected: 'ignored', constructor: true })
