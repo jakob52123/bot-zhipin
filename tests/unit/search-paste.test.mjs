@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recognizeShelfPaste } from '../../site/.vitepress/theme/search-paste.ts'
+import { recognizeShelfPaste, pasteHint } from '../../site/.vitepress/theme/search-paste.ts'
 import { botRepoUrl, installPrompt, SITE } from '../../site/.vitepress/meta.mjs'
 import { buildGrokSetupPrompt, buildSquadPrompt } from '../../scripts/lib/squad-prompt.mjs'
 
@@ -76,6 +76,13 @@ describe('recognizeShelfPaste', () => {
       members: [{ name: '挖词专员', instruction: '负责挖词。' }],
     })
     expect(find(prompt)).toEqual({ kind: 'squad', slug: 'geo-team', prompt: true, openbot: false })
+  })
+
+  it('组队提示不再定向到单一客户端，单个 Bot 安装提示不变', () => {
+    expect(pasteHint(find('请为我建一支「开发专业团队」。'))).toBe('把组队提示词粘贴到你的 AI 对话')
+    expect(pasteHint(find('请为我建一支「GEO 团队」。'))).toBe('把组队提示词粘贴到你的 AI 对话')
+    expect(pasteHint(find(installPrompt('demo-weekly-digest')))).toBe('这段话要发给 Grok Bot')
+    expect(pasteHint(find(installPrompt('video-clip-sop', 'OpenBot', { skills: [], hasRoutines: false })))).toBe('这段话要发给 OpenBot 或 Grok Bot')
   })
 
   it('模板小队的口令没有地址也没有固定开头，认不出就交给普通搜索', () => {

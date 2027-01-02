@@ -2,7 +2,7 @@
   小队详情页：合影舞台 → 参考片（写了才有）→ 阵容 → 怎么配合 → 组队步骤 → 整队的代价 → 要知道的事。
   squad 的字段见 scripts/lib/squad-summary.mjs；copy 是权限和额度的说明（和 Bot 详情页同一份），只放在 title 和读屏文本里。
   Grok Bot 没有批量导入：成员逐个导入。点「导入」只记「已打开」，用户自己打勾才算「已导入」（localStorage，键 bz-squad-<slug>；存法和旧数据降级见 theme/squad.ts）。
-  原创 Grok 队和 OpenBot 队直接复制组队提示词。Grok 队把岗位指令交给已有 Bot，另提供开工资料和跟踪表。
+  自建岗位使用同一段跨工具组队提示词。带 grokSetup 的队另有开工资料和跟踪表。
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -137,22 +137,26 @@ function start() {
 
 /* ---------- 复制口令 ---------- */
 const copied = ref<string | null>(null)
-const kickoffSuccess = computed(() => openbot.value ? SQUAD_COPY.openbotCopied : SQUAD_COPY.grokCopied)
+const manualKickoff = ref(false)
+const kickoffSuccess = SQUAD_COPY.copied + '，' + SQUAD_COPY.kickoffNext
+let copyPending = false
 const blocks = new Map<string, HTMLElement>()
 const keepBlock = (key: string) => (el: unknown) => { if (el) blocks.set(key, el as HTMLElement); else blocks.delete(key) }
 let timer: ReturnType<typeof setTimeout> | undefined
 async function copyText(key: 'kickoff' | 'tryout', fromHead = false) {
   const text = props.squad[key]
-  if (!text) return
-  if (key === 'kickoff') reportClick(props.squad.slug, 'kickoff')
+  if (!text || copyPending) return
+  copyPending = true
   try {
+    if (key === 'kickoff') reportClick(props.squad.slug, 'kickoff')
     await navigator.clipboard.writeText(text)
     track('squad_copy', { which: key, ok: true })
     copied.value = key
+    manualKickoff.value = false
     // 有人戴墨镜的队：复制组队那一句，全队墨镜再掉一遍；其余照旧是队长眨个眼。
     if (key === 'kickoff' && props.squad.members.some(wearsShades)) photo.value?.drop()
     else if (leader.value) photo.value?.play(leader.value.bot, { state: 'wink' })
-    void announce(fromHead && key === 'kickoff' ? kickoffSuccess.value : SQUAD_COPY.copied)
+    void announce(fromHead && key === 'kickoff' ? kickoffSuccess : SQUAD_COPY.copied)
     clearTimeout(timer)
     timer = setTimeout(() => { copied.value = null }, fromHead && key === 'kickoff' ? 8000 : 1800)
   } catch {
@@ -164,14 +168,21 @@ async function copyText(key: 'kickoff' | 'tryout', fromHead = false) {
     const block = blocks.get(key)
     if (!block) return
     const disclosure = block.closest('details')
-    if (disclosure) disclosure.open = true
+    if (disclosure) {
+      manualKickoff.value = true
+      disclosure.open = true
+    }
     const range = document.createRange()
     range.selectNodeContents(block)
     const selection = window.getSelection()
     selection?.removeAllRanges()
     selection?.addRange(range)
-    // 头部的按钮离正文远：带过去，看得见选中了哪一段。
-    block.scrollIntoView({ behavior: isReducedMotion() ? 'auto' : 'smooth', block: 'nearest' })
+    // 长口令滚到展开栏，留出悬浮导航的高度，首行和手动复制提示都能看见。
+    const behavior = isReducedMotion() ? 'auto' : 'smooth'
+    if (disclosure) disclosure.scrollIntoView({ behavior, block: 'start' })
+    else block.scrollIntoView({ behavior, block: 'nearest' })
+  } finally {
+    copyPending = false
   }
 }
 
@@ -194,7 +205,12 @@ onMounted(() => {
   load()
   window.addEventListener('storage', sync)
 })
-watch(() => props.squad.slug, () => { load() })
+watch(() => props.squad.slug, () => {
+  clearTimeout(timer)
+  copied.value = null
+  manualKickoff.value = false
+  load()
+})
 onBeforeUnmount(() => {
   window.removeEventListener('storage', sync)
   clearTimeout(timer)
@@ -204,14 +220,13 @@ onBeforeUnmount(() => {
 <template>
   <main class="shelf-page squad-detail" data-testid="squad-detail" :data-slug="squad.slug">
     <LiveAnnouncer />
-    <a class="bz-btn ghost sm back-link" href="/"><BzIcon name="arrow-left" />返回货架</a>
+    <a class="bz-btn ghost sm back-link" href="/"><BzIcon name="arrow-left" />返回首页</a>
 
     <header class="squad-header" data-testid="squad-header">
       <SquadLineup ref="photo" class="squad-stage" data-testid="squad-stage" variant="stage" :squad="squad.slug" :members="squad.members" :formation="squad.formation" />
       <div class="squad-intro">
         <div class="squad-intro-text">
           <p class="squad-tags" data-testid="squad-meta">
-            <span v-if="squad.grokSetup" class="bz-tag" data-testid="squad-platform">{{ squad.platform }}</span>
             <span class="squad-byline">
               <a v-if="squad.author.page" data-testid="squad-author" class="squad-author has-avatar" :href="squad.author.page"><AuthorAvatar class="byline-avatar" :author="{ key: squad.author.github, name: squad.author.name }" />by {{ squad.author.name }}</a>
               <a v-else-if="squad.author.link" data-track-kind="author" data-testid="squad-author" :href="squad.author.link" target="_blank" rel="noopener noreferrer">by {{ squad.author.name }}<ExternalHint /></a>
@@ -223,9 +238,15 @@ onBeforeUnmount(() => {
           <p class="squad-tagline" data-testid="squad-tagline">{{ squad.tagline }}</p>
         </div>
         <div v-if="byPrompt" class="squad-prompt-actions">
-          <button type="button" class="bz-btn primary squad-start" :class="{ copied: copied === 'kickoff' }" data-testid="squad-copy" @click="copyText('kickoff', true)">
-            <BzIcon :name="copied === 'kickoff' ? 'check' : 'copy'" />{{ copied === 'kickoff' ? kickoffSuccess : SQUAD_COPY.copyKickoff }}
-          </button>
+          <div class="squad-copy-action">
+            <button type="button" class="bz-btn primary squad-start" :class="{ copied: copied === 'kickoff' }" data-testid="squad-copy" aria-describedby="squad-copy-hint" @click="copyText('kickoff', true)">
+              <BzIcon :name="copied === 'kickoff' ? 'check' : 'copy'" />{{ copied === 'kickoff' ? SQUAD_COPY.copied : SQUAD_COPY.copyKickoff }}
+            </button>
+            <span id="squad-copy-hint" class="squad-copy-hint" :title="copied === 'kickoff' ? undefined : SQUAD_COPY.harnessHint">
+              <template v-if="copied === 'kickoff'">{{ SQUAD_COPY.kickoffNext }}</template>
+              <template v-else><BzIcon name="infinity" />{{ SQUAD_COPY.harness }}</template>
+            </span>
+          </div>
           <a v-if="squad.grokSetup?.intake" class="bz-btn ghost" href="#intake">{{ squad.grokSetup.intake.title }}<BzIcon name="arrow-down" /></a>
         </div>
         <a v-else class="bz-btn primary squad-start" data-testid="squad-start" href="#setup" @click.prevent="start"><BzIcon name="arrow-down" />{{ SQUAD_COPY.start }}</a>
@@ -254,7 +275,7 @@ onBeforeUnmount(() => {
             <span v-if="item.optional" class="bz-tag" data-testid="member-optional">{{ SQUAD_COPY.optional }}</span>
           </div>
           <p class="roster-does" data-testid="member-does">{{ item.does }}</p>
-          <span v-if="openbot" class="bz-tag roster-engine" data-testid="member-engine">{{ item.engine }}</span>
+          <span v-if="openbot" class="bz-tag roster-engine" title="常驻建队的示例模型" data-testid="member-engine">{{ item.engine }}</span>
           <BotActions
             v-else-if="!byPrompt" :bot="actionBot(item)" compact from="squad_lineup" :squad="squad.slug" import-testid="member-import" import-class="roster-import" :who="displayName(named(item))" :done="done(item.bot)"
             @launch="launchMember(item.bot)" @opened="markOpened(item.bot)"
@@ -311,18 +332,18 @@ onBeforeUnmount(() => {
             <h3 class="step-title">{{ step.title }}</h3>
             <p class="step-detail">{{ step.detail }}</p>
           </div>
-          <!-- 口令和试一句：做成一条「发给队长」的消息，收件人就是队长的头像和名字，不另写说明。OpenBot 的组队提示词 OpenBot 和 Grok Bot 都能用（决策 84），收件人写「OpenBot 或 Grok Bot」。 -->
+          <!-- 自建岗位的长指令默认收起。两处复制和手动选择都用同一份原文。 -->
           <div v-else class="step-body">
             <div class="squad-message" :data-testid="`squad-${step.kind}`">
               <header>
-                <span v-if="byPrompt && step.kind === 'kickoff'" class="message-to"><BzIcon name="send" /><b>{{ squad.grokSetup ? '发给已有的 Grok Bot' : SQUAD_COPY.openbotTo }}</b></span>
+                <span v-if="byPrompt && step.kind === 'kickoff'" class="message-to"><BzIcon name="send" /><b>{{ SQUAD_COPY.kickoffNext }}</b></span>
                 <span v-else-if="leader" class="message-to bz-bot-scope" :style="palette(leader)"><BzIcon name="send" /><SquadStill :bot="portrait(leader)" /><b><BotName :bot="leader" short /></b></span>
                 <button type="button" class="bz-btn sm ghost" :class="{ copied: copied === step.kind }" :data-testid="`copy-${step.kind}`" @click="copyText(step.kind)">
                   <BzIcon :name="copied === step.kind ? 'check' : 'copy'" />{{ copied === step.kind ? SQUAD_COPY.copied : SQUAD_COPY.copy }}
                 </button>
               </header>
-              <details v-if="squad.grokSetup && step.kind === 'kickoff'" class="squad-instructions">
-                <summary>查看完整组队提示词</summary>
+              <details v-if="byPrompt && step.kind === 'kickoff'" class="squad-instructions">
+                <summary @click="manualKickoff = false">{{ manualKickoff ? '自动复制失败，请手动复制下方文字' : '查看完整组队提示词' }}</summary>
                 <p :ref="keepBlock(step.kind)" class="message-text">{{ step.text }}</p>
               </details>
               <p v-else :ref="keepBlock(step.kind)" class="message-text">{{ step.text }}</p>
@@ -367,7 +388,7 @@ onBeforeUnmount(() => {
         </div>
         </div>
         <div v-if="squad.prerequisites.length" class="cost-col" data-testid="squad-prereq">
-          <h3>{{ byPrompt ? SQUAD_COPY.prerequisitesOpenbot : SQUAD_COPY.prerequisites }}</h3>
+          <h3>{{ openbot ? SQUAD_COPY.prerequisitesOpenbot : byPrompt ? SQUAD_COPY.prerequisitesConversation : SQUAD_COPY.prerequisites }}</h3>
           <ul class="prereq-list">
             <li v-for="entry in squad.prerequisites" :key="entry.bot">
               <p class="prereq-who"><SquadStill :bot="portrait(member(entry.bot))" /><BotName :bot="member(entry.bot)" short /></p>

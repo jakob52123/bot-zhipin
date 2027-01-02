@@ -14,6 +14,11 @@ interface Release {
 
 export const releases: Release[] = [
   {
+    date: '2027-01-03', kind: '新功能', title: '一段组队提示词，换个 AI 工具也能用',
+    text: '开发专业团队、AI 旅游公司、UGC 带货小组和 GEO 团队都支持直接粘贴到 AI 对话。能分工就按岗位协作，不能分工就由当前助手完成并注明自检。',
+    target: '/squads/dev-team',
+  },
+  {
     date: '2027-01-02', kind: '修复', title: '更新百搭剪辑安装步骤，暂停两个失效模板的导入',
     text: '百搭剪辑试跑先在工作台导入录像，发布要在工作台确认。AI 说法核查员和 AI 早报员的模板暂不可用。planning-with-files 已复核至 v3.37.5。',
     target: '/bots/video-clip-sop',

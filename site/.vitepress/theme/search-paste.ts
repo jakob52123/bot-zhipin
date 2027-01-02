@@ -54,4 +54,7 @@ export function recognizeShelfPaste(query: string, bots: readonly PasteBot[], sq
   return { kind: 'squad', slug: hits[0].slug, prompt: true, openbot: hits[0].platform === 'OpenBot' }
 }
 
-export const pasteHint = (hit: PasteHit) => hit.openbot ? '这段话要发给 OpenBot 或 Grok Bot' : '这段话要发给 Grok Bot'
+export function pasteHint(hit: PasteHit) {
+  if (hit.kind === 'squad') return '把组队提示词粘贴到你的 AI 对话'
+  return hit.openbot ? '这段话要发给 OpenBot 或 Grok Bot' : '这段话要发给 Grok Bot'
+}

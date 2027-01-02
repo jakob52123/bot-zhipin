@@ -437,20 +437,20 @@ def show_squad(data):
             lines.append('- ' + '｜'.join(x for x in row if x))
         group = '成员与技能' if openbot_squad else '成员与导入'
         section('成员与分工' if grok_setup is not None else group, '\n'.join(lines))
+    if grok_setup is not None or openbot_squad:
+        section('组队提示词（粘贴到你的 AI 对话）', data.get('kickoff'))
     if grok_setup is not None:
-        section('组队提示词（发给已有的 Grok Bot）', data.get('kickoff'))
         intake = grok_setup.get('intake')
         message = [data.get('tryout')]
         if intake:
             message.append(intake['title'])
             message.extend(field['label'] + '：【待补】' for field in intake['fields'])
         recipient = members[0]['name'] if members else '第一位成员'
-        section('第一句话（发给「{}」）'.format(recipient), '\n'.join(line for line in message if line))
+        section('第一句话（接着发送，已建队时发给「{}」）'.format(recipient), '\n'.join(line for line in message if line))
         tracker = grok_setup.get('tracker')
         if tracker:
             section(tracker['title'], '\t'.join(tracker['columns']))
     elif openbot_squad:
-        section('组队提示词（发给 OpenBot 或 Grok Bot）', data.get('kickoff'))
         section('第一句话', data.get('tryout'))
     else:
         setup = data.get('setup') or []
