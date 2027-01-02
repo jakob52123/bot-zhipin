@@ -8,6 +8,7 @@ author:
   name: "Michael Gannotti"
   url: https://x.com/MichaelGannotti
 templateUrl: https://x.ai/bot/G48vC01p5cAxckACKFIaM
+templateUnavailable: true
 templateVersion: 3
 addedAt: 2026-11-15
 prerequisites:

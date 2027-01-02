@@ -110,10 +110,10 @@ it('sitemap 上架/更新日期优先，作者取最新，缺失找源 Git 日�
   const squad = { slug: 'squad', addedAt: '2026-01-02', updatedAt: '2026-02-05', detailUrl: '/squads/squad', author }
   const prompts = [{ slug: 'demo', detailUrl: '/prompts/demo' }]
   const fileDate = (p) => p.endsWith('/prompts/demo.yaml') ? '2026-04-02' : null
-  const entries = ['', 'prompts/', 'skills/', 'bots/bot', 'squads/squad', 'authors/sample', 'prompts/demo', 'submit', 'public/squad-skills/x/x/SKILL', '404']
+  const entries = ['', 'prompts/', 'skills/', 'bots/bot', 'squads/squad', 'authors/sample', 'prompts/demo', 'submit', 'changelog', 'public/squad-skills/x/x/SKILL', '404']
   const map = sitemapItems(entries.map((url) => ({ url })), { shelf: { bots: [bot], squads: [squad] }, prompts, skills: [], builtAt, fileDate })
   expect(map.map(({ url }) => url)).toEqual(entries.slice(0, -2))
   expect(map.map(({ lastmod }) => lastmod)).toEqual([
-    ...Array(3).fill(builtAt.toISOString()), '2025-12-02', '2026-02-05', '2026-02-05', '2026-04-02', builtAt.toISOString(),
+    ...Array(3).fill(builtAt.toISOString()), '2025-12-02', '2026-02-05', '2026-02-05', '2026-04-02', builtAt.toISOString(), builtAt.toISOString(),
   ])
 })

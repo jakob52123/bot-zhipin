@@ -126,3 +126,54 @@
   .Layout .VPNavBar .VPNavBarMenuLink, .Layout .VPNavBar .VPNavBarMenuLink.active { height: 44px; line-height: 42px; }
   .Layout .VPNav .VPSwitch.VPSwitchAppearance, .Layout .VPNav .VPSocialLink { width: 44px; height: 44px; }
 }
+
+/* 更新日志入口：桌面贴在站名右侧，不进第四个中岛；手机只出现在汉堡菜单。 */
+.Layout .changelog-version { display: none; }
+.Layout .changelog-menu {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 10px; flex: none; white-space: nowrap;
+  border: 1px solid var(--bz-border-strong); border-radius: var(--bz-r-control);
+  background: var(--bz-surface-2); color: var(--bz-ink);
+  font-size: var(--bz-fs-sm); font-weight: 600;
+}
+.Layout .changelog-menu[aria-current="page"] { background: var(--bz-surface-3); }
+@media (min-width: 768px) {
+  .Layout .VPNavBarTitle a.title { anchor-name: --bz-nav-brand; }
+  .Layout .changelog-version {
+    position: fixed; z-index: 1; isolation: isolate;
+    display: inline-flex; align-items: center; height: 44px; padding: 0 2px;
+    top: var(--bz-nav-top);
+    left: calc(max(var(--bz-sp-4), 50vw - 570px) + 132px);
+    color: var(--bz-text-3); text-decoration: none; pointer-events: auto;
+    border-radius: var(--bz-r-control);
+  }
+  .Layout .changelog-version .bz-tag {
+    height: 22px; padding-inline: 6px; border-radius: 6px;
+    background: var(--bz-surface-2); color: inherit;
+    font-family: var(--vp-font-family-mono); font-size: var(--bz-fs-xs); font-weight: 500;
+    box-shadow: inset 0 0 0 1px var(--bz-hairline);
+    transition: background-color 240ms, color 240ms, box-shadow 240ms, backdrop-filter 240ms;
+  }
+  .Layout .changelog-version:hover, .Layout .changelog-version[aria-current="page"] { color: var(--bz-ink); }
+  .Layout .changelog-version:hover .bz-tag { background: var(--bz-surface-3); }
+  .Layout .VPNav.is-scrolled .changelog-version .bz-tag {
+    background-color: var(--bz-nav-bg); backdrop-filter: blur(16px) saturate(160%);
+    box-shadow: 0 0 0 1px var(--bz-hairline), 0 10px 24px -16px rgba(0,0,0,.35);
+  }
+}
+@supports (anchor-name: --bz-nav-brand) {
+  @media (min-width: 768px) {
+    .Layout .changelog-version {
+      position-anchor: --bz-nav-brand;
+      left: anchor(right); top: anchor(center);
+      margin-left: 8px; translate: 0 -50%;
+    }
+  }
+}
+@media (max-width: 767px) {
+  .Layout .VPNav .VPNavScreen .container { flex-wrap: wrap; }
+}
+@media (max-width: 359px) {
+  .Layout .VPNav .VPNavScreen .container { gap: 6px; }
+  .Layout .VPNav .VPNavScreenMenuLink, .Layout .changelog-menu { padding-inline: 8px; }
+}

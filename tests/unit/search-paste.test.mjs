@@ -38,6 +38,16 @@ describe('recognizeShelfPaste', () => {
     expect(find(`看看 ${SITE.url}/squads/demo-squad 这个`)).toEqual({ kind: 'squad', slug: 'demo-squad', prompt: false, openbot: false })
   })
 
+  it('没有仓库文件的 Bot 即使粘进安装提示词形式，也不给安装去向提示', () => {
+    const list = [
+      { slug: 'ai-claim-checker', platform: 'Grok Bot', repoFiles: false },
+      { slug: 'love-36-strategies', platform: 'Grok Bot', repoFiles: true },
+    ]
+    expect(recognizeShelfPaste(installPrompt('ai-claim-checker'), list, [])).toEqual({ kind: 'bot', slug: 'ai-claim-checker', prompt: false, openbot: false })
+    expect(recognizeShelfPaste(`${SITE.url}/bots/ai-claim-checker`, list, [])).toEqual({ kind: 'bot', slug: 'ai-claim-checker', prompt: false, openbot: false })
+    expect(recognizeShelfPaste(installPrompt('love-36-strategies'), list, [])).toEqual({ kind: 'bot', slug: 'love-36-strategies', prompt: true, openbot: false })
+  })
+
   it('slug 不在货架上时不当成粘贴命中', () => {
     expect(find(installPrompt('not-on-shelf'))).toBeNull()
     expect(find(`${SITE.url}/bots/not-on-shelf`)).toBeNull()

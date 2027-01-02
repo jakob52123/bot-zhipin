@@ -9,7 +9,7 @@ const SQUAD_SKILL = new RegExp(`/squad-skills/${SLUG}/`, 'i')
 const INSTALL_HEAD = /^(?:请帮我装上这个 Bot|请帮我安装一个 Bot)/
 const SQUAD_HEAD = /请为我建一支「([^」]+)」|请在我的 Grok Bot 里创建「([^」]+)」/
 
-export interface PasteBot { slug: string; platform?: string | null }
+export interface PasteBot { slug: string; platform?: string | null; repoFiles?: boolean }
 export interface PasteSquad { slug: string; name: string; platform?: string | null }
 export interface PasteHit {
   kind: 'bot' | 'squad'
@@ -35,7 +35,7 @@ export function recognizeShelfPaste(query: string, bots: readonly PasteBot[], sq
   if (botSlug) {
     const bot = bots.find((item) => item.slug === botSlug)
     if (!bot) return null
-    return { kind: 'bot', slug: bot.slug, prompt: INSTALL_HEAD.test(text) && BOT_REPO.test(text), openbot: bot.platform === 'OpenBot' }
+    return { kind: 'bot', slug: bot.slug, prompt: bot.repoFiles !== false && INSTALL_HEAD.test(text) && BOT_REPO.test(text), openbot: bot.platform === 'OpenBot' }
   }
 
   const squadSlug = slugOf(text, SQUAD_PAGE) ?? slugOf(text, SQUAD_SKILL)
