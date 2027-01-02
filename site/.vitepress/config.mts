@@ -18,6 +18,7 @@ import { botWatch } from './bot-watch.mjs'
 import { fullName } from '../../scripts/lib/bot-name.mjs'
 import { safeJsonLd, structuredData } from '../../scripts/lib/structured-data.mjs'
 import { sitemapItems } from '../../scripts/lib/sitemap.mjs'
+import { releases, versionOf } from './changelog'
 
 const builtAt = new Date()
 
@@ -158,6 +159,8 @@ export default defineConfig({
     return ((pageData.frontmatter.head || []) as HeadConfig[]).filter(([tag, attrs]) => tag === 'meta' && attrs?.name === 'description')
   },
   themeConfig: {
+    // 全站页眉只带版本号，记录正文和演示由 /changelog 自己加载。
+    changelogVersion: versionOf(releases[0].date),
     modules: [{ text: 'Bot', link: '/' }, { text: 'Prompt', link: '/prompts/' }, { text: 'Skills', link: '/skills/' }],
     nav: [{ text: '我要投稿', link: CONTRIBUTE_URL }],
     socialLinks: [{ icon: 'github', link: SITE.repo }],

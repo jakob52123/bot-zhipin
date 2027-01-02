@@ -43,7 +43,7 @@ export function sitemapItems(items, { shelf, prompts, skills, builtAt, fileDate 
   return items.flatMap((item) => {
     const path = `/${item.url.replace(/^\/+/, '')}`
     if (path === '/404' || path.startsWith('/public/')) return []
-    const lastmod = SEO_LISTINGS.includes(path) ? listingDate
+    const lastmod = SEO_LISTINGS.includes(path) || path === '/changelog' ? listingDate
       : sources.has(path) ? sources.get(path) || listingDate
       : normalizedDate(fileDate(`site${path.endsWith('/') ? `${path}index` : path}.md`)) ?? listingDate
     return [{ ...item, lastmod }]

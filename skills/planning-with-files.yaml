@@ -28,7 +28,7 @@ requires:
 - POSIX shell（Windows 上跑钩子要 Git Bash）
 - Python 3.8 或更新（钩子把计划带回上下文、会话回查都要用；找不到就不注入计划）
 source:
-  url: https://github.com/OthmanAdi/planning-with-files/tree/82adfce16fc17cafae3b4c1d6999208fe8645a7c/skills/planning-with-files
+  url: https://github.com/OthmanAdi/planning-with-files/tree/178e099a3c2116f28d5cfd48d4eb76c6a612634f/skills/planning-with-files
   name: OthmanAdi/planning-with-files
 author:
   name: Ahmad Othman Ammar Adi

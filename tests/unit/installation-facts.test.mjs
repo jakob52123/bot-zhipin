@@ -18,8 +18,9 @@ const fixtures = join(ROOT, 'tests/fixtures/bots')
 const { bots } = shelfData()
 const catalog = buildCatalog({ bots })
 const catalogBy = new Map(catalog.bots.map((bot) => [bot.slug, bot]))
-const { files } = buildAgentData({ prompts: [], skills: [], bots: catalog.bots })
+const { index, files } = buildAgentData({ prompts: [], skills: [], bots: catalog.bots })
 const detail = (slug) => files.find((file) => file.path === dataPath('bot', slug))?.data
+const indexed = (slug) => index.items.find((item) => item.kind === 'bot' && item.slug === slug)
 
 const filesOf = (slug, dir) => loadBot(slug, dir).files.map((file) => file.rel)
 const promptOf = (bot) => installPrompt(bot.slug, bot.platform, bot)
@@ -76,6 +77,33 @@ describe('模板暂不可用', () => {
     expect(entry.installPrompt).toBe(promptOf(bot))
     expect(detail('love-36-strategies')).toMatchObject({ templateUrl: null, originalTemplateUrl: yaml.templateUrl, installPrompt: entry.installPrompt })
     expect(renderLlms({ bots, squads: [] }, ['生活'])).toContain('模板暂不可用')
+  })
+
+  it('没有 ROLE.md 的外部模板标不可用后不给导入链接或安装提示词，也不计入可导入数', () => {
+    const llms = renderLlms({ bots, squads: [] }, ['产品', '学习'])
+    for (const [slug, version, name] of [
+      ['ai-claim-checker', 3, 'AI 说法核查员（AI Claim Checker）'],
+      ['ai-daily-radar', 4, 'AI 早报员（AI Daily Radar）'],
+    ]) {
+      const model = loadBot(slug)
+      const yaml = model.data
+      const bot = bots.find((item) => item.slug === slug)
+      expect(model.role).toBeNull()
+      expect(yaml.templateUnavailable).toBe(true)
+      expect(yaml.templateUrl).toMatch(/^https:\/\/x\.ai\/bot\//)
+      expect(yaml.templateVersion).toBe(version)
+      expect(yaml.author).toEqual({ name: 'Michael Gannotti', url: 'https://x.com/MichaelGannotti' })
+      expect(bot).toMatchObject({ templateUrl: null, originalTemplateUrl: yaml.templateUrl, repoFiles: false })
+      expect(catalogBy.get(slug)).toMatchObject({ templateUrl: null, originalTemplateUrl: yaml.templateUrl, installPrompt: null })
+      expect(detail(slug)).toMatchObject({ templateUrl: null, originalTemplateUrl: yaml.templateUrl, installPrompt: null })
+      expect(indexed(slug)).toMatchObject({ templateUrl: null, originalTemplateUrl: yaml.templateUrl })
+      expect(llms).toContain(`${name}（模板暂不可用）`)
+    }
+    const importableSlugs = new Set(bots.filter((item) => item.templateUrl).map((item) => item.slug))
+    expect(importableSlugs.has('ai-claim-checker')).toBe(false)
+    expect(importableSlugs.has('ai-daily-radar')).toBe(false)
+    expect(importableSlugs.has('love-36-strategies')).toBe(false)
+    expect(importableSlugs.has('video-clip-sop')).toBe(false)
   })
 
   it('没有 GitHub 和主页时，作者链接不退到已经打不开的模板页', () => {

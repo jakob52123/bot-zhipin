@@ -3,13 +3,15 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const brand = '.VPNavBarTitle a'
+const version = '.changelog-version'
 const modules = '.module-nav'
 const tools = '.VPNavBar .content'
 const clear = 'rgba(0, 0, 0, 0)'
 async function ordered(page) {
-  const [a,b,c] = await Promise.all([brand,modules,tools].map(sel => page.locator(sel).boundingBox()))
-  expect(a.x + a.width).toBeLessThanOrEqual(b.x)
-  expect(b.x + b.width).toBeLessThanOrEqual(c.x)
+  const desktop = await page.locator(version).isVisible()
+  const sels = desktop ? [brand, version, modules, tools] : [brand, modules, tools]
+  const boxes = await Promise.all(sels.map(sel => page.locator(sel).boundingBox()))
+  for (let i = 0; i < boxes.length - 1; i++) expect(boxes[i].x + boxes[i].width).toBeLessThanOrEqual(boxes[i + 1].x)
 }
 async function scroll(page, y) {
   await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), y)
@@ -46,7 +48,13 @@ for (const width of [1280,390]) for (const colorScheme of ['light','dark']) test
     await expect(page.locator('.module-slider')).toBeVisible()
     await expect.poll(() => page.locator('html').evaluate(el => el.classList.contains('dark'))).toBe(colorScheme === 'dark')
     const islands = [[page.locator(brandGlass), [page.locator(brand)], 0]]
-    if (width === 1280) islands.push([page.locator(toolsGlass), ['.VPNavBarMenuLink','.VPSwitch','.VPSocialLink'].map(s => page.locator(`${tools} ${s}:visible`)), 6])
+    if (width === 1280) {
+      islands.push([page.locator(toolsGlass), ['.VPNavBarMenuLink','.VPSwitch','.VPSocialLink'].map(s => page.locator(`${tools} ${s}:visible`)), 6])
+      await expect(page.locator(version)).toBeVisible()
+      await expect(page.locator('.changelog-menu')).toHaveCount(0)
+    } else {
+      await expect(page.locator(version)).toBeHidden()
+    }
     await scroll(page,400)
     const color = await glassColor(page)
     expect(color).not.toBe(clear)
@@ -55,6 +63,7 @@ for (const width of [1280,390]) for (const colorScheme of ['light','dark']) test
       await expect(glass).toHaveCSS('backdrop-filter',/blur\(16px\)/)
       await covers(glass, controls, padding)
     }
+    if (width === 1280) await expect(page.locator(`${version} .bz-tag`)).toHaveCSS('backdrop-filter',/blur\(16px\)/)
     await scroll(page,0)
     for (const [glass] of islands) await expect(glass).toHaveCSS('background-color',clear)
   })
@@ -89,6 +98,8 @@ test.describe('桌面三岛', () => {
     await page.keyboard.press('Tab') // 跳到主要内容
     await page.keyboard.press('Tab')
     await expect(page.locator(brand)).toBeFocused()
+    await page.keyboard.press('Tab'); await expect(page.locator(version)).toBeFocused()
+    await expect(page.locator(version)).toHaveAttribute('href', '/changelog')
     for (const link of [...await page.locator('.module-nav a').all(), page.locator('.VPNavBarMenuLink'),page.locator('.VPNavBar .VPSwitch:visible'),page.locator('.VPNavBar .VPSocialLink:visible')]) {
       await page.keyboard.press('Tab'); await expect(link).toBeFocused()
     }
@@ -124,9 +135,16 @@ for (const width of [320,360,390]) test.describe(`${width}px 三岛`, () => {
     if(width !== 360) await shot(page,info,`home-${width}-top-light`)
     if(width === 390) {
       await page.locator('.VPNavBarHamburger').tap()
+      await expect(page.locator('.VPNavScreen .changelog-menu')).toBeVisible()
+      await expect(page.locator('.VPNavScreen .changelog-menu')).toHaveAttribute('href', '/changelog')
       await expect(page.locator('.VPNavScreen').getByText('我要投稿')).toBeVisible()
       await expect(page.locator('.VPNavScreen')).not.toHaveClass(/fade-enter/)
       await shot(page,info,'menu-390-open')
+      await page.locator('.VPNavScreen .changelog-menu').click()
+      await expect(page).toHaveURL(/\/changelog$/)
+      await expect(page.locator('.VPNavScreen')).toBeHidden()
+      await page.goto('/')
+      await page.locator('.VPNavBarHamburger').tap()
       await page.keyboard.press('Escape'); await expect(page.locator('.VPNavScreen')).toBeHidden()
       await page.goto('/prompts/'); await expect(page.locator('.module-slider')).toBeVisible()
       await scroll(page,400); await shot(page,info,'prompts-390-scrolled-light')

@@ -38,6 +38,7 @@ interface PaletteBot {
   wear?: string | null
   detailUrl: string
   platform?: string | null
+  repoFiles?: boolean
   aliases?: string[]
 }
 

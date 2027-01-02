@@ -211,6 +211,15 @@ describe('货架上的百搭剪辑', () => {
   it('在本周主推里', () => {
     expect(loadCuration().data.featured.map((item) => item.bot)).toContain('video-clip-sop')
   })
+  it('岗位说明和安装技能同步了镜像、工作台导入与发布确认边界，并保留安全限制', () => {
+    const skill = bot.skills[0].raw
+    for (const token of ['处理队列 → 发布确认', '后台确认无稿，重新定时发布', '发布自动重试', '自动执行', '工作台局域网', 'AI代审']) {
+      expect(bot.role, `ROLE.md 缺少 ${token}`).toContain(token)
+    }
+    for (const token of ['check --fix', '框架/sop.py init', 'https://hf-mirror.com', '转写模型本地路径', '导入录像', '10 分钟', '处理队列 → 发布确认', '后台确认无稿，重新定时发布', 'claude_code', 'default_tools_approval_mode', 'enabled_tools', 'HANDOFF.md', '发布自动重试']) {
+      expect(skill, `SKILL.md 缺少 ${token}`).toContain(token)
+    }
+  })
 })
 
 describe('小队字段与单 Bot 共用枚举', () => {
