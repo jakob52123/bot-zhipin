@@ -581,7 +581,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-if="pasted?.prompt" class="sp-tools" data-testid="search-paste-hint">
             <span>{{ pasteHint(pasted) }}</span>
-            <a href="https://x.ai/bot#download" target="_blank" rel="noopener noreferrer">下载 Grok Bot</a>
+            <a v-if="pasted.kind === 'bot'" href="https://x.ai/bot#download" target="_blank" rel="noopener noreferrer">下载 Grok Bot</a>
           </div>
           <div :id="LIST_ID" class="sp-list" role="listbox" :aria-label="typed ? '结果' : '全部 Bot 和小队'">
             <div v-if="collections.length" class="sp-group" role="group" aria-label="专题" data-group="collection">

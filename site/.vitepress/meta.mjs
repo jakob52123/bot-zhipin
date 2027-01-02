@@ -178,8 +178,10 @@ export const SQUAD_COPY = {
   roster: '阵容',
   flow: '怎么配合',
   setup: '组队步骤',
-  // OpenBot 小队组队提示词的收件人：两边都能用（决策 84）
-  openbotTo: 'OpenBot 或 Grok Bot',
+  // 只出现在整队复制入口。单个 Bot 的安装目标仍由原始平台决定。
+  harness: '适配所有 Harness',
+  harnessHint: '支持委派时按岗位协作，否则由当前助手完成并注明单人自检。',
+  kickoffNext: '粘贴到你的 AI 对话',
   cost: '整队的代价',
   notes: '要知道的事',
   optional: '可选',
@@ -190,7 +192,6 @@ export const SQUAD_COPY = {
   importedLabel: '已导入',
   copy: '复制',
   copied: '已复制',
-  // 复制口令建队。Grok 自建队复制后提示把整段消息发到哪里。
   copyKickoff: '复制组队提示词',
   grokCopied: '已复制，发给 Grok Bot',
   openbotCopied: '已复制，发给 OpenBot 或 Grok Bot',
@@ -199,7 +200,8 @@ export const SQUAD_COPY = {
   quota: '额度',
   permissions: '权限',
   prerequisites: '导入前准备',
-  prerequisitesOpenbot: '开工前准备',
+  prerequisitesOpenbot: '常驻建队准备',
+  prerequisitesConversation: '开工前准备',
   you: '你',
 }
 /** 招募卡上「投稿小队」链到仓库里的投稿说明。 */
